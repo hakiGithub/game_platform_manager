@@ -284,7 +284,12 @@ public class DockerExecWebSocketHandler extends TextWebSocketHandler {
         }
 
         public void resizeTerminal(int cols, int rows) {
-            log.debug("调整终端大小: cols={}, rows={}", cols, rows);
+            try {
+                channel.sendWindowChange(cols, rows);
+                log.debug("调整终端大小: cols={}, rows={}", cols, rows);
+            } catch (IOException e) {
+                log.warn("调整终端大小失败: {}", e.getMessage());
+            }
         }
 
         private void sendOutput(String output) {

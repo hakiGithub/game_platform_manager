@@ -244,13 +244,17 @@ function scheduleFit() {
   });
 }
 
-function syncTerminalSize(cols = terminal?.cols, rows = terminal?.rows) {
+function syncTerminalSize(
+  cols = terminal?.cols,
+  rows = terminal?.rows,
+  { force = false } = {},
+) {
   if (!wsClient?.isConnected() || !cols || !rows) {
     return;
   }
 
   const sizeKey = `${cols}x${rows}`;
-  if (sizeKey === lastSentSize) {
+  if (!force && sizeKey === lastSentSize) {
     return;
   }
   lastSentSize = sizeKey;
@@ -291,7 +295,10 @@ function connectWebSocket() {
       terminal?.focus();
       nextTick(() => {
         fitAddon?.fit();
-        syncTerminalSize();
+        // The backend opens the shell before the WebSocket handshake completes.
+        // Send the first rendered size immediately so the container-side TTY
+        // does not stay at the connector default width.
+        syncTerminalSize(terminal?.cols, terminal?.rows, { force: true });
       });
     },
     onClose: (event) => {
