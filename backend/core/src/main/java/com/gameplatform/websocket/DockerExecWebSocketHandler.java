@@ -6,7 +6,7 @@ import com.gameplatform.entity.Host;
 import com.gameplatform.mapper.HostMapper;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.sshd.client.channel.ChannelExec;
+import org.apache.sshd.client.channel.ChannelShell;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.*;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
@@ -221,13 +221,13 @@ public class DockerExecWebSocketHandler extends TextWebSocketHandler {
      */
     private static class DockerExecSession implements AutoCloseable {
         private final DeploymentAccess.SshConnection ssh;
-        private final ChannelExec channel;
+        private final ChannelShell channel;
         private final WebSocketSession webSocketSession;
         private final ExecutorService executorService;
         private final AtomicBoolean connected = new AtomicBoolean(true);
         private Future<?> outputReader;
 
-        public DockerExecSession(DeploymentAccess.SshConnection ssh, ChannelExec channel,
+        public DockerExecSession(DeploymentAccess.SshConnection ssh, ChannelShell channel,
                                 WebSocketSession webSocketSession, ExecutorService executorService) {
             this.ssh = ssh;
             this.channel = channel;

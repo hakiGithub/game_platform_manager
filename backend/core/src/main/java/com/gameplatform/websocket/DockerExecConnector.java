@@ -4,11 +4,13 @@ import com.gameplatform.deploy.DeploymentAccess;
 import com.gameplatform.entity.Host;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.sshd.client.channel.ChannelExec;
+import org.apache.sshd.client.channel.ChannelShell;
 import org.apache.sshd.client.channel.PtyCapableChannelSession;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.TimeUnit;
 
 /**
  * docker exec 交互终端连接器（共享组件）。
@@ -18,9 +20,8 @@ import java.io.IOException;
  * {@link InstanceConsoleWebSocketHandler}（实例控制台 docker 分支）复用，
  * 避免两处各写一套 pty/TERM 配置。
  *
- * <p>SSH exec 通道的 stdin 仍可能被 docker CLI 判定为管道，因此用宿主机
- * {@code script(1)} 提供真实 PTY。容器内通过 {@code env} 设置 TERM 并启动
- * 交互 shell；{@code -i} 确保加载提示符和历史行为。
+ * <p>与宿主机 Web 终端一致使用 SSH shell 通道，让 {@code docker exec -it}
+ * 直接继承同一个 PTY。窗口 resize 会作用于该 PTY，并传递给容器内 shell。
  */
 @Slf4j
 @Component
@@ -28,7 +29,8 @@ import java.io.IOException;
 public class DockerExecConnector {
 
     private static final String DEFAULT_SHELL_COMMAND =
-            "exec env TERM=xterm-256color ${SHELL:-/bin/sh} -i";
+            "env TERM=xterm-256color ${SHELL:-/bin/sh} -i";
+    private static final String CLEAR_SCREEN_SEQUENCE = "\\033[2J\\033[3J\\033[H";
 
     private final DeploymentAccess deployAccess;
 
@@ -37,7 +39,8 @@ public class DockerExecConnector {
     }
 
     /**
-     * 建立 SSH 连接并打开 docker exec 交互通道（分配 pty）。
+     * 建立 SSH 连接并打开交互 shell，再通过 {@code exec docker exec -it}
+     * 将同一个 PTY 交给容器内 shell。
      *
      * @param initialCols 初始列数
      * @param initialRows 初始行数
@@ -48,14 +51,18 @@ public class DockerExecConnector {
         DeploymentAccess.SshConnection ssh = deployAccess.connect(host);
         int cols = initialCols > 0 ? initialCols : 120;
         int rows = initialRows > 0 ? initialRows : 30;
-        String execCommand = String.format(
-                "script -qec \"docker exec -it %s /bin/sh -c '%s'\" /dev/null",
+        String dockerCommand = String.format(
+                "docker exec -it %s /bin/sh -c '%s'",
                 containerId, DEFAULT_SHELL_COMMAND.replace("\"", "\\\""));
-        ChannelExec channel = ssh.session().createExecChannel(execCommand);
-        channel.setPtyType("xterm");
+        ChannelShell channel = ssh.session().createShellChannel();
+        channel.setPtyType("xterm-256color");
         channel.setPtyColumns(cols);
         channel.setPtyLines(rows);
-        channel.open().verify(10000, java.util.concurrent.TimeUnit.MILLISECONDS);
+        channel.open().verify(10000, TimeUnit.MILLISECONDS);
+        channel.getInvertedIn().write(
+                ("stty -echo; printf '" + CLEAR_SCREEN_SEQUENCE + "'; exec "
+                        + dockerCommand + "\r").getBytes(StandardCharsets.UTF_8));
+        channel.getInvertedIn().flush();
         return new OpenedExec(ssh, channel);
     }
 
@@ -66,7 +73,7 @@ public class DockerExecConnector {
         channel.sendWindowChange(cols, rows);
     }
 
-    /** SSH 连接 + 已打开的 exec 通道 */
-    public record OpenedExec(DeploymentAccess.SshConnection ssh, ChannelExec channel) {
+    /** SSH 连接 + 已打开的 shell 通道 */
+    public record OpenedExec(DeploymentAccess.SshConnection ssh, ChannelShell channel) {
     }
 }

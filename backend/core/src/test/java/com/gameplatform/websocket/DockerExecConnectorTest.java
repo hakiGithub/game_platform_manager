@@ -2,7 +2,7 @@ package com.gameplatform.websocket;
 
 import com.gameplatform.deploy.DeploymentAccess;
 import com.gameplatform.entity.Host;
-import org.apache.sshd.client.channel.ChannelExec;
+import org.apache.sshd.client.channel.ChannelShell;
 import org.apache.sshd.client.future.OpenFuture;
 import org.apache.sshd.client.session.ClientSession;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,6 +15,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
+import java.io.ByteArrayOutputStream;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -33,7 +34,7 @@ class DockerExecConnectorTest {
     @Mock private DeploymentAccess deployAccess;
     @Mock private DeploymentAccess.SshConnection sshConnection;
     @Mock private ClientSession clientSession;
-    @Mock private ChannelExec channel;
+    @Mock private ChannelShell channel;
     @Mock private OpenFuture openFuture;
 
     private DockerExecConnector connector;
@@ -43,26 +44,27 @@ class DockerExecConnectorTest {
         connector = new DockerExecConnector(deployAccess);
         when(deployAccess.connect(any(Host.class))).thenReturn(sshConnection);
         when(sshConnection.session()).thenReturn(clientSession);
-        when(clientSession.createExecChannel(any())).thenReturn(channel);
+        when(clientSession.createShellChannel()).thenReturn(channel);
         when(channel.open()).thenReturn(openFuture);
         when(openFuture.verify(anyLong(), any(TimeUnit.class))).thenReturn(openFuture);
     }
 
     @Test
-    @DisplayName("交互终端提供宿主机 PTY 并向容器传递 TERM 与交互 shell")
-    void openInteractive_usesHostPtyAndPropagatesTerminalEnvironment() throws Exception {
+    @DisplayName("交互终端清理宿主机启动输出并通过 SSH shell PTY 进入容器")
+    void openInteractive_usesShellPtyAndPropagatesTerminalEnvironment() throws Exception {
         Host host = new Host();
         host.setId(10L);
+        ByteArrayOutputStream stdin = new ByteArrayOutputStream();
+        when(channel.getInvertedIn()).thenReturn(stdin);
 
         connector.openInteractive(host, "abc123", 172, 22);
 
-        ArgumentCaptor<String> command = ArgumentCaptor.forClass(String.class);
-        verify(clientSession).createExecChannel(command.capture());
-        assertEquals("script -qec \"docker exec -it abc123 /bin/sh -c "
-                        + "'exec env TERM=xterm-256color ${SHELL:-/bin/sh} -i'\" /dev/null",
-                command.getValue());
-        verify(channel).setPtyType("xterm");
+        verify(channel).setPtyType("xterm-256color");
         verify(channel).setPtyColumns(172);
         verify(channel).setPtyLines(22);
+        assertEquals("stty -echo; printf '\\033[2J\\033[3J\\033[H'; "
+                        + "exec docker exec -it abc123 /bin/sh -c "
+                        + "'env TERM=xterm-256color ${SHELL:-/bin/sh} -i'\r",
+                stdin.toString(java.nio.charset.StandardCharsets.UTF_8));
     }
 }

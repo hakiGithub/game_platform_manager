@@ -17,6 +17,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.apache.sshd.client.channel.ChannelShell;
 import org.apache.sshd.client.session.ClientSession;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
@@ -53,7 +54,7 @@ class InstanceConsoleWebSocketHandlerTest {
     @Mock private DockerExecConnector dockerExecConnector;
     @Mock private WebSocketSession session;
     @Mock private DeploymentAccess.SshConnection sshConnection;
-    @Mock private org.apache.sshd.client.channel.ChannelExec execChannel;
+    @Mock private ChannelShell execChannel;
 
     private InstanceConsoleWebSocketHandler handler;
 
