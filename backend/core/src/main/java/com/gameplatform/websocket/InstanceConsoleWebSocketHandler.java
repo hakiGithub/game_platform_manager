@@ -10,6 +10,7 @@ import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.sshd.client.channel.ChannelSession;
 import org.apache.sshd.client.channel.ChannelShell;
+import org.apache.sshd.client.channel.PtyCapableChannelSession;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.*;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
@@ -157,16 +158,33 @@ public class InstanceConsoleWebSocketHandler extends TextWebSocketHandler {
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) throws Exception {
         log.info("实例控制台WebSocket连接关闭: {}, status={}", session.getId(), status);
 
-        consoleConnections.remove(session.getId());
+        ConsoleConnection connection = consoleConnections.remove(session.getId());
+        if (connection != null) {
+            connection.close();
+        }
         lifecycle.unregister(session.getId());
     }
 
     @Override
     public void handleTransportError(WebSocketSession session, Throwable exception) throws Exception {
-        log.error("实例控制台WebSocket传输错误: {}", session.getId(), exception);
+        if (isNormalDisconnect(exception)) {
+            log.debug("实例控制台WebSocket连接已结束: {}, reason={}", session.getId(), exception.getMessage());
+        } else {
+            log.warn("实例控制台WebSocket传输异常: {}, reason={}", session.getId(), exception.getMessage());
+        }
 
-        consoleConnections.remove(session.getId());
+        ConsoleConnection connection = consoleConnections.remove(session.getId());
+        if (connection != null) {
+            connection.close();
+        }
         lifecycle.unregister(session.getId());
+    }
+
+    private boolean isNormalDisconnect(Throwable throwable) {
+        return throwable instanceof EOFException
+                || throwable instanceof java.nio.channels.ClosedChannelException
+                || (throwable.getMessage() != null
+                && throwable.getMessage().toLowerCase().contains("connection reset"));
     }
 
     /**
@@ -299,14 +317,14 @@ public class InstanceConsoleWebSocketHandler extends TextWebSocketHandler {
      */
     private static class ConsoleConnection implements AutoCloseable {
         private final DeploymentAccess.SshConnection ssh;
-        private final ChannelSession channel;
+        private final PtyCapableChannelSession channel;
         private final WebSocketSession webSocketSession;
         private final ExecutorService executorService;
         private final AtomicBoolean connected = new AtomicBoolean(true);
 
         private Future<?> stdoutReader;
 
-        public ConsoleConnection(DeploymentAccess.SshConnection ssh, ChannelSession channel,
+        public ConsoleConnection(DeploymentAccess.SshConnection ssh, PtyCapableChannelSession channel,
                                 WebSocketSession webSocketSession, ExecutorService executorService) {
             this.ssh = ssh;
             this.channel = channel;
@@ -382,9 +400,12 @@ public class InstanceConsoleWebSocketHandler extends TextWebSocketHandler {
         /**
          * 调整终端大小
          */
-        public void resizeTerminal(int cols, int rows) {
+        public void resizeTerminal(int cols, int rows) throws IOException {
+            if (!connected.get() || cols <= 0 || rows <= 0) {
+                return;
+            }
+            channel.sendWindowChange(cols, rows);
             log.debug("调整终端大小: cols={}, rows={}", cols, rows);
-            // 注意：Apache MINA SSHD 2.x 不直接支持动态调整大小
         }
 
         /**

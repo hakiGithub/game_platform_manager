@@ -28,17 +28,14 @@ import {
   createDirectory,
   readFile,
   saveFile,
-  sendConsoleCommand,
 } from "@/api/instance";
-import {
-  createInstanceLogStream,
-  createInstanceConsole,
-} from "@/utils/websocket";
+import { createInstanceLogStream } from "@/utils/websocket";
 import { statusType } from "@/utils/instanceStatus";
 import { useBackupStore } from "@/stores/backup";
 import BackupForm from "@/components/BackupForm.vue";
 import RestoreConfirm from "@/components/RestoreConfirm.vue";
 import BackupProgress from "@/components/BackupProgress.vue";
+import InstanceConsoleTerminal from "@/components/instance/InstanceConsoleTerminal.vue";
 import { PluginTab } from "@/plugins";
 
 const backupStore = useBackupStore();
@@ -807,116 +804,12 @@ async function handleLogsDownload() {
 }
 
 // ========== 控制台 ==========
-const consoleInput = ref("");
-const consoleHistory = ref([]);
-const consoleWsClient = ref(null);
-const consoleContainerRef = ref(null);
 const consoleConnected = ref(false);
 const consoleConnecting = ref(false);
 
-function connectConsoleWebSocket() {
-  if (consoleWsClient.value) {
-    consoleWsClient.value.close();
-  }
-
-  consoleConnecting.value = true;
-  consoleWsClient.value = createInstanceConsole({
-    instanceId: instanceId.value,
-    onMessage: (event) => {
-      try {
-        const msg = JSON.parse(event.data);
-        // 后端 WsMessage 结构为 { type, data }，data 字段为实际内容
-        // type: connected / info / output / error / pong
-        if (msg.type === "output") {
-          addConsoleOutput(msg.data || "", "output");
-        } else if (msg.type === "error") {
-          addConsoleOutput(msg.data || "未知错误", "error");
-        } else if (msg.type === "connected") {
-          addConsoleOutput(msg.data || "控制台连接成功", "system");
-        } else if (msg.type === "info") {
-          addConsoleOutput(msg.data || "", "system");
-        }
-        // pong (心跳响应) 静默忽略
-      } catch (e) {
-        addConsoleOutput(event.data, "output");
-      }
-    },
-    onOpen: () => {
-      consoleConnected.value = true;
-      consoleConnecting.value = false;
-      // 不在此处添加"控制台连接成功"，后端会通过 {type:"connected"} 消息发送
-    },
-    onClose: () => {
-      consoleConnected.value = false;
-      consoleConnecting.value = false;
-      addConsoleOutput("控制台连接已断开", "system");
-    },
-    onError: (error) => {
-      console.error("Console WebSocket error:", error);
-      consoleConnecting.value = false;
-      addConsoleOutput("控制台连接错误", "error");
-    },
-  });
-
-  consoleWsClient.value.connect();
-}
-
-function addConsoleOutput(content, type = "output") {
-  consoleHistory.value.push({
-    type,
-    content,
-    time: new Date().toLocaleTimeString(),
-  });
-
-  // 限制历史记录数量
-  if (consoleHistory.value.length > 500) {
-    consoleHistory.value = consoleHistory.value.slice(-500);
-  }
-
-  scrollConsoleToBottom();
-}
-
-function scrollConsoleToBottom() {
-  nextTick(() => {
-    if (consoleContainerRef.value) {
-      consoleContainerRef.value.scrollTop =
-        consoleContainerRef.value.scrollHeight;
-    }
-  });
-}
-
-async function sendCommand() {
-  if (!consoleInput.value.trim()) return;
-
-  const command = consoleInput.value.trim();
-  addConsoleOutput(command, "input");
-
-  if (consoleWsClient.value && consoleWsClient.value.isConnected()) {
-    // 后端 WsMessage 结构为 { type, data }，命令内容放在 data 字段
-    consoleWsClient.value.send({
-      type: "command",
-      data: command,
-    });
-  } else {
-    // 使用HTTP API作为后备
-    try {
-      const result = await sendConsoleCommand(instanceId.value, command);
-      if (result.output) {
-        addConsoleOutput(result.output, "output");
-      }
-    } catch (error) {
-      addConsoleOutput(
-        "发送命令失败: " + (error.message || "未知错误"),
-        "error",
-      );
-    }
-  }
-
-  consoleInput.value = "";
-}
-
-function clearConsole() {
-  consoleHistory.value = [];
+function handleConsoleConnectionChange(state) {
+  consoleConnected.value = state.connected;
+  consoleConnecting.value = state.connecting;
 }
 
 // ========== 备份还原 ==========
@@ -1174,13 +1067,6 @@ watch(
         logWsClient.value.close();
       }
     }
-    if (val === "console") {
-      connectConsoleWebSocket();
-    } else {
-      if (consoleWsClient.value) {
-        consoleWsClient.value.close();
-      }
-    }
     if (val === "backup") fetchBackups();
   },
   { immediate: true },
@@ -1197,9 +1083,6 @@ onBeforeUnmount(() => {
   stopMetricsAutoRefresh();
   if (logWsClient.value) {
     logWsClient.value.close();
-  }
-  if (consoleWsClient.value) {
-    consoleWsClient.value.close();
   }
 });
 </script>
@@ -2186,66 +2069,11 @@ onBeforeUnmount(() => {
                 }}</span
               >
             </div>
-            <div class="console-toolbar">
-              <el-tag
-                :type="consoleConnected ? 'success' : 'danger'"
-                size="small"
-                effect="dark"
-              >
-                <el-icon v-if="consoleConnecting" class="is-loading"
-                  ><Loading
-                /></el-icon>
-                <el-icon v-else
-                  ><component
-                    :is="consoleConnected ? 'CircleCheck' : 'CircleClose'"
-                /></el-icon>
-                {{
-                  consoleConnected
-                    ? "已连接"
-                    : consoleConnecting
-                      ? "连接中..."
-                      : "未连接"
-                }}
-              </el-tag>
-              <el-button size="small" @click="clearConsole">
-                <el-icon><Delete /></el-icon>
-                清屏
-              </el-button>
-            </div>
-            <div ref="consoleContainerRef" class="console-output">
-              <div
-                v-for="(item, index) in consoleHistory"
-                :key="index"
-                class="console-line"
-                :class="item.type"
-              >
-                <span class="console-time">[{{ item.time }}]</span>
-                <span class="console-content">{{ item.content }}</span>
-              </div>
-              <div v-if="consoleHistory.length === 0" class="console-empty">
-                <el-empty description="等待命令输入..." />
-              </div>
-            </div>
-            <div class="console-input">
-              <el-input
-                v-model="consoleInput"
-                placeholder="输入命令..."
-                :disabled="!consoleConnected"
-                @keyup.enter="sendCommand"
-              >
-                <template #prefix>
-                  <span class="console-prompt">&gt;</span>
-                </template>
-              </el-input>
-              <el-button
-                type="primary"
-                :disabled="!consoleConnected"
-                @click="sendCommand"
-              >
-                <el-icon><Promotion /></el-icon>
-                发送
-              </el-button>
-            </div>
+            <InstanceConsoleTerminal
+              v-if="activeTab === 'console'"
+              :instance-id="instanceId"
+              @connection-change="handleConsoleConnectionChange"
+            />
           </div>
         </el-tab-pane>
 
@@ -3356,79 +3184,7 @@ onBeforeUnmount(() => {
 .console-tab {
   display: flex;
   flex-direction: column;
-  height: 500px;
-}
-
-.console-toolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 12px;
-}
-
-.console-output {
-  flex: 1;
-  background: #1e1e1e;
-  border-radius: var(--border-radius-base);
-  padding: 16px;
-  overflow-y: auto;
-  font-family: var(--el-font-family-mono);
-  font-size: 13px;
-  margin-bottom: 12px;
-}
-
-.console-line {
-  margin-bottom: 4px;
-  color: #c9d1d9;
-
-  .console-time {
-    color: #6e7681;
-    margin-right: 8px;
-  }
-
-  .console-content {
-    white-space: pre-wrap; /* 保留 \r\n 换行（ps 等多行输出按行展示） */
-    word-break: break-all;
-  }
-
-  &.input {
-    color: #7ee787;
-
-    &::before {
-      content: "> ";
-      color: var(--el-color-success);
-    }
-  }
-
-  &.output {
-    color: #c9d1d9;
-  }
-
-  &.error {
-    color: #f85149;
-  }
-
-  &.system {
-    color: #58a6ff;
-    font-style: italic;
-  }
-}
-
-.console-empty {
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.console-input {
-  display: flex;
-  gap: 8px;
-
-  .console-prompt {
-    color: var(--el-color-success);
-    font-weight: bold;
-  }
+  height: 560px;
 }
 
 // 备份还原
@@ -3509,8 +3265,7 @@ onBeforeUnmount(() => {
 }
 
 // 滚动条样式
-.log-content,
-.console-output {
+.log-content {
   &::-webkit-scrollbar {
     width: 8px;
     height: 8px;
@@ -3764,42 +3519,7 @@ onBeforeUnmount(() => {
 }
 
 .console-workbench {
-  .console-toolbar {
-    min-height: 42px;
-    margin-bottom: 10px;
-    padding: 7px 10px;
-    background: rgba(17, 34, 46, 0.72);
-    border: 1px solid var(--platform-line);
-    border-radius: 4px;
-  }
-
-  .console-output {
-    min-height: 350px;
-    padding: 18px;
-    background: #050b10;
-    border: 1px solid rgba(82, 207, 130, 0.24);
-    border-radius: 4px;
-    box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.24);
-  }
-
-  .console-line {
-    padding: 4px 0;
-    line-height: 1.55;
-  }
-
-  .console-input {
-    align-items: center;
-    margin-top: 2px;
-    padding: 8px 10px;
-    background: rgba(17, 34, 46, 0.78);
-    border: 1px solid var(--platform-line);
-    border-radius: 4px;
-  }
-
-  :deep(.console-input .el-input__wrapper) {
-    background: #08131c;
-    box-shadow: none;
-  }
+  gap: 12px;
 }
 
 .backup-workbench {
