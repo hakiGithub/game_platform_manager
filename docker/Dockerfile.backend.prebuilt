@@ -1,0 +1,14 @@
+FROM eclipse-temurin:17-jre
+WORKDIR /app
+
+COPY backend/core/target/game-platform-core-1.0.0-SNAPSHOT-exec.jar /app/app.jar
+
+ENV TZ=Asia/Shanghai \
+    JAVA_OPTS="-Xms512m -Xmx1024m -XX:+UseG1GC"
+
+EXPOSE 8080
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=5 \
+  CMD bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080' || exit 1
+
+ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS -jar /app/app.jar"]

@@ -24,6 +24,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -203,6 +204,15 @@ public class GameServiceImpl implements GameService {
         DeployConfigVO vo = new DeployConfigVO();
         vo.setDeployType(deployType);
         vo.setConfig(config);
+        if (game.getDeployConfig().get("defaultPorts") instanceof Map<?, ?> ports) {
+            Map<String, Integer> defaultPorts = new LinkedHashMap<>();
+            ports.forEach((key, value) -> {
+                if (value instanceof Number number) {
+                    defaultPorts.put(Objects.toString(key), number.intValue());
+                }
+            });
+            vo.setDefaultPorts(defaultPorts);
+        }
 
         // docker-compose 和 linuxgsm-docker 类型特殊处理：提取 composeTemplate/variables/namedVolumes 到顶层
         if ("docker-compose".equals(deployType) || "linuxgsm-docker".equals(deployType)) {

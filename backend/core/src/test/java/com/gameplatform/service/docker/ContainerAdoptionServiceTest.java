@@ -26,6 +26,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -168,6 +169,162 @@ class ContainerAdoptionServiceTest {
     }
 
     @Test
+    void dnfTwAdoptionPersistsDatabaseAssemblyFromSubmittedVariables() {
+        GameMetadata dnf = dnfTwGame();
+        when(containerService.getContainerDetail(2L, "abc")).thenReturn(runningDetail);
+        when(gameMetadataMapper.selectById(5L)).thenReturn(dnf);
+        when(instanceMapper.selectByHostIdAndInstanceName(2L, "l4d2")).thenReturn(null);
+        runningDetail.setLabels(Map.of(
+                "com.docker.compose.project", "dnf",
+                "com.docker.compose.project.working_dir", "/home/haki/games/dnf_tw",
+                "com.docker.compose.service", "dnf-1"));
+        runningDetail.setEnv(List.of(
+                "MYSQL_PORT=3307",
+                "DNF_DB_ROOT_PASSWORD=actual-password",
+                "PUBLIC_IP=192.0.2.10"));
+        dto.setConfigInfo(Map.of(
+                "MYSQL_PORT", 3308,
+                "DNF_DB_ROOT_PASSWORD", "submitted-password"));
+
+        service.adoptContainer(2L, "abc", dto);
+
+        ArgumentCaptor<GameInstance> captor = ArgumentCaptor.forClass(GameInstance.class);
+        verify(instanceMapper).insert(captor.capture());
+        Map<String, Object> configInfo = captor.getValue().getConfigInfo();
+        assertThat(configInfo)
+                .containsEntry("MYSQL_PORT", 3308)
+                .containsEntry("DNF_DB_ROOT_PASSWORD", "submitted-password")
+                .containsEntry("PUBLIC_IP", "192.0.2.10")
+                .containsEntry("containerWorkDir", "/data");
+        assertThat((Map<String, Object>) configInfo.get("database"))
+                .containsEntry("type", "mysql")
+                .containsEntry("host", "127.0.0.1")
+                .containsEntry("port", 3308)
+                .containsEntry("user", "root")
+                .containsEntry("password", "submitted-password")
+                .containsEntry("databases", List.of("cain", "siroco"));
+        assertThat(captor.getValue().getPortConfig()).containsEntry("mysql", 3308);
+        verify(pluginLifecycleHook).executeInstanceCreateHooks(
+                anyLong(), anyString(), same(configInfo));
+    }
+
+    @Test
+    void dnfTwAdoptionInfersDatabasePortFromContainerPortMapping() {
+        GameMetadata dnf = dnfTwGame();
+        when(containerService.getContainerDetail(2L, "abc")).thenReturn(runningDetail);
+        when(gameMetadataMapper.selectById(5L)).thenReturn(dnf);
+        when(instanceMapper.selectByHostIdAndInstanceName(2L, "l4d2")).thenReturn(null);
+        runningDetail.setLabels(Map.of(
+                "com.docker.compose.project", "dnf",
+                "com.docker.compose.project.working_dir", "/home/haki/games/dnf_tw"));
+        runningDetail.setEnv(List.of(
+                "DNF_DB_ROOT_PASSWORD=actual-password",
+                "PUBLIC_IP=192.0.2.10"));
+        runningDetail.setPorts(List.of(
+                portMapping(7001, 7001),
+                portMapping(3307, 4000)));
+
+        service.adoptContainer(2L, "abc", dto);
+
+        ArgumentCaptor<GameInstance> captor = ArgumentCaptor.forClass(GameInstance.class);
+        verify(instanceMapper).insert(captor.capture());
+        Map<String, Object> configInfo = captor.getValue().getConfigInfo();
+        assertThat(configInfo).containsEntry("MYSQL_PORT", 3307);
+        assertThat((Map<String, Object>) configInfo.get("database"))
+                .containsEntry("port", 3307);
+        assertThat(captor.getValue().getPortConfig())
+                .containsEntry("game", 7001)
+                .containsEntry("mysql", 3307);
+    }
+
+    @Test
+    void dnfTwAdoptionSupportsVariablesStoredAsJsonObjectMap() {
+        GameMetadata dnf = dnfTwGame();
+        dnf.setDeployConfig(Map.of(
+                "docker-compose", Map.of(
+                        "variables", Map.of(
+                                "0", Map.of("name", "MYSQL_PORT", "type", "integer",
+                                        "defaultValue", "3000"),
+                                "1", Map.of("name", "DNF_DB_ROOT_PASSWORD",
+                                        "defaultValue", "88888888", "required", true),
+                                "2", Map.of("name", "PUBLIC_IP", "defaultValue", "127.0.0.1")),
+                        "database", Map.of(
+                                "type", "mysql",
+                                "host", "127.0.0.1",
+                                "portVar", "MYSQL_PORT",
+                                "containerPort", 4000,
+                                "user", "root",
+                                "passwordVar", "DNF_DB_ROOT_PASSWORD",
+                                "databases", List.of("cain", "siroco")))));
+        when(containerService.getContainerDetail(2L, "abc")).thenReturn(runningDetail);
+        when(gameMetadataMapper.selectById(5L)).thenReturn(dnf);
+        when(instanceMapper.selectByHostIdAndInstanceName(2L, "l4d2")).thenReturn(null);
+        runningDetail.setLabels(Map.of(
+                "com.docker.compose.project", "dnf",
+                "com.docker.compose.project.working_dir", "/home/haki/games/dnf_tw"));
+        runningDetail.setPorts(List.of(
+                portMapping(7001, 7001),
+                portMapping(3307, 4000)));
+
+        service.adoptContainer(2L, "abc", dto);
+
+        ArgumentCaptor<GameInstance> captor = ArgumentCaptor.forClass(GameInstance.class);
+        verify(instanceMapper).insert(captor.capture());
+        assertThat(captor.getValue().getConfigInfo())
+                .containsEntry("MYSQL_PORT", 3307)
+                .containsEntry("DNF_DB_ROOT_PASSWORD", "88888888")
+                .containsEntry("PUBLIC_IP", "127.0.0.1");
+    }
+
+    @Test
+    void dnfTwAdoptionDoesNotInferDatabasePortWithoutDatabaseDeclaration() {
+        GameMetadata composeGame = game(List.of("docker-compose"));
+        composeGame.setDefaultPort(7001);
+        composeGame.setDeployConfig(Map.of(
+                "docker-compose", Map.of(
+                        "variables", List.of(
+                                Map.of("name", "MYSQL_PORT", "type", "integer",
+                                        "defaultValue", "3000", "required", false)))));
+        when(containerService.getContainerDetail(2L, "abc")).thenReturn(runningDetail);
+        when(gameMetadataMapper.selectById(5L)).thenReturn(composeGame);
+        when(instanceMapper.selectByHostIdAndInstanceName(2L, "l4d2")).thenReturn(null);
+        runningDetail.setLabels(Map.of(
+                "com.docker.compose.project", "game",
+                "com.docker.compose.project.working_dir", "/home/haki/games/game"));
+        runningDetail.setPorts(List.of(
+                portMapping(7001, 7001),
+                portMapping(3307, 4000)));
+
+        service.adoptContainer(2L, "abc", dto);
+
+        ArgumentCaptor<GameInstance> captor = ArgumentCaptor.forClass(GameInstance.class);
+        verify(instanceMapper).insert(captor.capture());
+        assertThat(captor.getValue().getConfigInfo()).containsEntry("MYSQL_PORT", "3000");
+        assertThat(captor.getValue().getPortConfig()).doesNotContainKey("mysql");
+    }
+
+    @Test
+    void adoptRejectsMissingRequiredDeployVariable() {
+        GameMetadata dnf = game(List.of("docker-compose"));
+        dnf.setDeployConfig(Map.of(
+                "docker-compose", Map.of(
+                        "variables", List.of(
+                                Map.of("name", "DNF_DB_ROOT_PASSWORD",
+                                        "defaultValue", "", "required", true)))));
+        when(containerService.getContainerDetail(2L, "abc")).thenReturn(runningDetail);
+        when(gameMetadataMapper.selectById(5L)).thenReturn(dnf);
+        when(instanceMapper.selectByHostIdAndInstanceName(2L, "l4d2")).thenReturn(null);
+        runningDetail.setLabels(Map.of(
+                "com.docker.compose.project", "dnf",
+                "com.docker.compose.project.working_dir", "/home/haki/games/dnf_tw"));
+
+        assertThatThrownBy(() -> service.adoptContainer(2L, "abc", dto))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("DNF_DB_ROOT_PASSWORD");
+        verify(instanceMapper, never()).insert(any(GameInstance.class));
+    }
+
+    @Test
     void composeOnlyWithoutLabelsAndDtoFails() {
         when(containerService.getContainerDetail(2L, "abc")).thenReturn(runningDetail);
         when(gameMetadataMapper.selectById(5L)).thenReturn(game(List.of("docker-compose")));
@@ -242,5 +399,39 @@ class ContainerAdoptionServiceTest {
         assertThat(ContainerAdoptionService.isAdopted(adopted)).isTrue();
         assertThat(ContainerAdoptionService.isAdopted(plain)).isFalse();
         assertThat(ContainerAdoptionService.isAdopted(null)).isFalse();
+    }
+
+    private GameMetadata dnfTwGame() {
+        GameMetadata dnf = game(List.of("docker-compose"));
+        dnf.setGameCode("dnf_tw");
+        dnf.setGameName("DNF台服");
+        dnf.setDefaultPort(7001);
+        dnf.setDeployConfig(Map.of(
+                "docker-compose", Map.of(
+                        "workingDir", "/data",
+                        "variables", List.of(
+                                Map.of("name", "MYSQL_PORT", "type", "integer",
+                                        "defaultValue", "3000", "required", false),
+                                Map.of("name", "DNF_DB_ROOT_PASSWORD", "type", "password",
+                                        "defaultValue", "88888888", "required", true),
+                                Map.of("name", "PUBLIC_IP", "type", "string",
+                                        "defaultValue", "127.0.0.1", "required", true)),
+                        "database", Map.of(
+                                "type", "mysql",
+                                "host", "127.0.0.1",
+                                "portVar", "MYSQL_PORT",
+                                "containerPort", 4000,
+                                "user", "root",
+                                "passwordVar", "DNF_DB_ROOT_PASSWORD",
+                                "databases", List.of("cain", "siroco")))));
+        return dnf;
+    }
+
+    private ContainerListVO.PortMapping portMapping(int hostPort, int containerPort) {
+        ContainerListVO.PortMapping mapping = new ContainerListVO.PortMapping();
+        mapping.setHostPort(hostPort);
+        mapping.setContainerPort(containerPort);
+        mapping.setProtocol("tcp");
+        return mapping;
     }
 }

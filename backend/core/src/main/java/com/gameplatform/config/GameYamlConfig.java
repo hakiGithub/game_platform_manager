@@ -334,6 +334,8 @@ public class GameYamlConfig {
         private String host;
         /** 端口变量名引用：取部署变量最终值（用户输入 > 默认值），如 MYSQL_PORT */
         private String portVar;
+        /** 容器内数据库端口（用于认领时从宿主机端口映射恢复 portVar 实际值） */
+        private Integer containerPort;
         /** 端口字面量兜底（portVar 未声明或解析失败时使用） */
         private Integer port;
         /** 用户名 */

@@ -38,6 +38,11 @@ public class DeployConfigVO {
     private List<String> namedVolumes;
 
     /**
+     * 游戏默认端口全景（game/mysql/gate 等），用于部署与认领时统一解析端口变量。
+     */
+    private Map<String, Integer> defaultPorts;
+
+    /**
      * 其他配置项（docker/linuxgsm/linuxgsm-docker 类型的完整配置）
      * linuxgsm-docker 类型包含 shortname/imageRepo/imageTag 等字段
      */

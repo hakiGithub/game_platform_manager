@@ -389,6 +389,24 @@ class GameServiceTest {
     }
 
     @Test
+    @DisplayName("getDeployConfig returns game-level default ports for adoption")
+    void testGetDeployConfig_includesDefaultPorts() {
+        GameMetadata game = new GameMetadata();
+        game.setId(1L);
+        game.setGameCode("dnf_tw");
+        game.setDeployConfig(Map.of(
+                "defaultPorts", Map.of("game", 7001, "mysql", 3000),
+                "docker-compose", Map.of("workingDir", "/data")));
+        when(gameMetadataMapper.selectById(1L)).thenReturn(game);
+        when(pluginFrameworkService.getExtensionByGameCode("dnf_tw")).thenReturn(null);
+
+        DeployConfigVO vo = gameService.getDeployConfig(1L, "docker-compose");
+
+        assertEquals(7001, vo.getDefaultPorts().get("game"));
+        assertEquals(3000, vo.getDefaultPorts().get("mysql"));
+    }
+
+    @Test
     @DisplayName("查询所有游戏-空列表")
     void testGetAllGamesEmpty() {
         // Given

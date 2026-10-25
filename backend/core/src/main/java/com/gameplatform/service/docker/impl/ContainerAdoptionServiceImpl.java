@@ -1,6 +1,7 @@
 package com.gameplatform.service.docker.impl;
 
 import com.gameplatform.adapter.DeployAdapter;
+import com.gameplatform.adapter.DockerComposeAdapter;
 import com.gameplatform.common.exception.BusinessException;
 import com.gameplatform.dto.docker.ContainerAdoptDTO;
 import com.gameplatform.entity.GameInstance;
@@ -18,9 +19,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * 容器认领服务实现（ADR-0023）
@@ -81,8 +84,9 @@ public class ContainerAdoptionServiceImpl implements ContainerAdoptionService {
         instance.setGameId(dto.getGameId());
         instance.setGameCode(game.getGameCode());
         instance.setDeployType(deployType);
-        instance.setPortConfig(resolvePortConfig(game, detail));
-        instance.setConfigInfo(buildConfigInfo(game, dto, deployType));
+        Map<String, Object> configInfo = buildConfigInfo(game, dto, deployType, detail);
+        instance.setPortConfig(resolvePortConfig(game, deployType, detail, configInfo));
+        instance.setConfigInfo(configInfo);
         instance.setRuntimeMetadata(runtimeMetadata);
         boolean running = "running".equalsIgnoreCase(detail.getStatus());
         instance.setRunStatus(running
@@ -100,7 +104,7 @@ public class ContainerAdoptionServiceImpl implements ContainerAdoptionService {
 
         // 6. 插件实例创建钩子（与常规创建一致，异常不影响认领）
         try {
-            pluginLifecycleHook.executeInstanceCreateHooks(instance.getId(), game.getGameCode(), Map.of());
+            pluginLifecycleHook.executeInstanceCreateHooks(instance.getId(), game.getGameCode(), configInfo);
         } catch (Exception e) {
             log.warn("[Adopt] 插件实例创建钩子执行异常，不影响认领: instanceId={}", instance.getId(), e);
         }
@@ -156,41 +160,216 @@ public class ContainerAdoptionServiceImpl implements ContainerAdoptionService {
         return runtime;
     }
 
-    /** 容器内工作目录是文件服务路由契约，不能复用 compose 的宿主机 workDir。 */
-    private Map<String, Object> buildConfigInfo(GameMetadata game, ContainerAdoptDTO dto, String deployType) {
+    /**
+     * 认领配置沿用部署向导的变量契约：
+     * 用户输入 &gt; 容器实际环境变量 &gt; 游戏变量默认值。
+     * configInfo.database 再按游戏元数据声明统一装配，供插件直接解析。
+     */
+    private Map<String, Object> buildConfigInfo(GameMetadata game, ContainerAdoptDTO dto,
+                                                String deployType, ContainerDetailVO detail) {
+        Map<String, Object> deployConfig = deployTypeConfig(game, deployType);
+        Map<String, Object> configInfo = new LinkedHashMap<>();
+        configInfo.putAll(resolveDeployVariables(deployConfig, dto.getConfigInfo(),
+                detail.getEnv(), detail.getPorts(), game.getDefaultPort()));
+        if (dto.getConfigInfo() != null) {
+            dto.getConfigInfo().forEach(configInfo::putIfAbsent);
+        }
+
+        // 容器内工作目录是文件服务路由契约，不能复用 compose 的宿主机 workDir。
         String containerWorkDir = firstNonBlank(dto.getContainerWorkDir(),
                 gameWorkingDir(game, deployType));
-        if (containerWorkDir == null) {
-            return Map.of();
+        if (containerWorkDir != null) {
+            configInfo.put("containerWorkDir", containerWorkDir);
         }
-        Map<String, Object> configInfo = new LinkedHashMap<>();
-        configInfo.put("containerWorkDir", containerWorkDir);
+
+        if ("docker-compose".equals(deployType)) {
+            Map<String, Object> assemblyConfig = new LinkedHashMap<>(deployConfig);
+            assemblyConfig.putAll(configInfo);
+            Map<String, Object> databaseInfo = DockerComposeAdapter.assembleDatabaseConfig(assemblyConfig);
+            if (databaseInfo != null) {
+                configInfo.put("database", databaseInfo);
+            }
+        }
         return configInfo;
     }
 
-    @SuppressWarnings("unchecked")
     private String gameWorkingDir(GameMetadata game, String deployType) {
-        if (game.getDeployConfig() == null) {
-            return null;
-        }
-        Object deployConfig = game.getDeployConfig().get(deployType);
-        if (!(deployConfig instanceof Map<?, ?> config)) {
-            return null;
-        }
-        Object workingDir = ((Map<String, Object>) config).get("workingDir");
+        Object workingDir = deployTypeConfig(game, deployType).get("workingDir");
         return workingDir instanceof String value && !value.isBlank() ? value : null;
     }
 
-    /** portConfig：主端口 game 取容器实际映射的第一个主机端口，缺省回退游戏默认端口 */
-    private Map<String, Object> resolvePortConfig(GameMetadata game, ContainerDetailVO detail) {
+    private Map<String, Object> deployTypeConfig(GameMetadata game, String deployType) {
+        if (game.getDeployConfig() == null) {
+            return Map.of();
+        }
+        Object config = game.getDeployConfig().get(deployType);
+        if (!(config instanceof Map<?, ?> map)) {
+            return Map.of();
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        map.forEach((key, value) -> result.put(Objects.toString(key), value));
+        result.computeIfPresent("variables", (key, value) -> value instanceof List<?>
+                || value instanceof Map<?, ?> ? variableDefinitions(value) : value);
+        result.computeIfPresent("database", (key, value) -> value instanceof Map<?, ?>
+                ? jsonObject(value) : value);
+        return result;
+    }
+
+    private Map<String, Object> jsonObject(Object value) {
+        if (!(value instanceof Map<?, ?> map)) {
+            return null;
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        map.forEach((key, item) -> result.put(Objects.toString(key), item));
+        return result;
+    }
+
+    private Map<String, Object> resolveDeployVariables(Map<String, Object> deployConfig,
+                                                       Map<String, Object> submitted,
+                                                       List<String> env,
+                                                       List<ContainerListVO.PortMapping> ports,
+                                                       Integer gamePort) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        List<?> variables = variableDefinitions(deployConfig.get("variables"));
+        if (variables == null) {
+            return result;
+        }
+
+        Map<String, String> containerEnv = parseContainerEnv(env);
+        for (Object item : variables) {
+            if (!(item instanceof Map<?, ?> variable)) {
+                continue;
+            }
+            String name = Objects.toString(variable.get("name"), null);
+            if (name == null || name.isBlank()) {
+                continue;
+            }
+            boolean required = Boolean.TRUE.equals(variable.get("required"));
+            Object submittedValue = submitted != null ? submitted.get(name) : null;
+            Object value = submittedValue;
+            Object databasePort = resolveDatabasePortVariable(deployConfig, name, ports, gamePort);
+            if (isBlank(submittedValue) && databasePort != null) {
+                value = databasePort;
+            }
+            if (isBlank(value)) {
+                value = containerEnv.get(name);
+            }
+            if (isBlank(value)) {
+                value = variable.get("defaultValue");
+            }
+            if (isBlank(value) && required) {
+                throw new BusinessException("认领配置缺少必填部署变量：" + name);
+            }
+            if (!isBlank(value)) {
+                result.put(name, value);
+            }
+        }
+        return result;
+    }
+
+    private List<?> variableDefinitions(Object variablesObj) {
+        if (variablesObj instanceof List<?> variables) {
+            return variables;
+        }
+        if (variablesObj instanceof Map<?, ?> variables
+                && variables.values().stream().allMatch(item -> item instanceof Map<?, ?>)) {
+            return variables.entrySet().stream()
+                    .sorted(Comparator.comparing(entry -> Objects.toString(entry.getKey()), this::compareNumericKeys))
+                    .map(Map.Entry::getValue)
+                    .toList();
+        }
+        return null;
+    }
+
+    private int compareNumericKeys(String left, String right) {
+        try {
+            return Integer.compare(Integer.parseInt(left), Integer.parseInt(right));
+        } catch (NumberFormatException e) {
+            return left.compareTo(right);
+        }
+    }
+
+    /**
+     * Compose 的 ${VAR} 可能只用于宿主机端口映射，不会进入容器环境。
+     * 此时仅当 database.portVar 指向该变量，且端口映射能唯一确定宿主机端口时才回填。
+     */
+    private Object resolveDatabasePortVariable(Map<String, Object> deployConfig, String variableName,
+                                               List<ContainerListVO.PortMapping> ports,
+                                               Integer gamePort) {
+        if (!(deployConfig.get("database") instanceof Map<?, ?> database)
+                || !variableName.equals(Objects.toString(database.get("portVar"), null))
+                || ports == null) {
+            return null;
+        }
+        Integer resolvedPort = null;
+        Integer containerPort = database.get("containerPort") instanceof Number number
+                ? number.intValue() : null;
+        if (containerPort == null) {
+            return null;
+        }
+        for (ContainerListVO.PortMapping port : ports) {
+            if (port.getHostPort() == null || port.getHostPort() <= 0) {
+                continue;
+            }
+            if (!containerPort.equals(port.getContainerPort())) {
+                continue;
+            }
+            if (gamePort != null && gamePort.equals(port.getContainerPort())) {
+                continue;
+            }
+            if (resolvedPort != null && !resolvedPort.equals(port.getHostPort())) {
+                return null;
+            }
+            resolvedPort = port.getHostPort();
+        }
+        return resolvedPort;
+    }
+
+    private Map<String, String> parseContainerEnv(List<String> env) {
+        Map<String, String> result = new LinkedHashMap<>();
+        if (env == null) {
+            return result;
+        }
+        for (String item : env) {
+            if (item == null) {
+                continue;
+            }
+            int separator = item.indexOf('=');
+            if (separator > 0) {
+                result.put(item.substring(0, separator), item.substring(separator + 1));
+            }
+        }
+        return result;
+    }
+
+    private boolean isBlank(Object value) {
+        return value == null || value.toString().isBlank();
+    }
+
+    /**
+     * portConfig 使用容器实际映射：主端口取 game 默认映射，声明了数据库端口的游戏
+     * 再按 database.port 补齐 mysql。缺省回退游戏默认端口。
+     */
+    private Map<String, Object> resolvePortConfig(GameMetadata game, String deployType,
+                                                   ContainerDetailVO detail,
+                                                   Map<String, Object> configInfo) {
         Map<String, Object> portConfig = new LinkedHashMap<>();
         Integer mainPort = null;
         List<ContainerListVO.PortMapping> ports = detail.getPorts();
         if (ports != null) {
             for (ContainerListVO.PortMapping pm : ports) {
-                if (pm.getHostPort() != null && pm.getHostPort() > 0) {
+                if (pm.getHostPort() != null && pm.getHostPort() > 0
+                        && Integer.valueOf(game.getDefaultPort()).equals(pm.getContainerPort())) {
                     mainPort = pm.getHostPort();
                     break;
+                }
+            }
+            if (mainPort == null) {
+                for (ContainerListVO.PortMapping pm : ports) {
+                    if (pm.getHostPort() != null && pm.getHostPort() > 0) {
+                        mainPort = pm.getHostPort();
+                        break;
+                    }
                 }
             }
         }
@@ -199,6 +378,14 @@ public class ContainerAdoptionServiceImpl implements ContainerAdoptionService {
         }
         if (mainPort != null) {
             portConfig.put("game", mainPort);
+        }
+        boolean hasDatabaseDeclaration =
+                deployTypeConfig(game, deployType).get("database") instanceof Map<?, ?>;
+        Object databasePort = hasDatabaseDeclaration
+                && configInfo.get("database") instanceof Map<?, ?> database
+                ? database.get("port") : null;
+        if (databasePort != null) {
+            portConfig.put("mysql", databasePort);
         }
         return portConfig;
     }

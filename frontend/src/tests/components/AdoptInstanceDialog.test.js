@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { mount, flushPromises } from "@vue/test-utils";
 import ElementPlus from "element-plus";
+import { InfoFilled } from "@element-plus/icons-vue";
 import AdoptInstanceDialog from "@/components/docker/AdoptInstanceDialog.vue";
 import { adoptContainer, getContainerDetail } from "@/api/docker";
-import { getGameList } from "@/api/game";
+import { getDeployConfig, getGameList } from "@/api/game";
 
 vi.mock("@/api/docker", () => ({
   adoptContainer: vi.fn(),
@@ -11,6 +12,7 @@ vi.mock("@/api/docker", () => ({
 }));
 vi.mock("@/api/game", () => ({
   getGameList: vi.fn(),
+  getDeployConfig: vi.fn(),
 }));
 // 保留真实 Element Plus 组件，仅替换 ElMessage 以捕获提示
 vi.mock("element-plus", async (importOriginal) => ({
@@ -20,13 +22,32 @@ vi.mock("element-plus", async (importOriginal) => ({
 
 describe("AdoptInstanceDialog", () => {
   const games = [
-    { id: 5, gameName: "L4D2", gameCode: "l4d2", supportedDeployTypes: ["docker", "docker-compose"] },
-    { id: 7, gameName: "某纯Compose游戏", gameCode: "abc", supportedDeployTypes: ["docker-compose"] },
+    {
+      id: 5,
+      gameName: "L4D2",
+      gameCode: "l4d2",
+      supportedDeployTypes: ["docker", "docker-compose"],
+    },
+    {
+      id: 7,
+      gameName: "某纯Compose游戏",
+      gameCode: "abc",
+      supportedDeployTypes: ["docker-compose"],
+    },
+    {
+      id: 9,
+      gameName: "DNF台服",
+      gameCode: "dnf_tw",
+      supportedDeployTypes: ["docker-compose"],
+      defaultPort: 7001,
+      deployConfig: { defaultPorts: { game: 7001, mysql: 3000 } },
+    },
   ];
 
   beforeEach(() => {
     vi.clearAllMocks();
     getGameList.mockResolvedValue(games);
+    getDeployConfig.mockResolvedValue({ variables: [] });
     getContainerDetail.mockResolvedValue({
       containerId: "27e77bb5760a",
       containerName: "l4d2",
@@ -56,7 +77,10 @@ describe("AdoptInstanceDialog", () => {
         },
         ...overrides,
       },
-      global: { plugins: [ElementPlus] },
+      global: {
+        plugins: [ElementPlus],
+        components: { InfoFilled },
+      },
       attachTo: document.body,
     });
     // ElDialog 在挂载时（modelValue 已为 true）不会触发 open 事件，显式调用初始化逻辑
@@ -95,7 +119,12 @@ describe("AdoptInstanceDialog", () => {
     expect(adoptContainer).toHaveBeenCalledWith(
       2,
       "27e77bb5760a",
-      expect.objectContaining({ instanceName: "l4d2", gameId: 5, deployType: "docker" }),
+      expect.objectContaining({
+        instanceName: "l4d2",
+        gameId: 5,
+        deployType: "docker",
+        configInfo: {},
+      }),
     );
     expect(wrapper.emitted("adopted")).toBeTruthy();
     expect(wrapper.emitted("adopted")[0][0].instanceId).toBe(100);
@@ -109,7 +138,11 @@ describe("AdoptInstanceDialog", () => {
       labels: {},
     });
     const wrapper = await open({
-      container: { containerId: "y", containerName: "mystery", imageName: "unknown/image:latest" },
+      container: {
+        containerId: "y",
+        containerName: "mystery",
+        imageName: "unknown/image:latest",
+      },
     });
     expect(wrapper.vm.form.gameId).toBeNull();
     expect(wrapper.vm.guessed).toBe(false);
@@ -118,5 +151,93 @@ describe("AdoptInstanceDialog", () => {
     wrapper.vm.form.gameId = 7;
     await flushPromises();
     expect(wrapper.vm.canSubmit).toBe(false);
+  });
+
+  it("DNF-TW 认领展示部署变量，并用容器实际值预填数据库端点", async () => {
+    getContainerDetail.mockResolvedValue({
+      containerId: "dnf-container",
+      containerName: "dnf_tw",
+      imageName: "llnut/dnf:debian13-qf1031-latest",
+      env: ["DNF_DB_ROOT_PASSWORD=actual-password", "PUBLIC_IP=192.0.2.10"],
+      ports: [
+        { containerPort: 7001, hostPort: 7001, protocol: "tcp" },
+        { containerPort: 4000, hostPort: 3307, protocol: "tcp" },
+      ],
+      labels: {
+        "com.docker.compose.project": "dnf",
+        "com.docker.compose.project.working_dir": "/home/haki/games/dnf_tw",
+        "com.docker.compose.service": "dnf-1",
+      },
+    });
+    getDeployConfig.mockResolvedValue({
+      defaultPorts: { game: 7001, mysql: 3000 },
+      config: {
+        database: {
+          type: "mysql",
+          host: "127.0.0.1",
+          portVar: "MYSQL_PORT",
+          user: "root",
+          passwordVar: "DNF_DB_ROOT_PASSWORD",
+          databases: ["cain", "siroco"],
+        },
+      },
+      variables: [
+        {
+          name: "MYSQL_PORT",
+          label: "MySQL 端口",
+          type: "integer",
+          defaultValue: "3000",
+          required: false,
+        },
+        {
+          name: "DNF_DB_ROOT_PASSWORD",
+          label: "数据库 root 密码",
+          type: "password",
+          defaultValue: "88888888",
+          required: true,
+        },
+        {
+          name: "PUBLIC_IP",
+          label: "对外 IP",
+          type: "string",
+          defaultValue: "127.0.0.1",
+          required: true,
+        },
+      ],
+    });
+    adoptContainer.mockResolvedValue(101);
+
+    const wrapper = await open({
+      container: {
+        containerId: "dnf-container",
+        containerName: "dnf_tw",
+        imageName: "llnut/dnf:debian13-qf1031-latest",
+      },
+    });
+    wrapper.vm.form.gameId = 9;
+    await wrapper.vm.onGameChange();
+    await flushPromises();
+
+    expect(getDeployConfig).toHaveBeenCalledWith(9, "docker-compose");
+    expect(wrapper.vm.deployVariables.length).toBe(3);
+    expect(wrapper.vm.deployVariablesValues).toMatchObject({
+      MYSQL_PORT: 3307,
+      DNF_DB_ROOT_PASSWORD: "actual-password",
+      PUBLIC_IP: "192.0.2.10",
+    });
+
+    await wrapper.vm.onSubmit();
+    expect(adoptContainer).toHaveBeenCalledWith(
+      2,
+      "dnf-container",
+      expect.objectContaining({
+        gameId: 9,
+        configInfo: expect.objectContaining({
+          MYSQL_PORT: 3307,
+          DNF_DB_ROOT_PASSWORD: "actual-password",
+          PUBLIC_IP: "192.0.2.10",
+        }),
+      }),
+    );
   });
 });

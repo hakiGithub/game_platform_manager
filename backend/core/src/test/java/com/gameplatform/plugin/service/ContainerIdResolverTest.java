@@ -72,7 +72,8 @@ class ContainerIdResolverTest {
         CommandResult empty = mock(CommandResult.class);
         when(empty.getExitCode()).thenReturn(0);
         when(empty.getOutput()).thenReturn("");
-        when(remoteHost.exec(eq(10L), contains("name=game56_"))).thenReturn(empty);
+        when(remoteHost.exec(eq(10L), contains("name='game56_'")))
+                .thenReturn(empty);
 
         String result = resolver.resolve(composeInstance, composeInstance.getConfigInfo());
 
@@ -85,11 +86,30 @@ class ContainerIdResolverTest {
         CommandResult hit = mock(CommandResult.class);
         when(hit.getExitCode()).thenReturn(0);
         when(hit.getOutput()).thenReturn("9f3c21be77d5e4a8b02c6d91e4fa8b31");
-        when(remoteHost.exec(eq(10L), contains("name=game56_"))).thenReturn(hit);
+        when(remoteHost.exec(eq(10L), contains("name='game56_'")))
+                .thenReturn(hit);
 
         String result = resolver.resolve(composeInstance, composeInstance.getConfigInfo());
 
         assertEquals("9f3c21be77d5e4a8b02c6d91e4fa8b31", result);
+    }
+
+    @Test
+    @DisplayName("compose 按 serviceName 查询时在 workDir 执行且正确转义")
+    void resolve_composeServiceQuery_usesWorkDirAndQuotesArguments() {
+        CommandResult hit = mock(CommandResult.class);
+        when(hit.getExitCode()).thenReturn(0);
+        when(hit.getOutput()).thenReturn("current-container-id");
+        when(remoteHost.exec(eq(10L), anyString())).thenReturn(hit);
+
+        String result = resolver.resolve(composeInstance, Map.of(
+                "projectName", "game 56",
+                "serviceName", "dnf tw",
+                "workDir", "/home/game user/dnf tw"));
+
+        assertEquals("current-container-id", result);
+        verify(remoteHost).exec(10L,
+                "cd '/home/game user/dnf tw' && docker compose -p 'game 56' ps -q 'dnf tw'");
     }
 
     @Test

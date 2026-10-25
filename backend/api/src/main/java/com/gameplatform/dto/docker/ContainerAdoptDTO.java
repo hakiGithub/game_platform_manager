@@ -5,6 +5,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
+import java.util.Map;
+
 /**
  * Docker 容器认领为游戏实例请求 DTO（ADR-0023）
  *
@@ -39,6 +41,9 @@ public class ContainerAdoptDTO {
 
     @Schema(description = "compose 服务名（docker-compose 类型时生效，缺省读容器 labels）")
     private String serviceName;
+
+    @Schema(description = "认领时补充的实例配置（部署变量等）；缺省值取自游戏部署定义")
+    private Map<String, Object> configInfo;
 
     @Schema(description = "备注")
     private String remark;

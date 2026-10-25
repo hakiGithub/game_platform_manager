@@ -48,7 +48,10 @@ watch(
   (vars) => {
     (vars || []).forEach((v) => {
       if (!(v.name in formData)) {
-        formData[v.name] = normalizeDefaultValue(v.defaultValue, v.type);
+        formData[v.name] =
+          v.name in (props.modelValue || {})
+            ? normalizeDefaultValue(props.modelValue[v.name], v.type)
+            : normalizeDefaultValue(v.defaultValue, v.type);
       }
     });
     emitUpdate();
@@ -170,11 +173,7 @@ defineExpose({ validate });
       </el-form-item>
     </el-form>
 
-    <el-empty
-      v-else
-      description="该部署类型无需配置变量"
-      :image-size="60"
-    />
+    <el-empty v-else description="该部署类型无需配置变量" :image-size="60" />
   </div>
 </template>
 

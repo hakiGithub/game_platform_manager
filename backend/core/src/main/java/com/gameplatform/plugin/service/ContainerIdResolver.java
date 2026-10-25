@@ -65,12 +65,19 @@ public class ContainerIdResolver {
                 projectName = "game" + instance.getId();
             }
             String serviceName = getString(metadata, "serviceName", null);
+            String workDir = getString(metadata, "workDir", null);
             String cmd;
             if (serviceName != null && !serviceName.isBlank()) {
-                cmd = "docker compose -p " + projectName + " ps -q " + serviceName;
+                // compose 项目名可由 -p 指定，但 compose 文件仍需在 workDir 定位；
+                // 宿主机重启后容器 ID 尚未回写时，必须靠该查询重新发现当前容器。
+                String composePs = "docker compose -p " + shellQuote(projectName)
+                        + " ps -q " + shellQuote(serviceName);
+                cmd = workDir != null
+                        ? "cd " + shellQuote(workDir) + " && " + composePs
+                        : composePs;
             } else {
                 // 项目前缀精确匹配（compose 容器名规范：{projectName}_{service}_{n}）
-                cmd = "docker ps -q -f name=" + projectName + "_";
+                cmd = "docker ps -q -f name=" + shellQuote(projectName + "_");
             }
             CommandResult r = remoteHost.exec(instance.getHostId(), cmd);
             if (r.getExitCode() == 0) {
@@ -115,11 +122,16 @@ public class ContainerIdResolver {
     }
 
     private String getString(Map<String, Object> map, String key, String defaultVal) {
-        Object v = map.get(key);
+        Object v = map == null ? null : map.get(key);
         if (v == null) {
             return defaultVal;
         }
         String s = String.valueOf(v).trim();
         return s.isEmpty() ? defaultVal : s;
+    }
+
+    /** POSIX shell 单引号转义，避免项目名/路径中的空格或引号改变命令结构。 */
+    private String shellQuote(String value) {
+        return "'" + value.replace("'", "'\\''") + "'";
     }
 }

@@ -89,6 +89,27 @@ class GameMetadataScannerTest {
     }
 
     @Test
+    @DisplayName("database declaration parses containerPort for adoption port recovery")
+    void testParseDatabaseContainerPort() {
+        String yamlContent = """
+            game:
+              code: dnf_tw
+              name: DNF
+              dockerCompose:
+                database:
+                  type: mysql
+                  host: 127.0.0.1
+                  portVar: MYSQL_PORT
+                  containerPort: 4000
+            """;
+
+        GameYamlConfig config = gameMetadataScanner.parseYamlString(yamlContent);
+
+        assertEquals(4000,
+                config.getGame().getDockerCompose().getDatabase().getContainerPort());
+    }
+
+    @Test
     @DisplayName("测试验证有效的YAML配置")
     void testValidateValidYaml() {
         String yamlContent = """

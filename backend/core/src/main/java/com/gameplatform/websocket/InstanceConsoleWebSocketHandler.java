@@ -16,6 +16,7 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -182,9 +183,16 @@ public class InstanceConsoleWebSocketHandler extends TextWebSocketHandler {
         if (deployAccess.isDockerDeploy(deployType)) {
             // docker 类：解析容器标识，经共享 DockerExecConnector 打开交互终端
             // （TERM + pty + ${SHELL:-/bin/sh} 回退，与 DockerExecWebSocketHandler 同一套逻辑）
-            Map<String, Object> metadata = instance.getConfigInfo();
-            if (metadata == null) {
-                metadata = Map.of();
+            // containerId/containerName/projectName 由部署流程写入 runtimeMetadata，
+            // configInfo 则是老实例和用户配置的来源。与文件管理保持同一合并顺序：
+            // runtimeMetadata 先铺底，再以 configInfo 覆盖，避免控制台在
+            // compose 实例上丢失运行时容器标识。
+            Map<String, Object> metadata = new HashMap<>();
+            if (instance.getRuntimeMetadata() != null) {
+                metadata.putAll(instance.getRuntimeMetadata());
+            }
+            if (instance.getConfigInfo() != null) {
+                metadata.putAll(instance.getConfigInfo());
             }
             String containerId = containerIdResolver.resolve(toInstanceVO(instance), metadata);
             DockerExecConnector.OpenedExec opened = dockerExecConnector.openInteractive(host, containerId);
