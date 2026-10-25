@@ -18,10 +18,9 @@ import java.io.IOException;
  * {@link InstanceConsoleWebSocketHandler}（实例控制台 docker 分支）复用，
  * 避免两处各写一套 pty/TERM 配置。
  *
- * <p>交互命令直接使用 {@code docker exec -it}，由容器的 stdin 直接接收
- * SSH PTY，避免 {@code script(1)} / 嵌套 shell 造成 TERM=dumb 和非 TTY。
- * 命令使用 {@code ${SHELL:-/bin/sh} -i}：容器内无 bash 时回退 sh，
- * 并强制加载交互式提示符。
+ * <p>SSH exec 通道的 stdin 仍可能被 docker CLI 判定为管道，因此用宿主机
+ * {@code script(1)} 提供真实 PTY。容器内通过 {@code env} 设置 TERM 并启动
+ * 交互 shell；{@code -i} 确保加载提示符和历史行为。
  */
 @Slf4j
 @Component
@@ -29,7 +28,7 @@ import java.io.IOException;
 public class DockerExecConnector {
 
     private static final String DEFAULT_SHELL_COMMAND =
-            "TERM=xterm-256color exec ${SHELL:-/bin/sh} -i";
+            "exec env TERM=xterm-256color ${SHELL:-/bin/sh} -i";
 
     private final DeploymentAccess deployAccess;
 
@@ -50,8 +49,8 @@ public class DockerExecConnector {
         int cols = initialCols > 0 ? initialCols : 120;
         int rows = initialRows > 0 ? initialRows : 30;
         String execCommand = String.format(
-                "docker exec -it %s /bin/sh -c '%s'",
-                containerId, DEFAULT_SHELL_COMMAND);
+                "script -qec \"docker exec -it %s /bin/sh -c '%s'\" /dev/null",
+                containerId, DEFAULT_SHELL_COMMAND.replace("\"", "\\\""));
         ChannelExec channel = ssh.session().createExecChannel(execCommand);
         channel.setPtyType("xterm");
         channel.setPtyColumns(cols);

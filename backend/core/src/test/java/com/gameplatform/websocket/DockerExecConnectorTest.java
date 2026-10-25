@@ -49,8 +49,8 @@ class DockerExecConnectorTest {
     }
 
     @Test
-    @DisplayName("交互终端直接让 docker exec 使用 SSH PTY 并加载交互 shell")
-    void openInteractive_usesDirectDockerExecPtyAndInteractiveShell() throws Exception {
+    @DisplayName("交互终端提供宿主机 PTY 并向容器传递 TERM 与交互 shell")
+    void openInteractive_usesHostPtyAndPropagatesTerminalEnvironment() throws Exception {
         Host host = new Host();
         host.setId(10L);
 
@@ -58,7 +58,8 @@ class DockerExecConnectorTest {
 
         ArgumentCaptor<String> command = ArgumentCaptor.forClass(String.class);
         verify(clientSession).createExecChannel(command.capture());
-        assertEquals("docker exec -it abc123 /bin/sh -c 'TERM=xterm-256color exec ${SHELL:-/bin/sh} -i'",
+        assertEquals("script -qec \"docker exec -it abc123 /bin/sh -c "
+                        + "'exec env TERM=xterm-256color ${SHELL:-/bin/sh} -i'\" /dev/null",
                 command.getValue());
         verify(channel).setPtyType("xterm");
         verify(channel).setPtyColumns(172);
