@@ -36,7 +36,7 @@ export async function login(backendUrl, username, password, attempt = 1) {
 const REQUEST_TIMEOUT_MS = Number(process.env.E2E_API_TIMEOUT_MS ?? 120_000);
 
 export function createApi(backendUrl, token) {
-  async function request(method, path, jsonBody, attempt = 1) {
+  async function request(method, path, jsonBody, attempt = 1, responseType = "json") {
     try {
       const res = await fetch(`${backendUrl}${path}`, {
         method,
@@ -49,8 +49,12 @@ export function createApi(backendUrl, token) {
         },
         ...(jsonBody !== undefined ? { body: JSON.stringify(jsonBody) } : {}),
       });
+      if (responseType === "arrayBuffer") {
+        const raw = await res.arrayBuffer();
+        return { status: res.status, body: null, raw };
+      }
       const body = await res.json().catch(() => null);
-      return { status: res.status, body };
+      return { status: res.status, body, raw: null };
     } catch (error) {
       if (error?.name === "TimeoutError") {
         throw new Error(
@@ -60,13 +64,14 @@ export function createApi(backendUrl, token) {
       // 长时间演练中宿主机高负载可能造成回环网络瞬时抖动，网络错误重试 2 次
       if (attempt < 3) {
         await new Promise((r) => setTimeout(r, 3000 * attempt));
-        return request(method, path, jsonBody, attempt + 1);
+        return request(method, path, jsonBody, attempt + 1, responseType);
       }
       throw error;
     }
   }
   return {
     get: (path) => request("GET", path),
+    getBuffer: (path) => request("GET", path, undefined, 1, "arrayBuffer"),
     post: (path, jsonBody) => request("POST", path, jsonBody),
     put: (path, jsonBody) => request("PUT", path, jsonBody),
     delete: (path) => request("DELETE", path),

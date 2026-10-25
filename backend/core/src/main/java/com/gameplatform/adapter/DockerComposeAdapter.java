@@ -686,7 +686,7 @@ public class DockerComposeAdapter extends AbstractDeployAdapter {
 
         // 获取服务状态（兼容新旧 docker compose 版本：优先 json 格式，失败回退普通格式）
         CommandResult result = executeCommand(host,
-                String.format("cd %s && COMPOSE_HTTP_TIMEOUT=300 %s -p %s ps --format json 2>/dev/null || %s -p %s ps",
+                String.format("cd %s && COMPOSE_HTTP_TIMEOUT=300 %s -p %s ps -a --format json 2>/dev/null || %s -p %s ps -a",
                         workDir, composeCmd, projectName, composeCmd, projectName), 30000);
 
         String output = result.getOutput();

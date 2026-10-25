@@ -34,6 +34,9 @@ public class ContainerAdoptDTO {
     @Schema(description = "compose 项目名（docker-compose 类型时生效，缺省读容器 labels）")
     private String projectName;
 
+    @Schema(description = "容器内游戏数据根目录（可选，缺省读取游戏元数据 workingDir）")
+    private String containerWorkDir;
+
     @Schema(description = "compose 服务名（docker-compose 类型时生效，缺省读容器 labels）")
     private String serviceName;
 

@@ -82,6 +82,9 @@ class ContainerAdoptionServiceTest {
         g.setGameName("L4D2");
         g.setSupportedDeployTypes(deployTypes);
         g.setDefaultPort(27015);
+        g.setDeployConfig(Map.of(
+                "docker", Map.of("workingDir", "/home/steam"),
+                "docker-compose", Map.of("workingDir", "/home/steam")));
         return g;
     }
 
@@ -142,6 +145,26 @@ class ContainerAdoptionServiceTest {
                 .containsEntry("projectName", "game64")
                 .containsEntry("workDir", "/home/haki/games/l4d2")
                 .containsEntry("serviceName", "l4d2");
+        assertThat(inserted.getConfigInfo())
+                .containsEntry("containerWorkDir", "/home/steam");
+    }
+
+    @Test
+    void adoptedContainerUsesExplicitContainerWorkDir() {
+        when(containerService.getContainerDetail(2L, "abc")).thenReturn(runningDetail);
+        when(gameMetadataMapper.selectById(5L)).thenReturn(game(List.of("docker-compose")));
+        when(instanceMapper.selectByHostIdAndInstanceName(2L, "l4d2")).thenReturn(null);
+        runningDetail.setLabels(Map.of(
+                "com.docker.compose.project", "game64",
+                "com.docker.compose.project.working_dir", "/home/haki/games/l4d2"));
+        dto.setContainerWorkDir("/l4d2");
+
+        service.adoptContainer(2L, "abc", dto);
+
+        ArgumentCaptor<GameInstance> captor = ArgumentCaptor.forClass(GameInstance.class);
+        verify(instanceMapper).insert(captor.capture());
+        assertThat(captor.getValue().getConfigInfo())
+                .containsEntry("containerWorkDir", "/l4d2");
     }
 
     @Test

@@ -64,6 +64,17 @@ public interface InstanceFileService {
                          FileTransferProgressCallback callback);
 
     /**
+     * 上传文件并设置 POSIX 权限。
+     *
+     * <p>默认实现保持历史行为，由调用方另行设置权限；宿主实现应在写文件时
+     * 原子地完成权限设置，使容器停止期间也能安全替换可执行文件。
+     */
+    default void uploadLocalFile(long instanceId, String relativePath, String localPath,
+                                 int mode, FileTransferProgressCallback callback) {
+        uploadLocalFile(instanceId, relativePath, localPath, callback);
+    }
+
+    /**
      * 下载实例文件到本地路径，带传输进度回调。
      *
      * <p>全链路流式传输（远端文件按流写出，不整体载入内存）。

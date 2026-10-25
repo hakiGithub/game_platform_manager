@@ -235,8 +235,21 @@ public class InstanceFileServiceImpl extends AbstractInstanceFileService {
     @Override
     public void uploadLocalFile(long instanceId, String relativePath, String localPath,
                                 FileTransferProgressCallback callback) {
+        uploadLocalFile(instanceId, relativePath, localPath, -1, callback);
+    }
+
+    @Override
+    public void uploadLocalFile(long instanceId, String relativePath, String localPath,
+                                int mode, FileTransferProgressCallback callback) {
         FileRoute route = resolveRoute(instanceId, relativePath);
         if (route.isNative()) {
+            if (mode >= 0) {
+                CommandResult chmod = remoteHost.exec(route.hostId,
+                        "chmod " + formatMode(mode) + " " + shellQuote(localPath));
+                if (chmod.getExitCode() != 0) {
+                    throw new RuntimeException("设置本地文件权限失败: " + chmod.getError());
+                }
+            }
             fileAccessService.uploadLocalFile(route.hostId, route.resolvedPath, localPath, callback);
             return;
         }
@@ -247,6 +260,13 @@ public class InstanceFileServiceImpl extends AbstractInstanceFileService {
                 route.hostId, localPath, tempHostPath, callback);
             if (!uploaded) {
                 throw new RuntimeException("SFTP 上传到主机临时路径失败: " + tempHostPath);
+            }
+            if (mode >= 0) {
+                CommandResult chmod = remoteHost.exec(route.hostId,
+                        "chmod " + formatMode(mode) + " " + shellQuote(tempHostPath));
+                if (chmod.getExitCode() != 0) {
+                    throw new RuntimeException("设置容器文件权限失败: " + chmod.getError());
+                }
             }
             // docker cp 不会自动创建父目录，需要先 mkdir -p
             String parentDir = route.resolvedPath;
@@ -264,6 +284,13 @@ public class InstanceFileServiceImpl extends AbstractInstanceFileService {
         } finally {
             cleanupRemoteTemp(route.hostId, tempHostPath);
         }
+    }
+
+    private static String formatMode(int mode) {
+        if (mode < 0 || mode > 07777) {
+            throw new IllegalArgumentException("非法 POSIX 权限: " + Integer.toOctalString(mode));
+        }
+        return String.format("%04o", mode);
     }
 
     @Override
@@ -510,7 +537,7 @@ public class InstanceFileServiceImpl extends AbstractInstanceFileService {
             throw new IllegalArgumentException("不支持的摘要算法: " + algorithm, e);
         }
         FileRoute route = resolveRoute(instanceId, relativePath);
-        String sumCmd = algorithm.toLowerCase() + "sum";
+        String sumCmd = digestCommand(algorithm);
         if (route.isNative()) {
             CommandResult r = remoteHost.exec(
                 route.hostId, sumCmd + " " + route.resolvedPath);
@@ -542,6 +569,18 @@ public class InstanceFileServiceImpl extends AbstractInstanceFileService {
         } finally {
             cleanupRemoteTemp(route.hostId, tempHostPath);
         }
+    }
+
+    private static String digestCommand(String algorithm) {
+        return switch (algorithm.toUpperCase().replace("_", "-")) {
+            case "MD5" -> "md5sum";
+            case "SHA-1" -> "sha1sum";
+            case "SHA-224" -> "sha224sum";
+            case "SHA-256" -> "sha256sum";
+            case "SHA-384" -> "sha384sum";
+            case "SHA-512" -> "sha512sum";
+            default -> throw new IllegalArgumentException("不支持的命令行摘要算法: " + algorithm);
+        };
     }
 
     // ===== Docker 辅助方法 =====

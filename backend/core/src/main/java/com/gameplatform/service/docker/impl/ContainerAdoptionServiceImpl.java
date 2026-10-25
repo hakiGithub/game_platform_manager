@@ -82,7 +82,7 @@ public class ContainerAdoptionServiceImpl implements ContainerAdoptionService {
         instance.setGameCode(game.getGameCode());
         instance.setDeployType(deployType);
         instance.setPortConfig(resolvePortConfig(game, detail));
-        instance.setConfigInfo(Map.of());
+        instance.setConfigInfo(buildConfigInfo(game, dto, deployType));
         instance.setRuntimeMetadata(runtimeMetadata);
         boolean running = "running".equalsIgnoreCase(detail.getStatus());
         instance.setRunStatus(running
@@ -154,6 +154,31 @@ public class ContainerAdoptionServiceImpl implements ContainerAdoptionService {
             }
         }
         return runtime;
+    }
+
+    /** 容器内工作目录是文件服务路由契约，不能复用 compose 的宿主机 workDir。 */
+    private Map<String, Object> buildConfigInfo(GameMetadata game, ContainerAdoptDTO dto, String deployType) {
+        String containerWorkDir = firstNonBlank(dto.getContainerWorkDir(),
+                gameWorkingDir(game, deployType));
+        if (containerWorkDir == null) {
+            return Map.of();
+        }
+        Map<String, Object> configInfo = new LinkedHashMap<>();
+        configInfo.put("containerWorkDir", containerWorkDir);
+        return configInfo;
+    }
+
+    @SuppressWarnings("unchecked")
+    private String gameWorkingDir(GameMetadata game, String deployType) {
+        if (game.getDeployConfig() == null) {
+            return null;
+        }
+        Object deployConfig = game.getDeployConfig().get(deployType);
+        if (!(deployConfig instanceof Map<?, ?> config)) {
+            return null;
+        }
+        Object workingDir = ((Map<String, Object>) config).get("workingDir");
+        return workingDir instanceof String value && !value.isBlank() ? value : null;
     }
 
     /** portConfig：主端口 game 取容器实际映射的第一个主机端口，缺省回退游戏默认端口 */

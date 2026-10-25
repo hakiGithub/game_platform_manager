@@ -27,7 +27,7 @@ services:
     command: ["sh", "-c", "java $JAVA_OPTS -jar /app/jar/app.jar"]
     environment:
       TZ: Asia/Shanghai
-      JAVA_OPTS: "-Xms512m -Xmx1024m -XX:+UseG1GC"
+      JAVA_OPTS: "${E2E_JAVA_OPTS:--Xms512m -Xmx1024m -XX:+UseG1GC}"
       SPRING_DATASOURCE_URL: jdbc:sqlite:/app/data/game_platform.db
       SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.sqlite.JDBC
       # 后端容器要能创建/管理游戏容器 —— 挂宿主 docker.sock

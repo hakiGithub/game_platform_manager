@@ -114,6 +114,33 @@ class DockerComposeAdapterTest {
     }
 
     @Test
+    void getStatus_includesExitedContainers() {
+        com.gameplatform.entity.GameInstance instance = new com.gameplatform.entity.GameInstance();
+        instance.setId(1L);
+        instance.setHostId(1L);
+        instance.setDeployType("docker-compose");
+        when(instanceMapper.selectById(1L)).thenReturn(instance);
+
+        com.gameplatform.entity.Host host = new com.gameplatform.entity.Host();
+        host.setId(1L);
+        host.setIpAddress("192.168.1.10");
+        host.setSshPort(22);
+        host.setSshUser("u");
+        when(hostMapper.selectById(1L)).thenReturn(host);
+        when(remoteHost.exec(eq(host), eq("docker compose version 2>/dev/null"), eq(10000L)))
+                .thenReturn(okResult("Docker Compose version v2"));
+        when(remoteHost.exec(eq(host), argThat(command -> command.contains(" ps -a")), anyLong()))
+                .thenReturn(okResult("{\"State\":\"exited\"}"));
+
+        Map<String, Object> config = new HashMap<>();
+        config.put("workDir", "/home/u/games/dnf");
+        config.put("projectName", "dnf-custom");
+
+        assertEquals(DeployAdapter.InstanceStatus.STOPPED,
+                dockerComposeAdapter.getStatus(1L, config));
+    }
+
+    @Test
     void deploy_upCommandSetsComposeHttpTimeout() {
         // 回归：docker-compose 对 daemon 的内部 60s HTTP 读超时
         // 在慢 create（大镜像/冷缓存）时会中断 up -d，须注入 COMPOSE_HTTP_TIMEOUT

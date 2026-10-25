@@ -257,6 +257,56 @@ class InstanceFileServiceImplTest {
     }
 
     @Test
+    @DisplayName("SHA-256 映射为 sha256sum（回归：不能生成 sha-256sum）")
+    void computeDigest_sha256_executesSha256sum() {
+        when(instanceQueryService.getInstanceById(1L)).thenReturn(nativeInstance);
+        when(hostMapper.selectById(10L)).thenReturn(host);
+        CommandResult result = mock(CommandResult.class);
+        when(result.getExitCode()).thenReturn(0);
+        when(result.getOutput()).thenReturn(
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  /path/file\n");
+        when(remoteHost.exec(eq(10L), anyString())).thenReturn(result);
+
+        String digest = service.computeDigest(1L, "cfg/server.cfg", "SHA-256");
+
+        assertEquals("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", digest);
+        verify(remoteHost).exec(eq(10L),
+            eq("sha256sum /home/gameserver/instance_1/cfg/server.cfg"));
+    }
+
+    @Test
+    @DisplayName("Docker computeDigest 对 docker cp 的宿主临时文件执行 sha256sum")
+    void computeDigest_docker_hashesHostTemporaryFile() {
+        InstanceVO dockerInstance = new InstanceVO();
+        dockerInstance.setId(3L);
+        dockerInstance.setHostId(10L);
+        dockerInstance.setDeployType("docker");
+        dockerInstance.setConfigInfo(Map.of("containerId", "abc123", "containerWorkDir", "/data"));
+        when(instanceQueryService.getInstanceById(3L)).thenReturn(dockerInstance);
+        when(hostMapper.selectById(10L)).thenReturn(host);
+
+        CommandResult cp = mock(CommandResult.class);
+        CommandResult sum = mock(CommandResult.class);
+        CommandResult cleanup = mock(CommandResult.class);
+        when(cp.getExitCode()).thenReturn(0);
+        when(sum.getExitCode()).thenReturn(0);
+        when(sum.getOutput()).thenReturn(
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  /tmp/file\n");
+        when(cleanup.getExitCode()).thenReturn(0);
+        when(remoteHost.exec(eq(10L), contains("docker cp "))).thenReturn(cp);
+        when(remoteHost.exec(eq(10L), startsWith("sha256sum /tmp/.gp-digest-")))
+            .thenReturn(sum);
+        when(remoteHost.exec(eq(10L), startsWith("rm -f /tmp/.gp-digest-")))
+            .thenReturn(cleanup);
+
+        String digest = service.computeDigest(3L, "dp/app.so", "SHA-256");
+
+        assertEquals("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", digest);
+        verify(remoteHost).exec(eq(10L), contains("docker cp abc123:'/data/dp/app.so'"));
+        verify(remoteHost).exec(eq(10L), startsWith("sha256sum /tmp/.gp-digest-"));
+    }
+
+    @Test
     @DisplayName("Docker writeTextFile 大内容走 SFTP 临时文件 + docker cp（回归：Argument list too long）")
     void writeTextFile_docker_largeContentUsesSftpAndCp() {
         InstanceVO dockerInstance = new InstanceVO();
@@ -279,6 +329,28 @@ class InstanceFileServiceImplTest {
         verify(fileAccessService).writeTextFile(
             eq(10L), contains("/tmp/.gp-write-"), eq(big), eq(StandardCharsets.UTF_8));
         verify(remoteHost, atLeastOnce()).exec(eq(10L), contains("docker cp "));
+    }
+
+    @Test
+    @DisplayName("Docker 上传可在容器停止时通过宿主临时文件设置权限")
+    void uploadLocalFile_docker_setsModeOnHostTemporaryFileBeforeCopy() {
+        InstanceVO dockerInstance = new InstanceVO();
+        dockerInstance.setId(3L);
+        dockerInstance.setHostId(10L);
+        dockerInstance.setDeployType("docker");
+        dockerInstance.setConfigInfo(Map.of("containerId", "abc123", "containerWorkDir", "/data"));
+        when(instanceQueryService.getInstanceById(3L)).thenReturn(dockerInstance);
+        when(hostMapper.selectById(10L)).thenReturn(host);
+        when(remoteHost.upload(eq(10L), eq("/local/app.so"), anyString(), isNull()))
+                .thenReturn(true);
+        CommandResult ok = mock(CommandResult.class);
+        when(ok.getExitCode()).thenReturn(0);
+        when(remoteHost.exec(eq(10L), anyString())).thenReturn(ok);
+
+        service.uploadLocalFile(3L, "dp/app.so", "/local/app.so", 0755, null);
+
+        verify(remoteHost).exec(eq(10L), startsWith("chmod 0755 '/tmp/.gp-upload-"));
+        verify(remoteHost).exec(eq(10L), contains("docker cp "));
     }
 
     @Test
