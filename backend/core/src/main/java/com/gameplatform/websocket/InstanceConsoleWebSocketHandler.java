@@ -116,27 +116,27 @@ public class InstanceConsoleWebSocketHandler extends TextWebSocketHandler {
         }
 
         try {
-            WsMessage wsMessage = objectMapper.readValue(payload, WsMessage.class);
+            @SuppressWarnings("unchecked")
+            Map<String, Object> messageMap = objectMapper.readValue(payload, Map.class);
+            String messageType = (String) messageMap.get("type");
 
-            switch (wsMessage.getType()) {
+            switch (messageType) {
                 case "command":
                     // 发送命令到控制台
-                    String command = wsMessage.getData();
+                    String command = (String) messageMap.get("data");
                     connection.sendCommand(command);
                     break;
 
                 case "input":
                     // 发送输入字符
-                    String input = wsMessage.getData();
+                    String input = (String) messageMap.get("data");
                     connection.sendInput(input);
                     break;
 
                 case "resize":
                     // 调整终端大小
-                    @SuppressWarnings("unchecked")
-                    Map<String, Integer> size = objectMapper.readValue(wsMessage.getData(), Map.class);
-                    int cols = size.getOrDefault("cols", 80);
-                    int rows = size.getOrDefault("rows", 24);
+                    int cols = readDimension(messageMap, "cols", 80);
+                    int rows = readDimension(messageMap, "rows", 24);
                     connection.resizeTerminal(cols, rows);
                     break;
 
@@ -146,12 +146,27 @@ public class InstanceConsoleWebSocketHandler extends TextWebSocketHandler {
                     break;
 
                 default:
-                    log.warn("未知的消息类型: {}", wsMessage.getType());
+                    log.warn("未知的消息类型: {}", messageType);
             }
         } catch (Exception e) {
             log.error("处理消息失败: {}", e.getMessage(), e);
             sendErrorMessage(session, "处理消息失败: " + e.getMessage());
         }
+    }
+
+    private int readDimension(Map<String, Object> message, String key, int defaultValue) {
+        Object value = message.get(key);
+        if (value instanceof Number number) {
+            return number.intValue();
+        }
+        if (value instanceof String text) {
+            try {
+                return Integer.parseInt(text);
+            } catch (NumberFormatException ignored) {
+                // Fall through to the safe default.
+            }
+        }
+        return defaultValue;
     }
 
     @Override

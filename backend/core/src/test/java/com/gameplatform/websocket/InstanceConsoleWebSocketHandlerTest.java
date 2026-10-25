@@ -17,10 +17,13 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.apache.sshd.client.session.ClientSession;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 
+import java.io.ByteArrayOutputStream;
+import java.io.ByteArrayInputStream;
 import java.net.URI;
 import java.util.HashMap;
 import java.util.Map;
@@ -29,7 +32,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -48,6 +53,7 @@ class InstanceConsoleWebSocketHandlerTest {
     @Mock private DockerExecConnector dockerExecConnector;
     @Mock private WebSocketSession session;
     @Mock private DeploymentAccess.SshConnection sshConnection;
+    @Mock private org.apache.sshd.client.channel.ChannelExec execChannel;
 
     private InstanceConsoleWebSocketHandler handler;
 
@@ -96,5 +102,46 @@ class InstanceConsoleWebSocketHandlerTest {
         verify(session).sendMessage(messageCaptor.capture());
         assertTrue(messageCaptor.getValue().getPayload().contains("无法解析容器 ID"));
         verify(session).close();
+    }
+
+    @Test
+    @DisplayName("前端顶层 resize 字段可直接调整 PTY 尺寸")
+    void handleTextMessage_acceptsTopLevelResizeFields() throws Exception {
+        GameInstance instance = new GameInstance();
+        instance.setId(107L);
+        instance.setHostId(10L);
+        instance.setDeployType("docker-compose");
+        instance.setConfigInfo(Map.of("containerId", "abc123"));
+
+        Host host = new Host();
+        host.setId(10L);
+
+        ByteArrayOutputStream stdin = new ByteArrayOutputStream();
+        when(containerIdResolver.resolve(any(InstanceVO.class), anyMap())).thenReturn("abc123");
+        when(instanceMapper.selectById(107L)).thenReturn(instance);
+        when(hostMapper.selectById(10L)).thenReturn(host);
+        when(deployAccess.connect(host)).thenReturn(sshConnection);
+        when(dockerExecConnector.openInteractive(host, "abc123"))
+                .thenReturn(new DockerExecConnector.OpenedExec(sshConnection, execChannel));
+        when(execChannel.getInvertedIn()).thenReturn(stdin);
+        when(execChannel.getInvertedOut()).thenReturn(new ByteArrayInputStream(new byte[0]));
+        when(execChannel.getInvertedErr()).thenReturn(new ByteArrayInputStream(new byte[0]));
+        when(execChannel.isOpen()).thenReturn(true);
+        doAnswer(invocation -> {
+            handler.afterConnectionClosed(session, CloseStatus.NORMAL);
+            return null;
+        }).when(session).close();
+        when(lifecycle.executor()).thenReturn(java.util.concurrent.Executors.newSingleThreadExecutor());
+        ClientSession clientSession = mock(ClientSession.class);
+        when(clientSession.isOpen()).thenReturn(true);
+        when(sshConnection.session()).thenReturn(clientSession);
+
+        handler.afterConnectionEstablished(session);
+        handler.handleTextMessage(session,
+                new TextMessage("{\"type\":\"resize\",\"cols\":125,\"rows\":22}"));
+
+        verify(execChannel).sendWindowChange(125, 22);
+        verify(execChannel, never()).sendWindowChange(80, 24);
+        handler.afterConnectionClosed(session, CloseStatus.NORMAL);
     }
 }
