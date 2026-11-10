@@ -4,6 +4,9 @@ import com.gameplatform.adapter.DeployAdapter.InstanceStatus;
 import com.gameplatform.entity.GameInstance;
 import com.gameplatform.entity.Host;
 import com.gameplatform.mapper.GameInstanceMapper;
+import com.gameplatform.adapter.DeployAdapter.DeployType;
+import com.gameplatform.common.container.ContainerIdentity;
+import com.gameplatform.service.docker.ContainerStatusMapping;
 import com.gameplatform.service.docker.DockerContainerLinkService;
 import com.gameplatform.service.docker.dto.ContainerInfo;
 import org.slf4j.Logger;
@@ -120,9 +123,9 @@ public class DockerInstanceSyncStrategy {
                 instance.setRuntimeMetadata(runtime);
                 dirty = true;
             }
-            Object existing = runtime.get("containerId");
+            String existing = ContainerIdentity.recordedContainerId(runtime);
             String matched = matchResult.containerId();
-            if (!(existing instanceof String s) || s.isBlank() || !s.equals(matched)) {
+            if (existing == null || !existing.equals(matched)) {
                 runtime.put("containerId", matched);
                 dirty = true;
             }
@@ -171,7 +174,7 @@ public class DockerInstanceSyncStrategy {
         // compose 容器名规范为 {projectName}_{service}_{n}（如 game56_l4d2_1），
         // 宿主机重启容器重建（ID 变更）后，项目名前缀是稳定的重新识别依据。
         // 注意：config 的 CONTAINER_NAME 是容器内环境变量，不是容器名，不能作精确匹配依据。
-        if ("docker-compose".equals(instance.getDeployType())) {
+        if (DeployType.fromCode(instance.getDeployType()) == DeployType.DOCKER_COMPOSE) {
             String projectName = resolveProjectName(instance);
             if (projectName != null && !projectName.isBlank()) {
                 String prefix = projectName + "_";
@@ -217,18 +220,13 @@ public class DockerInstanceSyncStrategy {
      * 优先级 2: install_path（仅当看起来像容器ID 时使用，避免误把路径当ID）
      */
     private String resolveContainerId(GameInstance instance) {
-        Map<String, Object> runtime = instance.getRuntimeMetadata();
-        if (runtime != null) {
-            Object cidObj = runtime.get("containerId");
-            if (cidObj instanceof String cid && !cid.isBlank()) {
-                return cid;
-            }
+        String recorded = ContainerIdentity.recordedContainerId(instance.getRuntimeMetadata());
+        if (recorded != null) {
+            return recorded;
         }
+        // 历史遗留：DockerAdapter 曾把容器 ID 写进 install_path
         String installPath = instance.getInstallPath();
-        if (installPath != null && !installPath.isBlank() && looksLikeContainerId(installPath)) {
-            return installPath;
-        }
-        return null;
+        return ContainerIdentity.looksLikeContainerId(installPath) ? installPath : null;
     }
 
     /**
@@ -242,26 +240,15 @@ public class DockerInstanceSyncStrategy {
      * DockerAdapter 默认命名：game-instance-{id}（仅 docker 部署类型）
      */
     private String resolveContainerName(GameInstance instance) {
-        Map<String, Object> runtime = instance.getRuntimeMetadata();
-        if (runtime != null) {
-            Object name = runtime.get("containerName");
-            if (name instanceof String s && !s.isBlank()) {
-                return s;
-            }
+        // 阶梯（runtimeMetadata → configInfo → docker 类默认命名）只有一份，在 identity module 内
+        Map<String, Object> merged = new java.util.LinkedHashMap<>();
+        if (instance.getConfigInfo() != null) {
+            merged.putAll(instance.getConfigInfo());
         }
-        Map<String, Object> config = instance.getConfigInfo();
-        if (config != null) {
-            String fromConfig = pickFirstNonBlankString(config,
-                    "containerName", "CONTAINER_NAME", "container_name");
-            if (fromConfig != null) {
-                return fromConfig;
-            }
+        if (instance.getRuntimeMetadata() != null) {
+            merged.putAll(instance.getRuntimeMetadata());
         }
-        // DockerAdapter 默认命名
-        if ("docker".equals(instance.getDeployType()) && instance.getId() != null) {
-            return String.format("game-instance-%d", instance.getId());
-        }
-        return null;
+        return ContainerIdentity.containerNameOf(merged, instance.getDeployType(), instance.getId());
     }
 
     /**
@@ -364,11 +351,6 @@ public class DockerInstanceSyncStrategy {
         return image;
     }
 
-    private boolean looksLikeContainerId(String s) {
-        // 容器ID 是 12 或 64 位十六进制字符串
-        return s.matches("[0-9a-fA-F]{12,64}");
-    }
-
     /**
      * 查询容器的实际状态字符串
      * 优先用容器ID（必须能在 containers 列表中找到，否则可能是过期数据）；否则通过容器名查找 ID 后查询
@@ -416,17 +398,12 @@ public class DockerInstanceSyncStrategy {
         return findMatchedContainerId(containers, containerId) != null;
     }
 
+    /**
+     * 容器状态映射委托给唯一所有者（ADR-0033）：两条规则不能各写一份，
+     * 否则 {@code dead}/{@code paused} 会在同步与认领之间给出相反结论。
+     */
     private InstanceStatus mapContainerStatus(String status) {
-        if (status == null) {
-            return InstanceStatus.RUNNING;
-        }
-        return switch (status.trim()) {
-            case "running" -> InstanceStatus.RUNNING;
-            case "exited", "dead", "terminated" -> InstanceStatus.STOPPED;
-            case "restarting" -> InstanceStatus.STARTING;
-            case "paused" -> InstanceStatus.RUNNING;
-            default -> InstanceStatus.RUNNING;
-        };
+        return ContainerStatusMapping.of(status);
     }
 
     private void updateInstanceStatus(GameInstance instance, InstanceStateReconciler.Decision decision) {

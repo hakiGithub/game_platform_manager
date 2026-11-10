@@ -2,6 +2,7 @@ package com.gameplatform.adapter;
 
 import com.gameplatform.entity.GameInstance;
 import com.gameplatform.entity.Host;
+import com.gameplatform.service.docker.ContainerStatusMapping;
 import com.gameplatform.hostaccess.CommandResult;
 import com.github.dockerjava.api.DockerClient;
 import com.github.dockerjava.api.command.CreateContainerResponse;
@@ -415,13 +416,12 @@ public class DockerAdapter extends AbstractDeployAdapter {
 
         String status = result.getOutput().trim();
 
-        return switch (status) {
-            case "running" -> InstanceStatus.RUNNING;
-            case "exited" -> InstanceStatus.STOPPED;
-            case "restarting" -> InstanceStatus.STARTING;
-            case "dead" -> InstanceStatus.ERROR;
-            default -> InstanceStatus.NOT_INSTALLED;
-        };
+        // 「容器状态 → 实例状态」只有一份映射（ADR-0033）。
+        // 空输出意味着容器不存在（inspect 失败），单独判为 NOT_INSTALLED。
+        if (status.isEmpty()) {
+            return InstanceStatus.NOT_INSTALLED;
+        }
+        return ContainerStatusMapping.of(status);
     }
 
     @Override

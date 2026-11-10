@@ -1,5 +1,6 @@
 package com.gameplatform.plugin.l4d2.service;
 
+import com.gameplatform.common.container.ContainerIdentity;
 import com.gameplatform.plugin.extension.ExtensionClient;
 import com.gameplatform.plugin.l4d2.config.L4D2Config;
 import com.gameplatform.plugin.l4d2.dto.RestartConfigUpdateDTO;
@@ -15,6 +16,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -291,13 +293,22 @@ public class RestartService {
         try {
             InstanceVO instance = instanceQueryService.getInstanceById(instanceId);
             if (instance != null) {
-                String containerId = extractRuntimeContainerId(instance.getRuntimeMetadata());
-                if (containerId != null && !containerId.isBlank()) {
+                // 阶梯归 ContainerIdentity（ADR-0033）：containerId → 容器名三拼法 → docker 类默认命名
+                Map<String, Object> merged = new LinkedHashMap<>();
+                if (instance.getConfigInfo() != null) {
+                    merged.putAll(instance.getConfigInfo());
+                }
+                if (instance.getRuntimeMetadata() != null) {
+                    merged.putAll(instance.getRuntimeMetadata());
+                }
+                String containerId = ContainerIdentity.recordedContainerId(merged);
+                if (containerId != null) {
                     log.info("实例 {} 使用 runtime_metadata.containerId 重启: {}", instanceId, containerId);
                     return containerId;
                 }
-                String containerName = extractContainerName(instance.getConfigInfo());
-                if (containerName != null && !containerName.isBlank()) {
+                String containerName = ContainerIdentity.containerNameOf(
+                        merged, instance.getDeployType(), instance.getId());
+                if (containerName != null) {
                     return containerName;
                 }
             }
@@ -306,36 +317,6 @@ public class RestartService {
         }
         String fallback = config.getRestart().getContainerName();
         return (fallback == null || fallback.isBlank()) ? "l4d2" : fallback;
-    }
-
-    /**
-     * 从运行时元数据中提取容器 ID。
-     */
-    private String extractRuntimeContainerId(Map<String, Object> runtimeMetadata) {
-        if (runtimeMetadata == null) {
-            return null;
-        }
-        Object value = runtimeMetadata.get("containerId");
-        if (value != null && !value.toString().isBlank()) {
-            return value.toString();
-        }
-        return null;
-    }
-
-    /**
-     * 从实例配置信息中提取容器名，兼容多种命名风格。
-     */
-    private String extractContainerName(Map<String, Object> configInfo) {
-        if (configInfo == null) {
-            return null;
-        }
-        for (String key : List.of("containerName", "CONTAINER_NAME", "container_name")) {
-            Object value = configInfo.get(key);
-            if (value != null && !value.toString().isBlank()) {
-                return value.toString();
-            }
-        }
-        return null;
     }
 
     /**

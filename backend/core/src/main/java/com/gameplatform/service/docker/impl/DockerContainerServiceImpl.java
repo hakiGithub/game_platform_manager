@@ -5,6 +5,7 @@ import com.gameplatform.hostaccess.RemoteHost;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.gameplatform.common.container.ContainerIdentity;
 import com.gameplatform.common.exception.BusinessException;
 import com.gameplatform.common.result.ResultCode;
 import com.gameplatform.dto.docker.ContainerLogQueryDTO;
@@ -399,43 +400,23 @@ public class DockerContainerServiceImpl implements DockerContainerService {
         }
     }
 
+    /**
+     * 容器 ↔ 实例识别：阶梯归 {@link ContainerIdentity} 所有，本类只负责合并元数据。
+     *
+     * <p>合并顺序 runtimeMetadata 后覆盖 configInfo，与文件路由/控制台一致。
+     */
     private boolean matchInstance(GameInstance inst, String containerId, String containerName) {
-        // 1. runtime_metadata.containerId（短 ID/完整 ID 互为前缀）
-        Map<String, Object> runtime = inst.getRuntimeMetadata();
-        if (runtime != null) {
-            Object cidObj = runtime.get("containerId");
-            if (cidObj instanceof String s && !s.isBlank()) {
-                String expected = s.toLowerCase();
-                if (containerId.startsWith(expected) || expected.startsWith(containerId)) {
-                    return true;
-                }
-            }
-            Object nameObj = runtime.get("containerName");
-            if (nameObj instanceof String n && !n.isBlank() && n.equals(containerName)) {
-                return true;
-            }
+        Map<String, Object> metadata = new LinkedHashMap<>();
+        if (inst.getConfigInfo() != null) {
+            metadata.putAll(inst.getConfigInfo());
         }
-        // 2. configInfo 容器名（compose 模板变量 / 显式配置）
-        Map<String, Object> config = inst.getConfigInfo();
-        if (config != null) {
-            for (String key : List.of("containerName", "CONTAINER_NAME", "container_name")) {
-                Object v = config.get(key);
-                if (v instanceof String s && !s.isBlank() && s.equals(containerName)) {
-                    return true;
-                }
-            }
+        if (inst.getRuntimeMetadata() != null) {
+            metadata.putAll(inst.getRuntimeMetadata());
         }
-        // 3. docker 类默认命名 game-instance-{id}
-        if ("docker".equals(inst.getDeployType()) && inst.getId() != null
-                && containerName.equals("game-instance-" + inst.getId())) {
-            return true;
-        }
-        // 4. compose 项目名前缀 game{id}_（容器名规范 {project}_{service}_{n}）
-        if ("docker-compose".equals(inst.getDeployType()) && inst.getId() != null
-                && containerName.startsWith("game" + inst.getId() + "_")) {
-            return true;
-        }
-        return false;
+        String projectName = ContainerIdentity.projectNameOf(
+                inst.getRuntimeMetadata(), "game", inst.getId());
+        return ContainerIdentity.matchesContainer(metadata, inst.getDeployType(),
+                inst.getId(), projectName, containerId, containerName);
     }
 
     private ContainerDetailVO parseContainerDetail(String output) {

@@ -1,6 +1,5 @@
 package com.gameplatform.service.docker.impl;
 
-import com.gameplatform.adapter.DeployAdapter;
 import com.gameplatform.adapter.DockerComposeAdapter;
 import com.gameplatform.common.exception.BusinessException;
 import com.gameplatform.dto.docker.ContainerAdoptDTO;
@@ -9,7 +8,9 @@ import com.gameplatform.entity.GameMetadata;
 import com.gameplatform.mapper.GameInstanceMapper;
 import com.gameplatform.mapper.GameMetadataMapper;
 import com.gameplatform.plugin.listener.PluginLifecycleHook;
+import com.gameplatform.adapter.DeployAdapter.DeployType;
 import com.gameplatform.service.docker.ContainerAdoptionService;
+import com.gameplatform.service.docker.ContainerStatusMapping;
 import com.gameplatform.service.docker.DockerContainerService;
 import com.gameplatform.vo.docker.ContainerDetailVO;
 import com.gameplatform.vo.docker.ContainerListVO;
@@ -21,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -37,8 +39,12 @@ import java.util.Objects;
 @RequiredArgsConstructor
 public class ContainerAdoptionServiceImpl implements ContainerAdoptionService {
 
+    /** 可认领的部署类型：能力来自 DeployType.isAdoptable()（ADR-0023），不在此重列字符串。 */
     private static final List<String> ADOPTABLE_DEPLOY_TYPES =
-            List.of("docker", "docker-compose", "linuxgsm-docker");
+            Arrays.stream(DeployType.values())
+                    .filter(DeployType::isAdoptable)
+                    .map(DeployType::getCode)
+                    .toList();
 
     private static final String LABEL_COMPOSE_PROJECT = "com.docker.compose.project";
     private static final String LABEL_COMPOSE_WORKDIR = "com.docker.compose.project.working_dir";
@@ -88,10 +94,8 @@ public class ContainerAdoptionServiceImpl implements ContainerAdoptionService {
         instance.setPortConfig(resolvePortConfig(game, deployType, detail, configInfo));
         instance.setConfigInfo(configInfo);
         instance.setRuntimeMetadata(runtimeMetadata);
-        boolean running = "running".equalsIgnoreCase(detail.getStatus());
-        instance.setRunStatus(running
-                ? DeployAdapter.InstanceStatus.RUNNING.getCode()
-                : DeployAdapter.InstanceStatus.STOPPED.getCode());
+        // 初始状态走唯一映射（ADR-0033）：认领一个 dead 容器不应得到「运行中」
+        instance.setRunStatus(ContainerStatusMapping.codeOf(detail.getStatus()));
         instance.setOnlinePlayers(0);
         instance.setRemark(firstNonBlank(dto.getRemark(),
                 "容器认领 " + detail.getContainerName() + " @ " + LocalDateTime.now()));
@@ -143,7 +147,7 @@ public class ContainerAdoptionServiceImpl implements ContainerAdoptionService {
         runtime.put(ADOPTED_FLAG_KEY, true);
         runtime.put("adoptedAt", LocalDateTime.now().toString());
 
-        if ("docker-compose".equals(deployType)) {
+        if (isComposeDeploy(deployType)) {
             String workDir = firstNonBlank(dto.getWorkDir(), label(detail, LABEL_COMPOSE_WORKDIR));
             String projectName = firstNonBlank(dto.getProjectName(), label(detail, LABEL_COMPOSE_PROJECT));
             String serviceName = firstNonBlank(dto.getServiceName(), label(detail, LABEL_COMPOSE_SERVICE));
@@ -182,7 +186,7 @@ public class ContainerAdoptionServiceImpl implements ContainerAdoptionService {
             configInfo.put("containerWorkDir", containerWorkDir);
         }
 
-        if ("docker-compose".equals(deployType)) {
+        if (isComposeDeploy(deployType)) {
             Map<String, Object> assemblyConfig = new LinkedHashMap<>(deployConfig);
             assemblyConfig.putAll(configInfo);
             Map<String, Object> databaseInfo = DockerComposeAdapter.assembleDatabaseConfig(assemblyConfig);
@@ -402,5 +406,10 @@ public class ContainerAdoptionServiceImpl implements ContainerAdoptionService {
         if (a != null && !a.isBlank()) return a;
         if (b != null && !b.isBlank()) return b;
         return null;
+    }
+
+    /** 是否 docker-compose 部署（认领时决定是否解析 compose labels）。 */
+    private static boolean isComposeDeploy(String deployType) {
+        return DeployType.fromCode(deployType) == DeployType.DOCKER_COMPOSE;
     }
 }
