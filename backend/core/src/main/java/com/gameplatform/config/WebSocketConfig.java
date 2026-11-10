@@ -1,23 +1,23 @@
 package com.gameplatform.config;
 
-import com.gameplatform.websocket.DockerAttachWebSocketHandler;
 import com.gameplatform.websocket.DockerExecWebSocketHandler;
 import com.gameplatform.websocket.DockerLogsWebSocketHandler;
 import com.gameplatform.websocket.InstanceConsoleWebSocketHandler;
 import com.gameplatform.websocket.InstanceLogWebSocketHandler;
 import com.gameplatform.websocket.SshWebSocketHandler;
+import com.gameplatform.websocket.WsHandshakeInterceptor;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.socket.config.annotation.EnableWebSocket;
 import org.springframework.web.socket.config.annotation.WebSocketConfigurer;
 import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry;
 
 /**
- * WebSocket配置类
- * 配置原生WebSocket端点
+ * WebSocket 端点注册。
  *
- * @author GamePlatform
- * @version 1.0.0
+ * <p>路径变量由 {@link WsHandshakeInterceptor} 在握手阶段拆好放进 session attributes，
+ * handler 不再各自 {@code path.split("/")} 并猜索引。
  */
 @Configuration
 @EnableWebSocket
@@ -28,43 +28,37 @@ public class WebSocketConfig implements WebSocketConfigurer {
     private final InstanceLogWebSocketHandler instanceLogWebSocketHandler;
     private final InstanceConsoleWebSocketHandler instanceConsoleWebSocketHandler;
     private final DockerExecWebSocketHandler dockerExecWebSocketHandler;
-    private final DockerAttachWebSocketHandler dockerAttachWebSocketHandler;
     private final DockerLogsWebSocketHandler dockerLogsWebSocketHandler;
 
-    /**
-     * 注册WebSocket处理器
-     * 客户端通过该端点建立WebSocket连接
-     */
+    @Bean
+    public WsHandshakeInterceptor wsHandshakeInterceptor() {
+        return new WsHandshakeInterceptor();
+    }
+
     @Override
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
-        // SSH终端端点
-        // 支持路径参数: /ws/ssh/{hostId}
+        WsHandshakeInterceptor interceptor = wsHandshakeInterceptor();
+
         registry.addHandler(sshWebSocketHandler, "/ws/ssh/*")
+                .addInterceptors(interceptor)
                 .setAllowedOriginPatterns("*");
 
-        // 实例日志端点
-        // 支持路径参数: /ws/instance/{instanceId}/logs
         registry.addHandler(instanceLogWebSocketHandler, "/ws/instance/*/logs")
+                .addInterceptors(interceptor)
                 .setAllowedOriginPatterns("*");
 
-        // 实例控制台端点
-        // 支持路径参数: /ws/instance/{instanceId}/console
         registry.addHandler(instanceConsoleWebSocketHandler, "/ws/instance/*/console")
+                .addInterceptors(interceptor)
                 .setAllowedOriginPatterns("*");
 
-        // Docker Exec 终端端点
-        // 支持路径参数: /ws/docker/{hostId}/containers/{containerId}/exec
         registry.addHandler(dockerExecWebSocketHandler, "/ws/docker/*/containers/*/exec")
+                .addInterceptors(interceptor)
                 .setAllowedOriginPatterns("*");
 
-        // Docker Attach 终端端点
-        // 支持路径参数: /ws/docker/{hostId}/containers/{containerId}/attach
-        registry.addHandler(dockerAttachWebSocketHandler, "/ws/docker/*/containers/*/attach")
-                .setAllowedOriginPatterns("*");
-
-        // Docker Logs 实时日志端点
-        // 支持路径参数: /ws/docker/{hostId}/containers/{containerId}/logs 或 /ws/docker/{hostId}/containers/{containerId}/logs/{tail}
-        registry.addHandler(dockerLogsWebSocketHandler, "/ws/docker/*/containers/*/logs", "/ws/docker/*/containers/*/logs/*")
+        // Docker 实时日志：可选尾部 /{tail}
+        registry.addHandler(dockerLogsWebSocketHandler,
+                        "/ws/docker/*/containers/*/logs", "/ws/docker/*/containers/*/logs/*")
+                .addInterceptors(interceptor)
                 .setAllowedOriginPatterns("*");
     }
 }

@@ -145,6 +145,7 @@ import {
   Loading,
 } from "@element-plus/icons-vue";
 import { getContainerLogs } from "@/api/docker";
+import { createContainerLogStream } from "@/utils/websocket";
 import { useUserStore } from "@/stores/user";
 
 const props = defineProps({
@@ -401,19 +402,15 @@ function startStreaming() {
 
   isStreaming.value = true;
 
-  const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-  const host = window.location.host;
-  const token = userStore.token || localStorage.getItem("token");
-  const wsUrl = `${protocol}//${host}/ws/docker/${props.hostId}/containers/${props.containerId}/logs?token=${token}`;
-
-  try {
-    ws = new WebSocket(wsUrl);
-
-    ws.onopen = () => {
+  // 统一走 websocket.js 工厂：token 注入、心跳、关闭语义都由模块负责，
+  // 不再裸 new WebSocket 并手写 onclose/onerror。
+  ws = createContainerLogStream({
+    hostId: props.hostId,
+    containerId: props.containerId,
+    onOpen: () => {
       ElMessage.success("已开始实时日志流");
-    };
-
-    ws.onmessage = (event) => {
+    },
+    onMessage: (event) => {
       try {
         const data = JSON.parse(event.data);
         if (data.type === "log") {
@@ -421,14 +418,13 @@ function startStreaming() {
           const parsedLogs = parseLogs([data.data ?? data.message]);
           logs.value.push(...parsedLogs);
 
-          // 自动滚动
           if (autoScroll.value) {
             nextTick(() => {
               scrollToBottom();
             });
           }
         }
-      } catch (e) {
+      } catch {
         // 直接添加原始日志
         logs.value.push({
           timestamp: "",
@@ -436,22 +432,22 @@ function startStreaming() {
           message: event.data,
         });
       }
-    };
-
-    ws.onerror = (error) => {
+    },
+    onError: (error) => {
       console.error("WebSocket error:", error);
       ElMessage.error("实时日志连接失败");
       isStreaming.value = false;
-    };
-
-    ws.onclose = () => {
+    },
+    onClose: () => {
       isStreaming.value = false;
-    };
-  } catch (error) {
+    },
+  });
+
+  ws.connect().catch((error) => {
     console.error("Failed to create WebSocket:", error);
     ElMessage.error("创建实时日志连接失败");
     isStreaming.value = false;
-  }
+  });
 }
 
 // 停止实时流

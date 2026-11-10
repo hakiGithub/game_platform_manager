@@ -342,5 +342,65 @@ export function createInstanceConsole(options) {
   });
 }
 
+/**
+ * 创建 Docker 容器 exec 终端连接
+ * @param {Object} options - 配置选项
+ * @param {number} options.hostId - 主机ID
+ * @param {string} options.containerId - 容器ID
+ * @param {Function} options.onMessage - 消息回调
+ * @param {Function} options.onOpen - 连接成功回调
+ * @param {Function} options.onClose - 连接关闭回调
+ * @param {Function} options.onError - 错误回调
+ * @returns {WebSocketClient}
+ */
+export function createContainerExec(options) {
+  const wsUrl = buildWebSocketUrl(
+    `/ws/docker/${options.hostId}/containers/${options.containerId}/exec`,
+  );
+
+  return new WebSocketClient({
+    url: wsUrl,
+    reconnectEnabled: false,
+    heartbeatInterval: 30000,
+    heartbeatMessage: JSON.stringify({ type: "ping", data: "" }),
+    onMessage: options.onMessage,
+    onOpen: options.onOpen,
+    onClose: options.onClose,
+    onError: options.onError,
+    onReconnect: options.onReconnect,
+  });
+}
+
+/**
+ * 创建 Docker 容器实时日志连接
+ * @param {Object} options - 配置选项
+ * @param {number} options.hostId - 主机ID
+ * @param {string} options.containerId - 容器ID
+ * @param {number} [options.tail] - 初始行数
+ * @param {Function} options.onMessage - 消息回调
+ * @param {Function} options.onOpen - 连接成功回调
+ * @param {Function} options.onClose - 连接关闭回调
+ * @param {Function} options.onError - 错误回调
+ * @returns {WebSocketClient}
+ */
+export function createContainerLogStream(options) {
+  const tailSuffix = options.tail ? `/${options.tail}` : "";
+  const wsUrl = buildWebSocketUrl(
+    `/ws/docker/${options.hostId}/containers/${options.containerId}/logs${tailSuffix}`,
+  );
+
+  return new WebSocketClient({
+    url: wsUrl,
+    reconnectEnabled: false,
+    heartbeatInterval: 30000,
+    heartbeatMessage: JSON.stringify({ type: "ping", data: "" }),
+    onMessage: options.onMessage,
+    onOpen: options.onOpen,
+    onClose: options.onClose,
+    onError: options.onError,
+    onReconnect: options.onReconnect,
+  });
+}
+
 export { WebSocketClient };
 export default WebSocketClient;

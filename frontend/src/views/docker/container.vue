@@ -198,7 +198,7 @@
                 终端
               </span>
             </template>
-            <DockerTerminal
+            <ContainerExecTerminal
               v-if="containerDetail.status === 'running'"
               :host-id="hostId"
               :container-id="containerId"
@@ -389,6 +389,7 @@ import {
   Upload,
   MagicStick,
 } from "@element-plus/icons-vue";
+import { usePolling } from "@/composables/usePolling";
 import { useDockerStore } from "@/stores/docker";
 import { useHostStore } from "@/stores/host";
 import AdoptInstanceDialog from "@/components/docker/AdoptInstanceDialog.vue";
@@ -400,7 +401,7 @@ import {
   restartContainer,
   deleteContainer,
 } from "@/api/docker";
-import DockerTerminal from "@/components/docker/DockerTerminal.vue";
+import ContainerExecTerminal from "@/components/docker/ContainerExecTerminal.vue";
 import DockerLogViewer from "@/components/docker/DockerLogViewer.vue";
 import DockerFileManager from "@/components/docker/DockerFileManager.vue";
 
@@ -462,8 +463,7 @@ function onAdopted() {
   refreshDetail();
 }
 
-// 定时刷新
-let statsTimer = null;
+// 统计轮询：生命周期交给 usePolling（ADR-0030），本视图不持有定时器
 
 // 环境变量列表（后端 env 为 KEY=VALUE 字符串数组）
 const envList = computed(() => {
@@ -648,32 +648,11 @@ function goToInstance() {
   }
 }
 
-// 启动统计定时刷新
-function startStatsTimer() {
-  statsTimer = setInterval(() => {
-    fetchContainerStats();
-  }, 5000); // 5秒刷新一次
-}
-
-// 停止统计定时刷新
-function stopStatsTimer() {
-  if (statsTimer) {
-    clearInterval(statsTimer);
-    statsTimer = null;
-  }
-}
-
-// 监听容器状态变化
-watch(
-  () => containerDetail.value?.status,
-  (newStatus) => {
-    if (newStatus === "running") {
-      startStatsTimer();
-    } else {
-      stopStatsTimer();
-    }
-  },
-);
+// 统计轮询：仅在容器运行中才起表（enabled 是唯一真值源）
+usePolling(fetchContainerStats, {
+  intervalMs: 5000,
+  enabled: () => containerDetail.value?.status === "running",
+});
 
 onMounted(() => {
   fetchContainerDetail();

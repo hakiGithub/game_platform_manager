@@ -1,328 +1,95 @@
 package com.gameplatform.websocket;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.gameplatform.deploy.DeploymentAccess;
 import com.gameplatform.entity.Host;
 import com.gameplatform.mapper.HostMapper;
-import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.sshd.client.channel.ChannelShell;
 import org.springframework.stereotype.Component;
-import org.springframework.web.socket.*;
-import org.springframework.web.socket.handler.TextWebSocketHandler;
+import org.springframework.web.socket.WebSocketSession;
 
-import java.io.*;
-import java.nio.charset.StandardCharsets;
-import java.util.concurrent.*;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.Map;
 
 /**
- * Docker Exec WebSocket处理器
- * 用于在容器内执行命令的终端
+ * Docker exec 终端 handler（容器详情页的「终端」Tab）。
  *
- * @author GamePlatform
- * @version 1.0.0
+ * <p>改造前本类不接受 {@code {type:"input"}}——前端 {@code DockerTerminal.vue} 发的正是
+ * {@code input}，于是每次按键都落进 {@code log.warn("未知的消息类型")} 被静默丢弃。
+ * 现在统一由 {@link #onFrame} 同时接受 {@code command} 与 {@code input}。
  */
 @Slf4j
 @Component
-public class DockerExecWebSocketHandler extends TextWebSocketHandler {
+public class DockerExecWebSocketHandler extends AbstractWebSocketHandler {
 
     private final HostMapper hostMapper;
     private final DockerExecConnector dockerExecConnector;
-    private final ConnectionLifecycle lifecycle;
-    private final ObjectMapper objectMapper;
-
-    private final ConcurrentHashMap<String, DockerExecSession> sessions = new ConcurrentHashMap<>();
 
     public DockerExecWebSocketHandler(HostMapper hostMapper, DockerExecConnector dockerExecConnector,
-                                      ConnectionLifecycle lifecycle) {
+                                      ConnectionLifecycle lifecycle, ObjectMapper objectMapper) {
+        super(objectMapper, lifecycle);
         this.hostMapper = hostMapper;
         this.dockerExecConnector = dockerExecConnector;
-        this.lifecycle = lifecycle;
-        this.objectMapper = new ObjectMapper();
     }
 
     @Override
-    public void afterConnectionEstablished(WebSocketSession session) throws Exception {
-        log.info("Docker Exec WebSocket连接建立: {}", session.getId());
+    protected String connectionLabel() {
+        return "Docker Exec";
+    }
 
-        // 从URL路径中获取参数: /ws/docker/{hostId}/containers/{containerId}/exec
-        PathParams params = extractPathParams(session.getUri().getPath());
-
-        if (params.hostId == null || params.containerId == null) {
-            sendErrorMessage(session, "缺少必要参数");
-            session.close();
-            return;
+    @Override
+    protected AutoCloseable onOpen(WebSocketSession session, Map<String, String> pathVariables) throws Exception {
+        Long hostId = parseLong(pathVariables.get("hostId"), "缺少必要参数");
+        String containerId = pathVariables.get("containerId");
+        if (containerId == null || containerId.isBlank()) {
+            throw new IllegalArgumentException("缺少必要参数");
         }
 
-        // 获取主机信息
-        Host host = hostMapper.selectById(params.hostId);
+        Host host = hostMapper.selectById(hostId);
         if (host == null) {
-            sendErrorMessage(session, "主机不存在");
-            session.close();
-            return;
+            throw new IllegalArgumentException("主机不存在");
         }
 
-        // 建立SSH连接并启动docker exec
-        try {
-            DockerExecSession execSession = createExecSession(host, params.containerId, session);
-            sessions.put(session.getId(), execSession);
-            lifecycle.register(session.getId(), execSession);
-
-            sendMessage(session, new WsMessage("connected", "Docker Exec 连接成功"));
-            log.info("Docker Exec 连接建立成功: sessionId={}, container={}", session.getId(), params.containerId);
-        } catch (Exception e) {
-            log.error("Docker Exec 连接建立失败: {}", e.getMessage(), e);
-            sendErrorMessage(session, "连接失败: " + e.getMessage());
-            session.close();
-        }
-    }
-
-    @Override
-    protected void handleTextMessage(WebSocketSession session, TextMessage message) throws Exception {
-        String payload = message.getPayload();
-
-        if ("ping".equals(payload)) {
-            sendMessage(session, new WsMessage("pong", ""));
-            return;
-        }
-
-        DockerExecSession execSession = sessions.get(session.getId());
-        if (execSession == null || !execSession.isConnected()) {
-            sendErrorMessage(session, "连接未建立");
-            return;
-        }
-
-        try {
-            @SuppressWarnings("unchecked")
-            java.util.Map<String, Object> messageMap = objectMapper.readValue(payload, java.util.Map.class);
-            String type = (String) messageMap.get("type");
-
-            switch (type) {
-                case "command":
-                    String command = (String) messageMap.get("data");
-                    if (command != null) {
-                        execSession.sendCommand(command);
-                    }
-                    break;
-
-                case "resize":
-                    int cols = ((Number) messageMap.getOrDefault("cols", 80)).intValue();
-                    int rows = ((Number) messageMap.getOrDefault("rows", 24)).intValue();
-                    execSession.resizeTerminal(cols, rows);
-                    break;
-
-                case "ping":
-                    sendMessage(session, new WsMessage("pong", ""));
-                    break;
-
-                default:
-                    log.warn("未知的消息类型: {}", type);
-            }
-        } catch (Exception e) {
-            log.error("处理消息失败: {}", e.getMessage(), e);
-            sendErrorMessage(session, "处理消息失败: " + e.getMessage());
-        }
-    }
-
-    @Override
-    public void afterConnectionClosed(WebSocketSession session, CloseStatus status) throws Exception {
-        log.info("Docker Exec WebSocket连接关闭: {}, status={}", session.getId(), status);
-
-        sessions.remove(session.getId());
-        lifecycle.unregister(session.getId());
-    }
-
-    @Override
-    public void handleTransportError(WebSocketSession session, Throwable exception) throws Exception {
-        log.error("Docker Exec WebSocket传输错误: {}", session.getId(), exception);
-
-        sessions.remove(session.getId());
-        lifecycle.unregister(session.getId());
-    }
-
-    /**
-     * 创建Docker Exec会话（建连+认证统一走 DeploymentAccess）
-     */
-    private DockerExecSession createExecSession(Host host, String containerId, WebSocketSession webSocketSession) throws Exception {
         DockerExecConnector.OpenedExec opened = dockerExecConnector.openInteractive(host, containerId);
-        return new DockerExecSession(opened.ssh(), opened.channel(), webSocketSession, lifecycle.executor());
+        PtySession pty = new PtySession(opened.channel(), frame -> send(session, frame), lifecycle.executor());
+        send(session, WsFrame.connected("Docker Exec 连接成功"));
+        log.info("Docker Exec 连接建立成功: sessionId={}, container={}", session.getId(), containerId);
+
+        return new PtySessionHandle(pty, opened.ssh(), "Docker Exec");
     }
 
-    /**
-     * 从URL路径提取参数
-     */
-    private PathParams extractPathParams(String path) {
-        PathParams params = new PathParams();
-        if (path == null) return params;
-
-        if (path.startsWith("/api")) {
-            path = path.substring(4);
+    @Override
+    protected void onFrame(WebSocketSession session, WsFrame frame) throws Exception {
+        if (frame.isPing()) {
+            send(session, WsFrame.pong());
+            return;
         }
-
-        // 格式: /ws/docker/{hostId}/containers/{containerId}/exec
-        String[] parts = path.split("/");
-        if (parts.length >= 6 && "ws".equals(parts[1]) && "docker".equals(parts[2])) {
-            try {
-                params.hostId = Long.parseLong(parts[3]);
-            } catch (NumberFormatException e) {
-                // ignore
-            }
-            
-            // 查找 containers 后面的 containerId
-            for (int i = 0; i < parts.length - 1; i++) {
-                if ("containers".equals(parts[i])) {
-                    params.containerId = parts[i + 1];
-                    break;
-                }
-            }
+        PtySession pty = ptyOf(session.getId());
+        if (pty == null || !pty.isConnected()) {
+            send(session, WsFrame.error("连接未建立"));
+            return;
         }
-
-        return params;
+        switch (frame.type() == null ? "" : frame.type()) {
+            // command 与 input 等价：都是往 PTY 写原始字节。
+            // 前端 DockerTerminal.vue 发 input，实例控制台发 command —— 两种都收。
+            case "command", "input" -> pty.write(dataOf(frame) == null ? "" : dataOf(frame));
+            case "resize" -> pty.resize(resizeCols(frame, 80), resizeRows(frame, 24));
+            default -> log.warn("未知的消息类型: {}", frame.type());
+        }
     }
 
-    private void sendMessage(WebSocketSession session, WsMessage message) {
+    private PtySession ptyOf(String sessionId) {
+        AutoCloseable handle = connections.get(sessionId);
+        return handle instanceof PtySessionHandle h ? h.pty() : null;
+    }
+
+    private Long parseLong(String raw, String missingMessage) {
+        if (raw == null || raw.isBlank()) {
+            throw new IllegalArgumentException(missingMessage);
+        }
         try {
-            String json = objectMapper.writeValueAsString(message);
-            synchronized (session) {
-                if (session.isOpen()) {
-                    session.sendMessage(new TextMessage(json));
-                }
-            }
-        } catch (Exception e) {
-            log.error("发送消息失败: {}", e.getMessage());
+            return Long.parseLong(raw);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException(missingMessage);
         }
     }
 
-    private void sendErrorMessage(WebSocketSession session, String error) {
-        sendMessage(session, new WsMessage("error", error));
-    }
-
-    @Data
-    public static class WsMessage {
-        private String type;
-        private String data;
-
-        public WsMessage() {}
-
-        public WsMessage(String type, String data) {
-            this.type = type;
-            this.data = data;
-        }
-    }
-
-    private static class PathParams {
-        Long hostId;
-        String containerId;
-    }
-
-    /**
-     * Docker Exec 会话封装
-     */
-    private static class DockerExecSession implements AutoCloseable {
-        private final DeploymentAccess.SshConnection ssh;
-        private final ChannelShell channel;
-        private final WebSocketSession webSocketSession;
-        private final ExecutorService executorService;
-        private final AtomicBoolean connected = new AtomicBoolean(true);
-        private Future<?> outputReader;
-
-        public DockerExecSession(DeploymentAccess.SshConnection ssh, ChannelShell channel,
-                                WebSocketSession webSocketSession, ExecutorService executorService) {
-            this.ssh = ssh;
-            this.channel = channel;
-            this.webSocketSession = webSocketSession;
-            this.executorService = executorService;
-
-            startOutputReader();
-        }
-
-        private void startOutputReader() {
-            outputReader = executorService.submit(() -> {
-                try (InputStream is = channel.getInvertedOut();
-                     InputStream err = channel.getInvertedErr()) {
-                    
-                    byte[] buffer = new byte[1024];
-                    int len;
-                    
-                    // 读取标准输出和错误输出
-                    while (connected.get()) {
-                        if (is.available() > 0) {
-                            len = is.read(buffer);
-                            if (len > 0) {
-                                String output = new String(buffer, 0, len, StandardCharsets.UTF_8);
-                                sendOutput(output);
-                            }
-                        }
-                        
-                        if (err.available() > 0) {
-                            len = err.read(buffer);
-                            if (len > 0) {
-                                String output = new String(buffer, 0, len, StandardCharsets.UTF_8);
-                                sendOutput(output);
-                            }
-                        }
-                        
-                        Thread.sleep(10);
-                    }
-                } catch (Exception e) {
-                    if (connected.get()) {
-                        log.error("读取输出失败: {}", e.getMessage());
-                    }
-                }
-            });
-        }
-
-        public void sendCommand(String command) throws IOException {
-            if (!connected.get()) {
-                throw new IOException("连接已关闭");
-            }
-
-            OutputStream os = channel.getInvertedIn();
-            os.write(command.getBytes(StandardCharsets.UTF_8));
-            os.flush();
-        }
-
-        public void resizeTerminal(int cols, int rows) {
-            try {
-                channel.sendWindowChange(cols, rows);
-                log.debug("调整终端大小: cols={}, rows={}", cols, rows);
-            } catch (IOException e) {
-                log.warn("调整终端大小失败: {}", e.getMessage());
-            }
-        }
-
-        private void sendOutput(String output) {
-            try {
-                WsMessage message = new WsMessage("output", output);
-                String json = new ObjectMapper().writeValueAsString(message);
-                synchronized (webSocketSession) {
-                    if (webSocketSession.isOpen()) {
-                        webSocketSession.sendMessage(new TextMessage(json));
-                    }
-                }
-            } catch (Exception e) {
-                log.error("发送输出失败: {}", e.getMessage());
-            }
-        }
-
-        public boolean isConnected() {
-            return connected.get() && ssh.session().isOpen() && channel.isOpen();
-        }
-
-        public void close() {
-            connected.set(false);
-
-            if (outputReader != null) {
-                outputReader.cancel(true);
-            }
-
-            try { channel.close(); } catch (Exception e) { log.debug("关闭通道失败: {}", e.getMessage()); }
-
-            // 释放会话与客户端
-            ssh.close();
-
-            log.info("Docker Exec 会话已关闭");
-        }
-    }
 }

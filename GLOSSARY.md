@@ -268,3 +268,22 @@ platform-tools 镜像（unrar/p7zip/bsdtar 预装）+ `docker run --rm` 临时�
 
 ### 产物筛选（includePattern）
 压缩包安装时"只落匹配文件"的语义（如地图包只取 *.vpk）：先列清单供备份预判，再平铺落位目标目录；与 RELAY 侧 extractVpks 的只提 vpk 语义对齐。
+
+---
+
+## 终端与控制台领域
+
+### PTY 会话（PtySession）
+一条伪终端通道从建立到销毁的完整生命周期：读取循环、写出串行化、关闭顺序。**主应用只有一份实现**，ssh shell 与 docker exec 只是"怎么开通道"的差异，不构成第二份会话实现。
+
+### 终端帧（WsFrame）
+控制台/终端 WebSocket 上的消息契约：`type` + 可选 `data`（文本载荷）或 `cols`/`rows`（PTY 尺寸）。一处声明、一处解析、一处序列化。心跳的两种方言（裸文本 `ping` 与 `{type:"ping"}`）在解析处归一。
+
+### 终端明文输入（input 帧）
+`{type:"input", data}` 表示单次按键字节；`{type:"command", data}` 表示整条命令。两者在 PTY 层等价（都是写原始字节），差异只在前端是否替用户补换行。
+
+### 路径变量（Path Variables）
+握手阶段由 `WsHandshakeInterceptor` 从 WebSocket URI 拆出并放进 session attributes 的具名参数（`hostId` / `instanceId` / `containerId` / `tail`）。handler 不再自己 `path.split("/")` 猜索引。
+
+### 传输错误（Transport Error）
+WebSocket 底层断链。正常断开（EOF、通道关闭、connection reset）记 debug，异常才记 warn——这条判定同样只有一份。
