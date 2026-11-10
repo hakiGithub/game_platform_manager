@@ -230,45 +230,98 @@ public class PluginSpringContextFactory {
      * @return 已注册的 Handler 数量
      */
     private int scanAndRegisterTaskHandlers(AnnotationConfigApplicationContext childContext, String source) {
-        Map<String, TaskHandlerExtension> extensionBeans = childContext.getBeansOfType(TaskHandlerExtension.class);
-        if (extensionBeans.isEmpty()) {
-            return 0;
-        }
-        int count = 0;
-        for (TaskHandlerExtension ext : extensionBeans.values()) {
-            Map<String, TaskHandler> handlers;
+        // 两条来源合并：
+        //  1) TaskHandlerExtension —— 显式声明（历史写法，保留兼容，插件可自定义 taskType 命名）
+        //  2) 直接标注 @Component 的 TaskHandler bean —— 按 handler.getType() 自动发现（零样板）
+        //
+        // 第 2 条是本票新增。改造前每个插件都必须手写一个 *TaskHandlerExtension 把
+        // 「taskType → handler」抄一遍（3 个插件各抄一份）。这与 InstanceInfoProvider /
+        // ScheduledTaskHandler 的既有做法一致——它们一直是按 bean 类型自动扫的，
+        // 任务 Handler 是唯一还需要手写注册表的扩展点。
+        Map<String, TaskHandler> declared = new java.util.LinkedHashMap<>();
+        for (TaskHandlerExtension ext : childContext.getBeansOfType(TaskHandlerExtension.class).values()) {
             try {
-                handlers = ext.getTaskHandlers();
+                Map<String, TaskHandler> handlers = ext.getTaskHandlers();
+                if (handlers != null) {
+                    declared.putAll(handlers);
+                }
             } catch (Exception e) {
                 log.error("[TaskCenter] 插件 [{}] TaskHandlerExtension.getTaskHandlers() 执行失败，跳过", source, e);
-                continue;
             }
-            if (handlers == null || handlers.isEmpty()) {
-                continue;
-            }
-            for (Map.Entry<String, TaskHandler> entry : handlers.entrySet()) {
-                String taskType = entry.getKey();
-                TaskHandler handler = entry.getValue();
-                if (taskType == null || taskType.isBlank()) {
-                    log.warn("[TaskCenter] 插件 [{}] 跳过空 taskType", source);
-                    continue;
-                }
-                if (handler == null) {
-                    log.warn("[TaskCenter] 插件 [{}] taskType={} 的 Handler 为 null，跳过", source, taskType);
-                    continue;
-                }
-                try {
-                    taskHandlerRegistry.register(source, taskType, handler);
-                    count++;
-                } catch (IllegalStateException e) {
-                    log.error("[TaskCenter] 插件 [{}] 任务类型 {} 注册失败（重复注册）: {}", source, taskType, e.getMessage());
-                }
-            }
+        }
+
+        Map<String, TaskHandler> resolved = resolveTaskHandlerBindings(
+                declared, childContext.getBeansOfType(TaskHandler.class).values());
+
+        int count = 0;
+        for (Map.Entry<String, TaskHandler> entry : resolved.entrySet()) {
+            count += registerOne(source, entry.getKey(), entry.getValue(), new java.util.HashSet<>());
         }
         if (count > 0) {
             log.info("[TaskCenter] 来源 [{}] 已注册 {} 个任务处理器", source, count);
         }
         return count;
+    }
+
+    /**
+     * 从「显式声明的 map + 可自动发现的 handler 列表」算出最终要注册的 (taskType → handler)。
+     *
+     * <p>包级可见以便单测：注册动作本身依赖 Spring 子容器，不好直接测；
+     * 而「显式优先、自动补漏」这条合并规则是最容易出错的部分，值得独立锁定。
+     *
+     * @param declared 显式声明（TaskHandlerExtension 产物），可为 null
+     * @param discovered 自动发现的 handler bean
+     * @return 有序的 taskType → handler（显式项在前）
+     */
+    static java.util.Map<String, TaskHandler> resolveTaskHandlerBindings(
+            Map<String, TaskHandler> declared, java.util.Collection<TaskHandler> discovered) {
+        java.util.LinkedHashMap<String, TaskHandler> resolved = new java.util.LinkedHashMap<>();
+        if (declared != null) {
+            declared.forEach((type, handler) -> {
+                if (type != null && !type.isBlank() && handler != null) {
+                    resolved.put(type, handler);
+                }
+            });
+        }
+        if (discovered != null) {
+            for (TaskHandler handler : discovered) {
+                if (handler == null) {
+                    continue;
+                }
+                String type;
+                try {
+                    type = handler.getType();
+                } catch (Exception e) {
+                    continue;
+                }
+                if (type == null || type.isBlank() || resolved.containsKey(type)) {
+                    continue; // 显式声明优先；同一 taskType 不重复注册
+                }
+                resolved.put(type, handler);
+            }
+        }
+        return resolved;
+    }
+
+    /** 注册单个 (source, taskType, handler)；重复/非法项记录日志并返回 0。 */
+    private int registerOne(String source, String taskType, TaskHandler handler,
+                            java.util.Set<String> registeredTypes) {
+        if (taskType == null || taskType.isBlank()) {
+            log.warn("[TaskCenter] 插件 [{}] 跳过空 taskType", source);
+            return 0;
+        }
+        if (handler == null) {
+            log.warn("[TaskCenter] 插件 [{}] taskType={} 的 Handler 为 null，跳过", source, taskType);
+            return 0;
+        }
+        try {
+            taskHandlerRegistry.register(source, taskType, handler);
+            registeredTypes.add(taskType);
+            return 1;
+        } catch (IllegalStateException e) {
+            log.error("[TaskCenter] 插件 [{}] 任务类型 {} 注册失败（重复注册）: {}", source, taskType, e.getMessage());
+            return 0;
+        }
     }
 
     /**
