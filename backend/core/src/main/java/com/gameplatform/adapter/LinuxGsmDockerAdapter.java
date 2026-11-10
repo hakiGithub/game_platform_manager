@@ -8,9 +8,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.HashMap;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -35,40 +33,46 @@ import java.util.concurrent.TimeUnit;
  */
 @Slf4j
 @Component
-public class LinuxGsmDockerAdapter extends AbstractDeployAdapter {
+public class LinuxGsmDockerAdapter extends ComposeDeployFoundation {
 
-    private static final String COMPOSE_FILE = "docker-compose.yml";
+    /** 本项目风味：项目名前缀 {@code lgsm}，默认工作目录在家目录下。 */
     private static final String PROJECT_PREFIX = "lgsm";
-
-    /**
-     * 主机级 Compose 命令缓存：hostId → 实际命令（"docker compose" 或 "docker-compose"）
-     */
-    private final ConcurrentHashMap<Long, String> composeCommandCache = new ConcurrentHashMap<>();
 
     @Override
     public DeployType getDeployType() {
         return DeployType.LINUX_GSM_DOCKER;
     }
 
+    @Override
+    protected String flavourLabel() {
+        return "LinuxGSM Docker";
+    }
+
+    @Override
+    protected String projectNamePrefix() {
+        return PROJECT_PREFIX;
+    }
+
+    @Override
+    protected String defaultWorkDir(Long instanceId) {
+        return String.format("~/games/lgsm-%d", instanceId);
+    }
+
     /**
-     * 检测远程主机支持的 Compose 命令
-     * 优先级：docker compose（CLI 插件）> docker-compose（独立二进制）> docker compose（兜底）
+     * LinuxGSM 容器额外需要端口直通与 CA 证书补齐。
+     *
+     * <p>两项都不是本风味独有的写法：端口映射由用户改端口触发、CA 证书是 entrypoint
+     * 访问 GitHub 的硬需求。它们从 {@link ComposeDeployFoundation} 的共享管线进来，
+     * 本类只声明「我要」，不再各持一份实现。
      */
-    private String getComposeCommand(Host host) {
-        return composeCommandCache.computeIfAbsent(host.getId(), hostId -> {
-            CommandResult pluginResult = executeCommand(host, "docker compose version 2>/dev/null", 10000);
-            if (pluginResult.isSuccess() && pluginResult.getOutput().toLowerCase().contains("compose")) {
-                log.info("主机 {} 使用 docker compose（CLI 插件）", hostId);
-                return "docker compose";
-            }
-            CommandResult binaryResult = executeCommand(host, "docker-compose version 2>/dev/null", 10000);
-            if (binaryResult.isSuccess() && binaryResult.getOutput().toLowerCase().contains("compose")) {
-                log.info("主机 {} 使用 docker-compose（独立二进制）", hostId);
-                return "docker-compose";
-            }
-            log.warn("主机 {} 未检测到 Compose 命令，默认使用 docker compose", hostId);
-            return "docker compose";
-        });
+    @Override
+    protected boolean injectsPortMappings() {
+        return true;
+    }
+
+    @Override
+    protected boolean requiresHostCaCert() {
+        return true;
     }
 
     @Override
@@ -360,25 +364,7 @@ public class LinuxGsmDockerAdapter extends AbstractDeployAdapter {
 
     @Override
     public boolean stop(Long instanceId, Map<String, Object> config) {
-        // 停止容器（与 docker/docker-compose 类部署语义一致）；
-        // 游戏进程级停止请用 stopServer（LinuxGSM stop，容器保持运行）
-        InstanceHostInfo info = getInstanceHostInfo(instanceId);
-        if (info == null) {
-            return false;
-        }
-
-        Host host = info.host();
-        String projectName = getProjectName(instanceId, config);
-        String workDir = getConfigString(config, "workDir", "");
-        if (workDir.isEmpty()) {
-            workDir = getConfigString(config, "installPath", "");
-        }
-        String composeCmd = getComposeCommand(host);
-
-        CommandResult result = executeCommand(host,
-                String.format("cd %s && COMPOSE_HTTP_TIMEOUT=300 %s -p %s stop", workDir, composeCmd, projectName), 120000);
-
-        return result.isSuccess();
+        return stopProject(instanceId, config);
     }
 
     @Override
@@ -515,115 +501,12 @@ public class LinuxGsmDockerAdapter extends AbstractDeployAdapter {
     @Override
     public UninstallResult uninstallWithResult(
             Long instanceId, Map<String, Object> config, DeployProgressCallback callback) {
-        notifyStageStart(callback, "UNINSTALL", "开始卸载 LinuxGSM Docker 服务");
-
-        InstanceHostInfo info = getInstanceHostInfo(instanceId);
-        if (info == null) {
-            notifyError(callback, "实例或主机不存在", "UNINSTALL", false);
-            return UninstallResult.failed("实例或主机不存在", null);
-        }
-
-        Host host = info.host();
-        String projectName = getProjectName(instanceId, config);
-        String workDir = getWorkDir(instanceId, config);
-
-        try {
-            workDir = resolveRemovableWorkDir(host, workDir);
-        } catch (IllegalArgumentException e) {
-            String message = "工作目录不安全，已取消卸载: " + e.getMessage();
-            notifyError(callback, message, "UNINSTALL", false);
-            return UninstallResult.failed(message, null);
-        }
-
-        try {
-            String composeCmd = getComposeCommand(host);
-            notifyProgress(callback, 30, "UNINSTALL", "停止并删除容器");
-            CommandResult downResult = executeCommand(host,
-                    String.format("cd %s && %s -p %s down",
-                            shellQuote(workDir), composeCmd, shellQuote(projectName)), 120000);
-            if (!downResult.isSuccess()) {
-                notifyError(callback, "停止容器失败: " + downResult.getError(), "UNINSTALL", true);
-            }
-
-            notifyProgress(callback, 60, "UNINSTALL", "清理数据卷");
-            boolean removeVolumes = getConfigBoolean(config, "removeVolumes", false);
-            CommandResult volumeResult = null;
-            if (removeVolumes) {
-                volumeResult = executeCommand(host,
-                        String.format("cd %s && %s -p %s down -v",
-                                shellQuote(workDir), composeCmd, shellQuote(projectName)), 120000);
-                if (!volumeResult.isSuccess()) {
-                    notifyError(callback, "清理数据卷失败: " + volumeResult.getError(), "UNINSTALL", true);
-                }
-            }
-
-            notifyProgress(callback, 80, "UNINSTALL", "删除工作目录");
-            UninstallResult workDirResult = removeResolvedWorkDir(host, workDir);
-
-            boolean allSucceeded = downResult.isSuccess()
-                    && (volumeResult == null || volumeResult.isSuccess())
-                    && workDirResult.isFullySuccessful();
-            if (!allSucceeded) {
-                StringBuilder message = new StringBuilder("卸载未完全完成");
-                if (!downResult.isSuccess()) {
-                    message.append("；停止/删除容器失败: ").append(summarizeSshError(downResult));
-                }
-                if (volumeResult != null && !volumeResult.isSuccess()) {
-                    message.append("；清理数据卷失败: ").append(summarizeSshError(volumeResult));
-                }
-                if (!workDirResult.isFullySuccessful()) {
-                    message.append("；").append(workDirResult.message());
-                }
-                UninstallResult result = downResult.isSuccess() || workDirResult.isFullySuccessful()
-                        ? UninstallResult.partialSuccess(message.toString(), workDirResult.residualPath())
-                        : UninstallResult.failed(message.toString(), workDirResult.residualPath());
-                notifyStageComplete(callback, "UNINSTALL", false, result.message());
-                return result;
-            }
-
-            notifyProgress(callback, 100, "UNINSTALL", "卸载完成");
-            notifyStageComplete(callback, "UNINSTALL", true, "LinuxGSM Docker 服务卸载成功");
-            return UninstallResult.success("LinuxGSM Docker 服务卸载成功");
-
-        } catch (Exception e) {
-            log.error("LinuxGSM Docker 卸载失败", e);
-            notifyError(callback, "卸载异常: " + e.getMessage(), "UNINSTALL", false);
-            return UninstallResult.failed("卸载异常: " + e.getMessage(), workDir);
-        }
-    }
-
-    private String summarizeSshError(CommandResult result) {
-        String error = result.getError();
-        if (error == null || error.isBlank()) {
-            error = result.getOutput();
-        }
-        if (error == null || error.isBlank()) {
-            return "exit code " + result.getExitCode();
-        }
-        String firstLine = error.strip().split("\\R", 2)[0].replaceAll("\\s+", " ");
-        return firstLine.length() > 300 ? firstLine.substring(0, 300) + "..." : firstLine;
+        return uninstallProject(instanceId, config, callback);
     }
 
     @Override
     public String getLogs(Long instanceId, Map<String, Object> config, int lines) {
-        InstanceHostInfo info = getInstanceHostInfo(instanceId);
-        if (info == null) {
-            return "";
-        }
-
-        Host host = info.host();
-        String projectName = getProjectName(instanceId, config);
-        String workDir = getWorkDir(instanceId, config);
-        String composeCmd = getComposeCommand(host);
-        String serviceName = getConfigString(config, "serviceName", getConfigString(config, "shortname", ""));
-        String serviceArg = serviceName.isEmpty() ? "" : " " + serviceName;
-
-        // 使用 --no-color 禁用 ANSI 颜色控制字符
-        CommandResult result = executeCommand(host,
-                String.format("cd %s && %s -p %s logs --no-color --tail %d%s",
-                        workDir, composeCmd, projectName, lines, serviceArg), 30000);
-
-        return stripAnsiCodes(result.getOutput());
+        return projectLogs(instanceId, config, lines);
     }
 
     @Override
@@ -831,101 +714,10 @@ public class LinuxGsmDockerAdapter extends AbstractDeployAdapter {
 
     @Override
     public boolean cleanup(Long instanceId, Map<String, Object> config, DeployProgressCallback callback) {
-        notifyStageStart(callback, "CLEANUP", "开始清理 LinuxGSM Docker 残留资源");
-
-        InstanceHostInfo info = getInstanceHostInfo(instanceId);
-        if (info == null) {
-            notifyStageComplete(callback, "CLEANUP", true, "实例不存在，无需清理");
-            return true;
-        }
-
-        Host host = info.host();
-        String projectName = getProjectName(instanceId, config);
-        String workDir = getWorkDir(instanceId, config);
-
-        try {
-            workDir = resolveRemovableWorkDir(host, workDir);
-        } catch (IllegalArgumentException e) {
-            String message = "工作目录不安全，已取消清理: " + e.getMessage();
-            notifyError(callback, message, "CLEANUP", false);
-            return false;
-        }
-
-        try {
-            String composeCmd = getComposeCommand(host);
-            executeCommand(host,
-                    String.format("cd %s && %s -p %s down --remove-orphans 2>/dev/null || true",
-                            shellQuote(workDir), composeCmd, shellQuote(projectName)), 120000);
-            UninstallResult workDirResult = removeResolvedWorkDir(host, workDir);
-            if (!workDirResult.isFullySuccessful()) {
-                notifyError(callback, workDirResult.message(), "CLEANUP", true);
-                notifyStageComplete(callback, "CLEANUP", false, workDirResult.message());
-                return false;
-            }
-            executeCommand(host, "docker volume prune -f 2>/dev/null || true", 30000);
-            executeCommand(host, "docker network prune -f 2>/dev/null || true", 30000);
-
-            notifyStageComplete(callback, "CLEANUP", true, "清理完成");
-            return true;
-
-        } catch (Exception e) {
-            log.error("LinuxGSM Docker 清理失败", e);
-            notifyError(callback, "清理异常: " + e.getMessage(), "CLEANUP", true);
-            return false;
-        }
+        return cleanupProject(instanceId, config, callback);
     }
 
     // ========== 私有方法 ==========
-
-    /**
-     * 获取项目名
-     */
-    private String getProjectName(Long instanceId, Map<String, Object> config) {
-        String customName = getConfigString(config, "projectName", "");
-        if (!customName.isEmpty()) {
-            return customName;
-        }
-        return String.format("%s%d", PROJECT_PREFIX, instanceId);
-    }
-
-    /**
-     * 获取工作目录
-     * 优先级：config.workDir > config.installPath > 默认路径（家目录下）
-     */
-    private String getWorkDir(Long instanceId, Map<String, Object> config) {
-        String customDir = getConfigString(config, "workDir", "");
-        if (!customDir.isEmpty()) {
-            return customDir;
-        }
-        String installPath = getConfigString(config, "installPath", "");
-        if (!installPath.isEmpty()) {
-            return installPath;
-        }
-        return String.format("~/games/lgsm-%d", instanceId);
-    }
-
-    /**
-     * 将 ~ 展开为绝对路径
-     */
-    private String resolveWorkDir(Host host, String workDir) {
-        if (workDir == null || !workDir.startsWith("~")) {
-            return workDir;
-        }
-        try {
-            CommandResult homeResult = executeCommand(host, "echo $HOME");
-            if (homeResult.isSuccess()) {
-                String home = homeResult.getOutput().trim();
-                if (!home.isEmpty() && home.startsWith("/")) {
-                    String resolved = home + workDir.substring(1);
-                    log.info("展开家目录简写: {} -> {}", workDir, resolved);
-                    return resolved;
-                }
-            }
-        } catch (Exception e) {
-            log.warn("展开家目录简写失败: {}, 使用原路径", workDir);
-        }
-        return workDir;
-    }
 
     /**
      * 获取容器名称
@@ -1058,456 +850,4 @@ public class LinuxGsmDockerAdapter extends AbstractDeployAdapter {
         }
     }
 
-    /**
-     * 去除 ANSI 转义序列
-     */
-    private String stripAnsiCodes(String text) {
-        if (text == null || text.isEmpty()) {
-            return text;
-        }
-        return text.replaceAll("\u001B\\[[0-9;]*[a-zA-Z]", "");
-    }
-
-    /**
-     * 上传 Compose 文件
-     *
-     * @param host    远程主机
-     * @param workDir 工作目录
-     * @param content compose 模板内容
-     * @param config  部署配置（用于读取 mountHostCerts 等选项）
-     */
-    private boolean uploadComposeFile(Host host, String workDir, String content, Map<String, Object> config) {
-        try {
-            // 确保 compose 文件包含顶级 volumes 声明
-            // docker-compose 1.29+ 严格校验命名卷声明，缺失会报错：
-            // "Named volume xxx is used in service but no declaration was found in the volumes section"
-            content = ensureVolumesDeclaration(content);
-
-            // 按需注入端口映射：当用户修改了默认端口时，从 network_mode: host 切换为
-            // bridge 模式 + 显式端口映射，让用户自定义端口生效
-            content = injectPortMappings(content, config);
-
-            // 按需注入宿主机 SSL 证书挂载（用于反向代理场景，用户可选）
-            content = injectHostCertsMount(content, config);
-
-            // 始终注入宿主机 CA 证书挂载（LinuxGSM 框架运行的基本需求）
-            // LinuxGSM entrypoint 需要访问 GitHub 下载 serverlist.csv 和脚本框架，
-            // 容器自带的 CA 证书可能不完整或过时，导致 curl SSL 验证失败，
-            // 进而无法创建 ./<shortname> 脚本，部署必然失败。
-            // 因此对 LinuxGSM Docker 部署，CA 证书挂载是必需的，不依赖 mountHostCerts 配置。
-            content = injectRequiredCaCerts(content);
-
-            String tmpDir = System.getProperty("java.io.tmpdir");
-            java.io.File tempFile = new java.io.File(tmpDir, "lgsm-compose-" + System.currentTimeMillis() + ".yml");
-            String tempPath = tempFile.getAbsolutePath();
-            java.nio.file.Files.write(tempFile.toPath(),
-                    content.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-
-            String remotePath = workDir + "/" + COMPOSE_FILE;
-            boolean uploaded = uploadFile(host, tempPath, remotePath);
-
-            java.nio.file.Files.deleteIfExists(tempFile.toPath());
-            return uploaded;
-        } catch (Exception e) {
-            log.error("上传 Compose 文件失败", e);
-            return false;
-        }
-    }
-
-    /**
-     * 按需注入端口映射。
-     * <p>
-     * LinuxGSM Docker 模板默认使用 {@code network_mode: host}，容器内服务器监听
-     * defaultPorts 中定义的端口。当用户在部署向导中修改了端口（portConfig 中的值
-     * 与 defaultPorts 不同），host 模式下用户的端口修改不会生效。
-     * <p>
-     * 本方法检测端口差异：
-     * <ul>
-     *   <li>若所有端口都与默认值相同 → 保持 host 模式（推荐，避免端口映射遗漏）</li>
-     *   <li>若有任一端口被修改 → 移除 {@code network_mode: host}，注入 {@code ports:} 映射，
-     *       格式为 {@code 宿主端口:容器端口}（同时映射 TCP 和 UDP）</li>
-     * </ul>
-     * 容器内端口固定为 defaultPorts（LinuxGSM 服务器内部监听端口），宿主机端口为
-     * portConfig 中的用户值。
-     *
-     * @param content compose 模板内容
-     * @param config  部署配置，需包含 defaultPorts（Map）和 portConfig 展开后的端口字段
-     * @return 处理后的 compose 内容
-     */
-    @SuppressWarnings("unchecked")
-    private String injectPortMappings(String content, Map<String, Object> config) {
-        if (content == null || content.isEmpty()) {
-            return content;
-        }
-
-        // 必须存在 network_mode: host 才需要处理（非 host 模式说明模板已自定义端口映射）
-        if (!content.contains("network_mode: host")) {
-            return content;
-        }
-
-        // 读取 defaultPorts（容器内默认端口，来自 yml 配置）
-        Object defaultPortsObj = config.get("defaultPorts");
-        if (!(defaultPortsObj instanceof Map)) {
-            log.info("[PortMapping] 未提供 defaultPorts，保持 host 网络模式");
-            return content;
-        }
-        Map<String, Object> defaultPorts = (Map<String, Object>) defaultPortsObj;
-        if (defaultPorts.isEmpty()) {
-            return content;
-        }
-
-        // 构建 端口映射列表：{容器端口: 宿主端口}，仅对有差异的端口进行映射
-        // portConfig 展开后，config 顶层有 game/query/rcon/steam 等端口字段（用户值）
-        List<String> portMappings = new java.util.ArrayList<>();
-        boolean hasPortDiff = false;
-        for (Map.Entry<String, Object> entry : defaultPorts.entrySet()) {
-            String key = entry.getKey();
-            Object defaultVal = entry.getValue();
-            if (defaultVal == null) continue;
-            int containerPort;
-            try {
-                containerPort = Integer.parseInt(defaultVal.toString());
-            } catch (NumberFormatException e) {
-                continue;
-            }
-            Object userValObj = config.get(key);
-            int hostPort = containerPort; // 默认与容器端口一致
-            if (userValObj != null) {
-                try {
-                    hostPort = Integer.parseInt(userValObj.toString());
-                } catch (NumberFormatException e) {
-                    hostPort = containerPort;
-                }
-            }
-            if (hostPort != containerPort) {
-                hasPortDiff = true;
-                log.info("[PortMapping] 端口 {} 被修改: 容器 {} -> 宿主 {}", key, containerPort, hostPort);
-            }
-            // 无论是否修改，都生成映射项（host 模式下所有端口都暴露，切到 bridge 也应全部映射）
-            portMappings.add(String.format("\"%d:%d\"", hostPort, containerPort));
-            portMappings.add(String.format("\"%d:%d/udp\"", hostPort, containerPort));
-        }
-
-        if (!hasPortDiff) {
-            log.info("[PortMapping] 所有端口与默认值相同，保持 host 网络模式");
-            return content;
-        }
-
-        // 移除 network_mode: host 行
-        String newContent = content.replaceAll(
-                "(?m)^\\s*network_mode:\\s*host\\s*\\n", "");
-        log.info("[PortMapping] 检测到端口修改，从 host 模式切换为 bridge + 端口映射");
-
-        // 在每个 service 块中注入 ports 列表
-        // 匹配 "  serviceName:" 后面的属性行，在第一个属性前插入 ports
-        // 简化方案：在 "    image:" 行之前插入 ports 块（image 是几乎所有 service 的第一个属性）
-        StringBuilder portsBlock = new StringBuilder();
-        String portsIndent = "    "; // 4 空格缩进（service 下属性）
-        portsBlock.append(portsIndent).append("ports:\n");
-        for (String mapping : portMappings) {
-            portsBlock.append(portsIndent).append("  - ").append(mapping).append("\n");
-        }
-
-        // 在 "    image:" 行之前插入 ports 块
-        newContent = newContent.replaceFirst(
-                "(?m)^(    image:)",
-                java.util.regex.Matcher.quoteReplacement(portsBlock.toString()) + "$1");
-
-        log.info("[PortMapping] 已注入端口映射:\n{}", portsBlock);
-        return newContent;
-    }
-
-    /**
-     * 始终注入宿主机 CA 证书挂载（LinuxGSM 框架必需）。
-     * <p>
-     * 与 {@link #injectHostCertsMount} 不同，此方法无条件注入（除非已存在相同挂载），
-     * 因为 LinuxGSM entrypoint 需要访问 GitHub 下载脚本框架，CA 证书是基本运行需求。
-     * 挂载路径固定为 /etc/ssl/certs/ca-certificates.crt（只读），覆盖镜像自带的证书 bundle。
-     */
-    private String injectRequiredCaCerts(String content) {
-        if (content == null || content.isEmpty()) {
-            return content;
-        }
-
-        String hostCertPath = "/etc/ssl/certs/ca-certificates.crt";
-        String containerCertPath = "/etc/ssl/certs/ca-certificates.crt";
-        String mountEntry = hostCertPath + ":" + containerCertPath + ":ro";
-
-        // 幂等检测：已存在相同挂载则跳过（可能已被 injectHostCertsMount 注入）
-        if (content.contains(mountEntry)) {
-            return content;
-        }
-
-        // 找到所有 service 的 volumes 列表，在每个列表末尾追加 CA 证书挂载
-        java.util.regex.Pattern serviceVolumesPattern = java.util.regex.Pattern.compile(
-                "(?m)(^( {2,})volumes:\\s*\\n)((?:\\2 +- [^\\n]+\\n?)+)");
-        java.util.regex.Matcher matcher = serviceVolumesPattern.matcher(content);
-        StringBuffer sb = new StringBuffer();
-        boolean injected = false;
-        while (matcher.find()) {
-            String volumesHeader = matcher.group(1);
-            String indent = matcher.group(2);
-            String volumesBlock = matcher.group(3);
-            String itemIndent = indent + "  ";
-            String newBlock = volumesBlock;
-            if (!newBlock.endsWith("\n")) {
-                newBlock += "\n";
-            }
-            newBlock += itemIndent + "- " + mountEntry + "\n";
-            matcher.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement(volumesHeader + newBlock));
-            injected = true;
-        }
-        matcher.appendTail(sb);
-
-        if (injected) {
-            log.info("已注入宿主机 CA 证书挂载（LinuxGSM 框架必需）: {}", mountEntry);
-            return sb.toString();
-        }
-        log.warn("未找到 service volumes 块，无法注入 CA 证书挂载");
-        return content;
-    }
-
-    /**
-     * 确保 compose 文件包含顶级 volumes 声明。
-     * <p>
-     * 如果模板中使用了命名卷（如 ${DATA_VOLUME:-xxx}）但没有顶级 volumes 声明，
-     * 则自动在 services: 之前注入：
-     * <pre>
-     * volumes:
-     *   xxx:
-     *
-     * services:
-     *   ...
-     * </pre>
-     * 幂等：已存在顶级 volumes 声明时不重复添加。
-     *
-     * @param content 原始 compose 模板内容
-     * @return 修正后的内容
-     */
-    private String ensureVolumesDeclaration(String content) {
-        if (content == null || content.isEmpty()) {
-            return content;
-        }
-
-        // 检测是否已存在顶级 volumes 声明（行首 volumes:，无缩进）
-        // 注意区分 service 级别的 volumes（有缩进，如 "  volumes:"）
-        java.util.regex.Pattern topVolumesPattern = java.util.regex.Pattern.compile(
-                "(?m)^volumes:\\s*$");
-        if (topVolumesPattern.matcher(content).find()) {
-            return content; // 已有顶级 volumes 声明，无需处理
-        }
-
-        // 提取所有命名卷默认值：${DATA_VOLUME:-xxx} → xxx
-        java.util.regex.Pattern volumeVarPattern = java.util.regex.Pattern.compile(
-                "\\$\\{DATA_VOLUME:-([^}]+)\\}");
-        java.util.regex.Matcher matcher = volumeVarPattern.matcher(content);
-        java.util.LinkedHashSet<String> volumeNames = new java.util.LinkedHashSet<>();
-        while (matcher.find()) {
-            volumeNames.add(matcher.group(1).trim());
-        }
-
-        if (volumeNames.isEmpty()) {
-            return content; // 没有命名卷，无需处理
-        }
-
-        // 构造顶级 volumes 声明块
-        StringBuilder volumesBlock = new StringBuilder("volumes:\n");
-        for (String name : volumeNames) {
-            volumesBlock.append("  ").append(name).append(":\n");
-        }
-        volumesBlock.append("\n");
-
-        // 在 services: 之前插入 volumes 声明块
-        // services: 通常在行首（无缩进），如 "services:"
-        String servicesMarker = "services:";
-        int servicesIdx = content.indexOf(servicesMarker);
-        if (servicesIdx < 0) {
-            // 没有 services: 标记（异常情况），在文件开头插入
-            log.warn("compose 模板未找到 services: 标记，volumes 声明将插入到文件开头");
-            return volumesBlock.toString() + content;
-        }
-
-        // 找到 services: 所在行的起始位置（行首）
-        int lineStart = servicesIdx;
-        while (lineStart > 0 && content.charAt(lineStart - 1) != '\n') {
-            lineStart--;
-        }
-
-        // 仅当 services: 在行首（无缩进，即顶级 key）时才插入
-        if (lineStart == servicesIdx) {
-            String before = content.substring(0, lineStart);
-            String after = content.substring(lineStart);
-            log.info("注入顶级 volumes 声明: {}", volumeNames);
-            return before + volumesBlock.toString() + after;
-        }
-
-        // services: 有缩进（不正常），不处理
-        log.warn("compose 模板中 services: 有缩进，未注入 volumes 声明");
-        return content;
-    }
-
-    /**
-     * 按需注入宿主机 SSL 证书 + /etc/hosts 挂载。
-     * <p>
-     * 当 config.mountHostCerts=true 时，在每个服务的 volumes 列表中追加：
-     * <pre>
-     *   - {hostCertPath}:/etc/ssl/certs/ca-certificates.crt:ro
-     *   - /etc/hosts:/etc/hosts:ro
-     * </pre>
-     * - 证书：容器内 curl/wget 使用宿主机的 CA 证书 bundle，解决反向代理场景下
-     *   "SSL certificate problem: unable to get local issuer certificate" 问题
-     * - hosts：让容器直接读宿主机 hosts，避免容器内 DNS 解析到 127.0.0.1
-     *   （宿主机 hosts 刷新后把反向代理域名指向 LAN IP，容器共享此解析结果）
-     * <p>
-     * 幂等：已存在相同证书挂载时不重复添加（hosts 挂载一并跳过）。
-     *
-     * @param content 原始 compose 内容
-     * @param config  部署配置（读取 mountHostCerts、hostCertPath）
-     * @return 修正后的内容
-     */
-    private String injectHostCertsMount(String content, Map<String, Object> config) {
-        if (content == null || content.isEmpty()) {
-            return content;
-        }
-
-        // 读取配置项（默认不启用）
-        Object mountFlag = config.get("mountHostCerts");
-        boolean mountHostCerts = Boolean.TRUE.equals(mountFlag)
-                || (mountFlag instanceof String && "true".equalsIgnoreCase((String) mountFlag));
-        if (!mountHostCerts) {
-            return content;
-        }
-
-        // 宿主机证书路径（默认 /etc/ssl/certs/ca-certificates.crt）
-        String hostCertPath = getConfigString(config, "hostCertPath", "/etc/ssl/certs/ca-certificates.crt");
-        // 容器内目标路径（与宿主机相同，覆盖镜像自带的证书 bundle）
-        String containerCertPath = "/etc/ssl/certs/ca-certificates.crt";
-        String certMountEntry = hostCertPath + ":" + containerCertPath + ":ro";
-        String hostsMountEntry = "/etc/hosts:/etc/hosts:ro";
-
-        // 分别检查证书和 hosts 是否已存在（不要互相作为代理，它们可能被独立注入）
-        boolean hostsAlreadyExists = content.contains(hostsMountEntry);
-        boolean certAlreadyExists = content.contains(certMountEntry);
-        if (certAlreadyExists && hostsAlreadyExists) {
-            log.debug("compose 内容已包含证书和 hosts 挂载，跳过注入");
-            return content;
-        }
-
-        // 找到所有 service 的 volumes 列表，在每个列表末尾追加证书 + hosts 挂载
-        // 匹配形如（注意列表项缩进比 volumes: 多 2 空格）：
-        //     volumes:
-        //       - xxx:/data
-        //       - yyy:/config
-        // 在最后一个 - xxx 行之后追加新的挂载项
-        java.util.regex.Pattern serviceVolumesPattern = java.util.regex.Pattern.compile(
-                "(?m)(^( {2,})volumes:\\s*\\n)((?:\\2 +- [^\\n]+\\n?)+)");
-        java.util.regex.Matcher matcher = serviceVolumesPattern.matcher(content);
-        StringBuffer sb = new StringBuffer();
-        boolean injected = false;
-        while (matcher.find()) {
-            String volumesHeader = matcher.group(1);
-            String indent = matcher.group(2);
-            String volumesBlock = matcher.group(3);
-            // 在 volumes 块末尾追加挂载项（缩进 = volumes 缩进 + 2 空格）
-            String itemIndent = indent + "  ";
-            String newBlock = volumesBlock;
-            // 确保末尾有换行
-            if (!newBlock.endsWith("\n")) {
-                newBlock += "\n";
-            }
-            // 证书：仅在当前 volumes 块中不存在时追加
-            if (!newBlock.contains(certMountEntry)) {
-                newBlock += itemIndent + "- " + certMountEntry + "\n";
-                injected = true;
-            }
-            // hosts：仅在当前 volumes 块中不存在时追加
-            if (!newBlock.contains(hostsMountEntry)) {
-                newBlock += itemIndent + "- " + hostsMountEntry + "\n";
-                injected = true;
-            }
-            matcher.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement(volumesHeader + newBlock));
-        }
-        matcher.appendTail(sb);
-
-        if (injected) {
-            log.info("已注入宿主机证书 + hosts 挂载到 compose: {}, {} (mountHostCerts=true)",
-                    certMountEntry, hostsMountEntry);
-            return sb.toString();
-        } else {
-            log.warn("mountHostCerts=true 但未在 compose 模板中找到 service volumes 块，证书挂载未注入");
-            return content;
-        }
-    }
-
-    /**
-     * 生成 .env 文件内容
-     * 遍历 variables 元信息，优先使用用户输入值，其次使用默认值
-     */
-    @SuppressWarnings("unchecked")
-    private String generateEnvFileContent(Map<String, Object> config) {
-        StringBuilder envContent = new StringBuilder();
-        Object variablesObj = config.get("variables");
-        if (variablesObj == null) {
-            return envContent.toString();
-        }
-
-        List<Map<String, Object>> variables;
-        if (variablesObj instanceof List) {
-            variables = (List<Map<String, Object>>) variablesObj;
-        } else {
-            try {
-                com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
-                variables = mapper.convertValue(variablesObj,
-                        new com.fasterxml.jackson.core.type.TypeReference<List<Map<String, Object>>>() {});
-                log.info("variables 配置类型异常 {}，已通过 Jackson 转换为 List", variablesObj.getClass());
-            } catch (Exception e) {
-                log.warn("variables 配置类型异常且转换失败: {} - {}", variablesObj.getClass(), e.getMessage());
-                return envContent.toString();
-            }
-        }
-
-        for (Map<String, Object> var : variables) {
-            String name = (String) var.get("name");
-            if (name == null || name.isEmpty()) {
-                continue;
-            }
-            String defaultValue = var.get("defaultValue") != null ? var.get("defaultValue").toString() : "";
-            boolean required = Boolean.TRUE.equals(var.get("required"));
-
-            Object userValue = config.get(name);
-            String value = userValue != null ? userValue.toString() : defaultValue;
-
-            if (value.isEmpty() && required) {
-                throw new RuntimeException("必填变量 " + name + " 未提供值");
-            }
-
-            envContent.append(name).append("=").append(value).append("\n");
-        }
-        return envContent.toString();
-    }
-
-    /**
-     * 上传 .env 文件
-     */
-    private boolean uploadEnvFile(Host host, String workDir, String content) {
-        try {
-            String tmpDir = System.getProperty("java.io.tmpdir");
-            java.io.File tempFile = new java.io.File(tmpDir, "lgsm-env-" + System.currentTimeMillis() + ".txt");
-            String tempPath = tempFile.getAbsolutePath();
-            java.nio.file.Files.write(tempFile.toPath(),
-                    content.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-
-            String remotePath = workDir + "/.env";
-            boolean uploaded = uploadFile(host, tempPath, remotePath);
-
-            java.nio.file.Files.deleteIfExists(tempFile.toPath());
-            if (uploaded) {
-                log.info(".env 文件上传成功: {}", remotePath);
-            }
-            return uploaded;
-        } catch (Exception e) {
-            log.error("上传 .env 文件失败", e);
-            return false;
-        }
-    }
 }

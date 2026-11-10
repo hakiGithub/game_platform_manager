@@ -79,12 +79,28 @@ class DeployResourceLimitTest {
 
     private void injectField(Object target, String fieldName, Object value) {
         try {
-            var field = target.getClass().getSuperclass().getDeclaredField(fieldName);
+            var field = findField(target.getClass(), fieldName);
             field.setAccessible(true);
             field.set(target, value);
         } catch (Exception e) {
             throw new RuntimeException("Failed to inject field: " + fieldName, e);
         }
+    }
+
+    /**
+     * 沿继承链向上查找字段声明（协作者字段位于 {@code AbstractDeployAdapter} 上，
+     * 适配器与它之间可能还有一层共享实现）
+     */
+    private static java.lang.reflect.Field findField(Class<?> type, String fieldName)
+            throws NoSuchFieldException {
+        for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
+            try {
+                return c.getDeclaredField(fieldName);
+            } catch (NoSuchFieldException ignored) {
+                // 继续向父类查找
+            }
+        }
+        throw new NoSuchFieldException(fieldName);
     }
 
     private CommandResult okResult() {

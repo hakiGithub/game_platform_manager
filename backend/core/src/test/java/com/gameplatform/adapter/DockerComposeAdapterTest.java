@@ -51,7 +51,7 @@ class DockerComposeAdapterTest {
      */
     private void injectField(Object target, String fieldName, Object value) {
         try {
-            var field = target.getClass().getSuperclass().getDeclaredField(fieldName);
+            var field = findField(target.getClass(), fieldName);
             field.setAccessible(true);
             field.set(target, value);
         } catch (Exception e) {
@@ -59,10 +59,24 @@ class DockerComposeAdapterTest {
         }
     }
 
+    /**
+     * 沿继承链向上查找字段声明（协作者字段可能位于共享基类上）
+     */
+    private static java.lang.reflect.Field findField(Class<?> type, String fieldName)
+            throws NoSuchFieldException {
+        for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
+            try {
+                return c.getDeclaredField(fieldName);
+            } catch (NoSuchFieldException ignored) {
+                // 继续向父类查找
+            }
+        }
+        throw new NoSuchFieldException(fieldName);
+    }
+
     private String generateEnvFileContent(Map<String, Object> config) {
         try {
-            var method = DockerComposeAdapter.class.getDeclaredMethod(
-                    "generateEnvFileContent", Map.class);
+            var method = findMethod(DockerComposeAdapter.class, "generateEnvFileContent", Map.class);
             method.setAccessible(true);
             return (String) method.invoke(dockerComposeAdapter, config);
         } catch (java.lang.reflect.InvocationTargetException e) {
@@ -73,6 +87,21 @@ class DockerComposeAdapterTest {
         } catch (Exception e) {
             throw new RuntimeException("Failed to generate env file content", e);
         }
+    }
+
+    /**
+     * 沿继承链向上查找方法声明（共用逻辑可能位于 {@link ComposeDeployFoundation} 上）
+     */
+    private static java.lang.reflect.Method findMethod(Class<?> type, String methodName, Class<?>... params)
+            throws NoSuchMethodException {
+        for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
+            try {
+                return c.getDeclaredMethod(methodName, params);
+            } catch (NoSuchMethodException ignored) {
+                // 继续向父类查找
+            }
+        }
+        throw new NoSuchMethodException(methodName);
     }
 
     @Test
@@ -432,6 +461,91 @@ class DockerComposeAdapterTest {
 
         assertEquals(UninstallResult.Status.FAILED, result.status());
         verify(remoteHost, never()).exec(eq(host), contains("rm -rf"), anyLong());
+    }
+
+    // ==================== 风味共用逻辑（同一 config，两条部署路径） ====================
+
+    private static final String COMPOSE_WITH_VOLUMES = """
+            services:
+              game:
+                image: some/game:latest
+                volumes:
+                  - ./data:/data
+            """;
+
+    /**
+     * 同一 config，两条部署路径（docker-compose / linuxgsm-docker）必须得到同一份证书挂载。
+     *
+     * <p>这是「修一次只到达一种部署类型」的回归闸门：{@code mountHostCerts} 的解析与
+     * 挂载写法只有一处实现，风味差异不能改变结果。
+     */
+    @Test
+    void mountHostCerts_producesIdenticalMountsOnBothFlavours() {
+        Map<String, Object> config = new HashMap<>();
+        config.put("mountHostCerts", true);
+
+        String viaCompose = injectCertsMount(dockerComposeAdapter, COMPOSE_WITH_VOLUMES, config);
+        String viaLinuxGsm = injectCertsMount(new LinuxGsmDockerAdapter(), COMPOSE_WITH_VOLUMES, config);
+
+        assertEquals(viaCompose, viaLinuxGsm);
+        assertTrue(viaCompose.contains("/etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro"));
+        assertTrue(viaCompose.contains("/etc/hosts:/etc/hosts:ro"));
+    }
+
+    /**
+     * 证书挂载注入是幂等的：重复规范化不会写出重复挂载项。
+     */
+    @Test
+    void mountHostCerts_isIdempotent() {
+        Map<String, Object> config = new HashMap<>();
+        config.put("mountHostCerts", true);
+
+        String once = injectCertsMount(dockerComposeAdapter, COMPOSE_WITH_VOLUMES, config);
+        String twice = injectCertsMount(dockerComposeAdapter, once, config);
+
+        assertEquals(once, twice);
+        assertEquals(1, countOccurrences(twice, "/etc/ssl/certs/ca-certificates.crt:ro"));
+    }
+
+    /**
+     * 只有 LinuxGSM 风味要求无条件 CA 证书；docker-compose 风味不乱加。
+     */
+    @Test
+    void unconditionalCaCert_onlyForFlavourThatRequiresIt() {
+        LinuxGsmDockerAdapter lgsm = new LinuxGsmDockerAdapter();
+        assertTrue(lgsm.requiresHostCaCert());
+        assertTrue(lgsm.injectsPortMappings());
+        assertFalse(dockerComposeAdapter.requiresHostCaCert());
+        assertFalse(dockerComposeAdapter.injectsPortMappings());
+    }
+
+    /**
+     * 日志服务名的 shortname 兜底现在是两种风味共有的（曾经只长在 LinuxGSM 一侧）。
+     */
+    @Test
+    void logServiceName_shortnameFallbackIsSharedByBothFlavours() {
+        Map<String, Object> config = Map.of("shortname", "l4d2server");
+
+        assertEquals("l4d2server", dockerComposeAdapter.logServiceName(config));
+        assertEquals("l4d2server", new LinuxGsmDockerAdapter().logServiceName(config));
+    }
+
+    private String injectCertsMount(ComposeDeployFoundation adapter, String content, Map<String, Object> config) {
+        try {
+            var method = findMethod(adapter.getClass(), "injectHostCertsMount", String.class, Map.class);
+            method.setAccessible(true);
+            return (String) method.invoke(adapter, content, config);
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to inject certs mount", e);
+        }
+    }
+
+    private static int countOccurrences(String haystack, String needle) {
+        int count = 0;
+        for (int idx = haystack.indexOf(needle); idx >= 0; idx = haystack.indexOf(needle, idx + needle.length())) {
+            count++;
+        }
+        return count;
     }
 
     private CommandResult okResult(String output) {

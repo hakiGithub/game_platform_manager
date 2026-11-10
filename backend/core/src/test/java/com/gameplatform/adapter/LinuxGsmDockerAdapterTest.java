@@ -24,6 +24,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -54,16 +55,16 @@ class LinuxGsmDockerAdapterTest {
         instance.setId(1L);
         instance.setHostId(1L);
         instance.setDeployType("linuxgsm-docker");
-        when(instanceMapper.selectById(1L)).thenReturn(instance);
+        lenient().when(instanceMapper.selectById(1L)).thenReturn(instance);
 
         host = new Host();
         host.setId(1L);
         host.setIpAddress("192.168.1.10");
         host.setSshPort(22);
         host.setSshUser("u");
-        when(hostMapper.selectById(1L)).thenReturn(host);
-        when(remoteHost.exec(eq(host), contains("printf %s"), eq(10000L))).thenReturn(okResult("/home/u"));
-        when(remoteHost.exec(eq(host), contains("docker compose version"), eq(10000L)))
+        lenient().when(hostMapper.selectById(1L)).thenReturn(host);
+        lenient().when(remoteHost.exec(eq(host), contains("printf %s"), eq(10000L))).thenReturn(okResult("/home/u"));
+        lenient().when(remoteHost.exec(eq(host), contains("docker compose version"), eq(10000L)))
                 .thenReturn(okResult("Docker Compose version v2"));
     }
 
@@ -101,14 +102,74 @@ class LinuxGsmDockerAdapterTest {
         verify(remoteHost, never()).exec(eq(host), contains("sudo"), anyLong());
     }
 
+    // ==================== 与 docker-compose 风味共用的生命周期编排 ====================
+
+    /**
+     * 日志取回的 shortname 兜底曾是本风味独有，导致「日志取回」的修复只到达一种部署类型。
+     * 现在两种风味共用 {@code projectLogs}，本用例锁住兜底行为。
+     */
+    @Test
+    void getLogs_fallsBackToShortnameWhenServiceNameMissing() {
+        when(remoteHost.exec(eq(host), contains("-p lgsm1 logs --no-color --tail 100 l4d2server"), anyLong()))
+                .thenReturn(okResult("\u001B[32mserver started\u001B[0m"));
+
+        Map<String, Object> config = new HashMap<>();
+        config.put("workDir", "/home/u/games/lgsm-1");
+        config.put("shortname", "l4d2server");
+
+        String logs = adapter.getLogs(1L, config, 100);
+
+        // ANSI 剥离也走共享实现，两种风味输出格式一致
+        assertEquals("server started", logs);
+    }
+
+    /**
+     * stop 走 compose 项目级停止（共享实现），与 docker 类部署语义一致。
+     */
+    @Test
+    void stop_usesSharedComposeProjectStop() {
+        when(remoteHost.exec(eq(host), contains("-p lgsm1 stop"), anyLong())).thenReturn(okResult(""));
+
+        Map<String, Object> config = new HashMap<>();
+        config.put("workDir", "/home/u/games/lgsm-1");
+
+        assertTrue(adapter.stop(1L, config));
+        verify(remoteHost).exec(eq(host), contains("cd /home/u/games/lgsm-1 && COMPOSE_HTTP_TIMEOUT=300"), anyLong());
+    }
+
+    /**
+     * 端口覆盖注入与必需 CA 证书都由基础类的共享管线提供，本风味只声明「我要」。
+     */
+    @Test
+    void flavourDeclaresSharedInjectionNeeds() {
+        assertTrue(adapter.injectsPortMappings());
+        assertTrue(adapter.requiresHostCaCert());
+        assertEquals("LinuxGSM Docker", adapter.flavourLabel());
+    }
+
     private void injectField(Object target, String fieldName, Object value) {
         try {
-            var field = target.getClass().getSuperclass().getDeclaredField(fieldName);
+            var field = findField(target.getClass(), fieldName);
             field.setAccessible(true);
             field.set(target, value);
         } catch (Exception e) {
             throw new RuntimeException("Failed to inject field: " + fieldName, e);
         }
+    }
+
+    /**
+     * 沿继承链向上查找字段声明（协作者字段可能位于共享基类上）
+     */
+    private static java.lang.reflect.Field findField(Class<?> type, String fieldName)
+            throws NoSuchFieldException {
+        for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
+            try {
+                return c.getDeclaredField(fieldName);
+            } catch (NoSuchFieldException ignored) {
+                // 继续向父类查找
+            }
+        }
+        throw new NoSuchFieldException(fieldName);
     }
 
     private CommandResult okResult(String output) {

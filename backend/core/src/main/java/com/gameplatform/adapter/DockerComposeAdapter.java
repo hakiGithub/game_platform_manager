@@ -1,5 +1,6 @@
 package com.gameplatform.adapter;
 
+import com.gameplatform.common.container.ContainerIdentity;
 import com.gameplatform.entity.GameInstance;
 import com.gameplatform.entity.Host;
 import com.gameplatform.hostaccess.CommandResult;
@@ -31,49 +32,29 @@ import java.util.*;
  */
 @Slf4j
 @Component
-public class DockerComposeAdapter extends AbstractDeployAdapter {
+public class DockerComposeAdapter extends ComposeDeployFoundation {
 
-    // 默认Compose文件名
-    private static final String COMPOSE_FILE = "docker-compose.yml";
-    // 默认项目名前缀
+    /** 本项目风味：项目名前缀 {@code game}，默认工作目录在 /opt 下。 */
     private static final String PROJECT_PREFIX = "game";
-
-    /**
-     * 主机级 Compose 命令缓存：hostId → 实际命令（"docker compose" 或 "docker-compose"）
-     * 避免每次部署都重复检测
-     */
-    private final java.util.concurrent.ConcurrentHashMap<Long, String> composeCommandCache = new java.util.concurrent.ConcurrentHashMap<>();
 
     @Override
     public DeployType getDeployType() {
         return DeployType.DOCKER_COMPOSE;
     }
 
-    /**
-     * 检测远程主机支持的 Compose 命令
-     * 优先级：docker compose（CLI 插件）> docker-compose（独立二进制）> docker compose（兜底，让错误更友好）
-     *
-     * @param host 远程主机
-     * @return "docker compose" 或 "docker-compose"
-     */
-    private String getComposeCommand(Host host) {
-        return composeCommandCache.computeIfAbsent(host.getId(), hostId -> {
-            // 优先检测 docker compose（CLI 插件形式）
-            CommandResult pluginResult = executeCommand(host, "docker compose version 2>/dev/null", 10000);
-            if (pluginResult.isSuccess() && pluginResult.getOutput().toLowerCase().contains("compose")) {
-                log.info("主机 {} 使用 docker compose（CLI 插件）", hostId);
-                return "docker compose";
-            }
-            // 其次检测 docker-compose（独立二进制）
-            CommandResult binaryResult = executeCommand(host, "docker-compose version 2>/dev/null", 10000);
-            if (binaryResult.isSuccess() && binaryResult.getOutput().toLowerCase().contains("compose")) {
-                log.info("主机 {} 使用 docker-compose（独立二进制）", hostId);
-                return "docker-compose";
-            }
-            // 兜底：默认用 docker compose，让后续错误信息更具可读性
-            log.warn("主机 {} 未检测到 Compose 命令，默认使用 docker compose", hostId);
-            return "docker compose";
-        });
+    @Override
+    protected String flavourLabel() {
+        return "Docker Compose";
+    }
+
+    @Override
+    protected String projectNamePrefix() {
+        return PROJECT_PREFIX;
+    }
+
+    @Override
+    protected String defaultWorkDir(Long instanceId) {
+        return String.format("/opt/gameplatform/instances/%d", instanceId);
     }
 
     @Override
@@ -363,69 +344,43 @@ public class DockerComposeAdapter extends AbstractDeployAdapter {
 
     @Override
     public boolean start(Long instanceId, Map<String, Object> config) {
-        InstanceHostInfo info = getInstanceHostInfo(instanceId);
-        if (info == null) {
-            return false;
-        }
-
-        Host host = info.host();
-        String projectName = getProjectName(instanceId, config);
-        String workDir = getWorkDir(instanceId, config);
-        String composeCmd = getComposeCommand(host);
-
-        CommandResult result = executeCommand(host,
-                String.format("cd %s && COMPOSE_HTTP_TIMEOUT=300 %s -p %s start", workDir, composeCmd, projectName), 60000);
-
-        return result.isSuccess();
+        return startProject(instanceId, config);
     }
 
     @Override
     public boolean stop(Long instanceId, Map<String, Object> config) {
-        InstanceHostInfo info = getInstanceHostInfo(instanceId);
-        if (info == null) {
-            return false;
-        }
-
-        Host host = info.host();
-        String projectName = getProjectName(instanceId, config);
-        String workDir = getWorkDir(instanceId, config);
-        String composeCmd = getComposeCommand(host);
-
-        CommandResult result = executeCommand(host,
-                String.format("cd %s && COMPOSE_HTTP_TIMEOUT=300 %s -p %s stop", workDir, composeCmd, projectName), 120000);
-
-        return result.isSuccess();
+        return stopProject(instanceId, config);
     }
 
+    /**
+     * 重启：{@code compose restart} 失败时回退容器级 {@code docker restart}。
+     *
+     * <p>回退理由：compose 失败静默返回 false 会把重启问题变成无声黑盒；且容器可能由旧项目名
+     * （实例重建前）或手工 compose 创建，按当前 project 重启碰不到真实容器。
+     * 容器身份与 {@code docker} 单容器部署走同一个解析器。
+     */
     @Override
     public boolean restart(Long instanceId, Map<String, Object> config) {
-        InstanceHostInfo info = getInstanceHostInfo(instanceId);
-        if (info == null) {
+        ComposeProject project = composeProject(instanceId, config);
+        if (project == null) {
             return false;
         }
 
-        Host host = info.host();
-        String projectName = getProjectName(instanceId, config);
-        String workDir = getWorkDir(instanceId, config);
-        String composeCmd = getComposeCommand(host);
-
-        CommandResult result = executeCommand(host,
-                String.format("cd %s && COMPOSE_HTTP_TIMEOUT=300 %s -p %s restart", workDir, composeCmd, projectName), 120000);
+        CommandResult result = executeCommand(project.host(),
+                String.format("cd %s && COMPOSE_HTTP_TIMEOUT=300 %s -p %s restart",
+                        project.workDir(), project.composeCmd(), project.projectName()), 120000);
         if (result.isSuccess()) {
             return true;
         }
 
-        // compose 失败静默返回 false 会把重启问题变成无声黑盒；且容器可能由旧项目名
-        // （实例重建前）或手工 compose 创建，按当前 project 重启碰不到真实容器。
-        // 回退用 runtimeMetadata.containerId 做容器级重启——它是部署实例的真实容器，与项目名解耦。
         log.warn("实例 {} compose 重启失败（project={}，exitCode={}，stderr={}），回退 docker restart",
-                instanceId, projectName, result.getExitCode(), result.getError());
+                instanceId, project.projectName(), result.getExitCode(), result.getError());
         String containerId = resolveContainerId(config);
         if (containerId == null || containerId.isEmpty()) {
             log.error("实例 {} 无 runtimeMetadata.containerId，无法回退容器级重启", instanceId);
             return false;
         }
-        CommandResult fallback = executeCommand(host,
+        CommandResult fallback = executeCommand(project.host(),
                 String.format("docker restart %s", containerId), 120000);
         if (!fallback.isSuccess()) {
             log.error("实例 {} docker restart {} 失败（exitCode={}，stderr={}）",
@@ -435,18 +390,21 @@ public class DockerComposeAdapter extends AbstractDeployAdapter {
     }
 
     /**
-     * 从部署配置解析容器 ID（runtimeMetadata.containerId）。
+     * 从部署配置解析容器 ID（runtimeMetadata.containerId → 容器名）。
+     *
+     * <p>不再自己拆 {@code runtimeMetadata} 的 Map：身份规则归
+     * {@link com.gameplatform.common.container.ContainerIdentity}，重启回退逻辑只消费结论。
      */
     private String resolveContainerId(Map<String, Object> config) {
         Object metadata = config.get("runtimeMetadata");
         if (metadata instanceof Map<?, ?> meta) {
-            Object containerId = meta.get("containerId");
-            if (containerId != null) {
-                return String.valueOf(containerId);
-            }
+            Map<String, Object> runtime = new java.util.LinkedHashMap<>();
+            meta.forEach((k, v) -> runtime.put(String.valueOf(k), v));
+            return ContainerIdentity.recordedContainerId(runtime);
         }
         return null;
     }
+
 
     @Override
     public boolean healthCheck(Long instanceId, Map<String, Object> config) {
@@ -542,134 +500,12 @@ public class DockerComposeAdapter extends AbstractDeployAdapter {
     @Override
     public UninstallResult uninstallWithResult(
             Long instanceId, Map<String, Object> config, DeployProgressCallback callback) {
-        notifyStageStart(callback, "UNINSTALL", "开始卸载Docker Compose服务");
-
-        InstanceHostInfo info = getInstanceHostInfo(instanceId);
-        if (info == null) {
-            notifyError(callback, "实例或主机不存在", "UNINSTALL", false);
-            return UninstallResult.failed("实例或主机不存在", null);
-        }
-
-        Host host = info.host();
-        String projectName = getProjectName(instanceId, config);
-        String workDir = getWorkDir(instanceId, config);
-
-        try {
-            workDir = resolveRemovableWorkDir(host, workDir);
-        } catch (IllegalArgumentException e) {
-            String message = "工作目录不安全，已取消卸载: " + e.getMessage();
-            notifyError(callback, message, "UNINSTALL", false);
-            return UninstallResult.failed(message, null);
-        }
-
-        try {
-            String composeCmd = getComposeCommand(host);
-            notifyProgress(callback, 30, "UNINSTALL", "停止并删除服务");
-            // 停止并删除服务
-            CommandResult downResult = executeCommand(host,
-                    String.format("cd %s && COMPOSE_HTTP_TIMEOUT=300 %s -p %s down",
-                            shellQuote(workDir), composeCmd, shellQuote(projectName)), 120000);
-
-            if (!downResult.isSuccess()) {
-                notifyError(callback, "停止服务失败: " + downResult.getError(), "UNINSTALL", true);
-            }
-
-            notifyProgress(callback, 60, "UNINSTALL", "清理数据");
-            // 是否删除卷
-            boolean removeVolumes = getConfigBoolean(config, "removeVolumes", false);
-            CommandResult volumeResult = null;
-            if (removeVolumes) {
-                volumeResult = executeCommand(host,
-                        String.format("cd %s && COMPOSE_HTTP_TIMEOUT=300 %s -p %s down -v",
-                                shellQuote(workDir), composeCmd, shellQuote(projectName)), 120000);
-                if (!volumeResult.isSuccess()) {
-                    notifyError(callback, "清理数据卷失败: " + volumeResult.getError(), "UNINSTALL", true);
-                }
-            }
-
-            notifyProgress(callback, 80, "UNINSTALL", "删除工作目录");
-            // 删除工作目录
-            UninstallResult workDirResult = removeResolvedWorkDir(host, workDir);
-
-            boolean allSucceeded = downResult.isSuccess()
-                    && (volumeResult == null || volumeResult.isSuccess())
-                    && workDirResult.isFullySuccessful();
-            if (!allSucceeded) {
-                StringBuilder message = new StringBuilder("卸载未完全完成");
-                if (!downResult.isSuccess()) {
-                    message.append("；停止/删除服务失败: ").append(summarizeSshError(downResult));
-                }
-                if (volumeResult != null && !volumeResult.isSuccess()) {
-                    message.append("；清理数据卷失败: ").append(summarizeSshError(volumeResult));
-                }
-                if (!workDirResult.isFullySuccessful()) {
-                    message.append("；").append(workDirResult.message());
-                }
-                UninstallResult result = downResult.isSuccess() || workDirResult.isFullySuccessful()
-                        ? UninstallResult.partialSuccess(message.toString(), workDirResult.residualPath())
-                        : UninstallResult.failed(message.toString(), workDirResult.residualPath());
-                notifyStageComplete(callback, "UNINSTALL", false, result.message());
-                return result;
-            }
-
-            notifyProgress(callback, 100, "UNINSTALL", "卸载完成");
-            notifyStageComplete(callback, "UNINSTALL", true, "Docker Compose服务卸载成功");
-            return UninstallResult.success("Docker Compose服务卸载成功");
-
-        } catch (Exception e) {
-            log.error("Docker Compose卸载失败", e);
-            notifyError(callback, "卸载异常: " + e.getMessage(), "UNINSTALL", false);
-            return UninstallResult.failed("卸载异常: " + e.getMessage(), workDir);
-        }
-    }
-
-    private String summarizeSshError(CommandResult result) {
-        String error = result.getError();
-        if (error == null || error.isBlank()) {
-            error = result.getOutput();
-        }
-        if (error == null || error.isBlank()) {
-            return "exit code " + result.getExitCode();
-        }
-        String firstLine = error.strip().split("\\R", 2)[0].replaceAll("\\s+", " ");
-        return firstLine.length() > 300 ? firstLine.substring(0, 300) + "..." : firstLine;
+        return uninstallProject(instanceId, config, callback);
     }
 
     @Override
     public String getLogs(Long instanceId, Map<String, Object> config, int lines) {
-        InstanceHostInfo info = getInstanceHostInfo(instanceId);
-        if (info == null) {
-            return "";
-        }
-
-        Host host = info.host();
-        String projectName = getProjectName(instanceId, config);
-        String workDir = getWorkDir(instanceId, config);
-        String composeCmd = getComposeCommand(host);
-        String serviceName = getConfigString(config, "serviceName", "");
-
-        String serviceArg = serviceName.isEmpty() ? "" : " " + serviceName;
-
-        // 使用 --no-color 禁用 ANSI 颜色控制字符，避免前端显示乱码
-        CommandResult result = executeCommand(host,
-                String.format("cd %s && COMPOSE_HTTP_TIMEOUT=300 %s -p %s logs --no-color --tail %d%s",
-                        workDir, composeCmd, projectName, lines, serviceArg), 30000);
-
-        return stripAnsiCodes(result.getOutput());
-    }
-
-    /**
-     * 去除 ANSI 转义序列（颜色控制字符等）
-     * 兜底处理：即使 --no-color 未生效，也能清理掉残留的 ANSI 码
-     *
-     * @param text 原始文本
-     * @return 清理后的文本
-     */
-    private String stripAnsiCodes(String text) {
-        if (text == null || text.isEmpty()) {
-            return text;
-        }
-        return text.replaceAll("\u001B\\[[0-9;]*[a-zA-Z]", "");
+        return projectLogs(instanceId, config, lines);
     }
 
     @Override
@@ -887,53 +723,7 @@ public class DockerComposeAdapter extends AbstractDeployAdapter {
 
     @Override
     public boolean cleanup(Long instanceId, Map<String, Object> config, DeployProgressCallback callback) {
-        notifyStageStart(callback, "CLEANUP", "开始清理Docker Compose残留资源");
-
-        InstanceHostInfo info = getInstanceHostInfo(instanceId);
-        if (info == null) {
-            notifyStageComplete(callback, "CLEANUP", true, "实例不存在，无需清理");
-            return true;
-        }
-
-        Host host = info.host();
-        String projectName = getProjectName(instanceId, config);
-        String workDir = getWorkDir(instanceId, config);
-
-        try {
-            workDir = resolveRemovableWorkDir(host, workDir);
-        } catch (IllegalArgumentException e) {
-            String message = "工作目录不安全，已取消清理: " + e.getMessage();
-            notifyError(callback, message, "CLEANUP", false);
-            return false;
-        }
-
-        try {
-            // 停止并删除服务
-            String composeCmd = getComposeCommand(host);
-            executeCommand(host,
-                    String.format("cd %s && COMPOSE_HTTP_TIMEOUT=300 %s -p %s down --remove-orphans 2>/dev/null || true",
-                            shellQuote(workDir), composeCmd, shellQuote(projectName)), 120000);
-
-            // 删除工作目录
-            UninstallResult workDirResult = removeResolvedWorkDir(host, workDir);
-            if (!workDirResult.isFullySuccessful()) {
-                notifyError(callback, workDirResult.message(), "CLEANUP", true);
-                notifyStageComplete(callback, "CLEANUP", false, workDirResult.message());
-                return false;
-            }
-
-            // 清理未使用的卷和网络
-            executeCommand(host, "docker volume prune -f 2>/dev/null || true", 30000);
-            executeCommand(host, "docker network prune -f 2>/dev/null || true", 30000);
-
-            notifyStageComplete(callback, "CLEANUP", true, "清理完成");
-            return true;
-
-        } catch (Exception e) {
-            log.error("Docker Compose清理失败", e);
-            notifyError(callback, "清理异常: " + e.getMessage(), "CLEANUP", true);
-            return false;
-        }
+        return cleanupProject(instanceId, config, callback);
     }
 
     /**
@@ -1161,61 +951,6 @@ public class DockerComposeAdapter extends AbstractDeployAdapter {
         return null;
     }
 
-    /**
-     * 获取项目名
-     */
-    private String getProjectName(Long instanceId, Map<String, Object> config) {
-        String customName = getConfigString(config, "projectName", "");
-        if (!customName.isEmpty()) {
-            return customName;
-        }
-        return String.format("%s%d", PROJECT_PREFIX, instanceId);
-    }
-
-    /**
-     * 获取工作目录
-     * 优先级：config.workDir（显式覆盖） > config.installPath（实例字段） > 默认路径
-     */
-    private String getWorkDir(Long instanceId, Map<String, Object> config) {
-        String customDir = getConfigString(config, "workDir", "");
-        if (!customDir.isEmpty()) {
-            return customDir;
-        }
-        String installPath = getConfigString(config, "installPath", "");
-        if (!installPath.isEmpty()) {
-            return installPath;
-        }
-        return String.format("/opt/gameplatform/instances/%d", instanceId);
-    }
-
-    /**
-     * 将远程工作目录中的 ~ 展开为绝对路径
-     * SFTP 协议不展开 ~，必须先通过 SSH exec 获取 $HOME 再展开
-     * SSH exec 的 cd 命令会自动展开 ~，所以此方法主要用于 SFTP 上传场景
-     *
-     * @param host    远程主机
-     * @param workDir 工作目录（可能以 ~ 开头）
-     * @return 绝对路径（如果展开失败则返回原路径）
-     */
-    private String resolveWorkDir(Host host, String workDir) {
-        if (workDir == null || !workDir.startsWith("~")) {
-            return workDir;
-        }
-        try {
-            CommandResult homeResult = executeCommand(host, "echo $HOME");
-            if (homeResult.isSuccess()) {
-                String home = homeResult.getOutput().trim();
-                if (!home.isEmpty() && home.startsWith("/")) {
-                    String resolved = home + workDir.substring(1);
-                    log.info("展开家目录简写: {} -> {}", workDir, resolved);
-                    return resolved;
-                }
-            }
-        } catch (Exception e) {
-            log.warn("展开家目录简写失败: {}, 使用原路径", workDir);
-        }
-        return workDir;
-    }
 
     /**
      * 获取命名卷的宿主路径
@@ -1266,274 +1001,6 @@ public class DockerComposeAdapter extends AbstractDeployAdapter {
             return result.getOutput().trim();
         }
         return "";
-    }
-
-    /**
-     * 上传Compose文件
-     *
-     * @param host    远程主机
-     * @param workDir 工作目录
-     * @param content compose 内容
-     * @param config  部署配置（用于读取 mountHostCerts 等选项）
-     */
-    private boolean uploadComposeFile(Host host, String workDir, String content, Map<String, Object> config) {
-        try {
-            // 确保 compose 文件包含顶级 volumes 声明（命名卷缺失会校验失败）
-            content = ensureVolumesDeclaration(content);
-
-            // 按需注入宿主机 SSL 证书挂载（用于反向代理场景）
-            content = injectHostCertsMount(content, config);
-
-            // 使用跨平台临时目录（java.io.tmpdir），避免在 Windows 上 /tmp 不存在
-            String tmpDir = System.getProperty("java.io.tmpdir");
-            java.io.File tempFile = new java.io.File(tmpDir, "docker-compose-" + System.currentTimeMillis() + ".yml");
-            String tempPath = tempFile.getAbsolutePath();
-            java.nio.file.Files.write(tempFile.toPath(), content.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-
-            String remotePath = workDir + "/" + COMPOSE_FILE;
-            boolean uploaded = uploadFile(host, tempPath, remotePath);
-
-            java.nio.file.Files.deleteIfExists(tempFile.toPath());
-
-            return uploaded;
-        } catch (Exception e) {
-            log.error("上传Compose文件失败", e);
-            return false;
-        }
-    }
-
-    /**
-     * 确保 compose 文件包含顶级 volumes 声明。
-     * <p>
-     * 如果模板中使用了命名卷（如 ${DATA_VOLUME:-xxx}）但没有顶级 volumes 声明，
-     * 则自动在 services: 之前注入：
-     * <pre>
-     * volumes:
-     *   xxx:
-     *
-     * services:
-     *   ...
-     * </pre>
-     * 幂等：已存在顶级 volumes 声明时不重复添加。
-     *
-     * @param content 原始 compose 内容
-     * @return 修正后的内容
-     */
-    private String ensureVolumesDeclaration(String content) {
-        if (content == null || content.isEmpty()) {
-            return content;
-        }
-
-        // 检测是否已存在顶级 volumes 声明（行首 volumes:，无缩进）
-        // 注意区分 service 级别的 volumes（有缩进，如 "  volumes:"）
-        java.util.regex.Pattern topVolumesPattern = java.util.regex.Pattern.compile(
-                "(?m)^volumes:\\s*$");
-        if (topVolumesPattern.matcher(content).find()) {
-            return content;
-        }
-
-        // 提取所有命名卷默认值：${DATA_VOLUME:-xxx} → xxx
-        java.util.regex.Pattern volumeVarPattern = java.util.regex.Pattern.compile(
-                "\\$\\{DATA_VOLUME:-([^}]+)\\}");
-        java.util.regex.Matcher matcher = volumeVarPattern.matcher(content);
-        java.util.LinkedHashSet<String> volumeNames = new java.util.LinkedHashSet<>();
-        while (matcher.find()) {
-            volumeNames.add(matcher.group(1).trim());
-        }
-
-        if (volumeNames.isEmpty()) {
-            return content;
-        }
-
-        // 构造顶级 volumes 声明块
-        StringBuilder volumesBlock = new StringBuilder("volumes:\n");
-        for (String name : volumeNames) {
-            volumesBlock.append("  ").append(name).append(":\n");
-        }
-        volumesBlock.append("\n");
-
-        // 在 services: 之前插入 volumes 声明块
-        String servicesMarker = "services:";
-        int servicesIdx = content.indexOf(servicesMarker);
-        if (servicesIdx < 0) {
-            log.warn("compose 模板未找到 services: 标记，volumes 声明将插入到文件开头");
-            return volumesBlock.toString() + content;
-        }
-
-        // 找到 services: 所在行的起始位置（行首）
-        int lineStart = servicesIdx;
-        while (lineStart > 0 && content.charAt(lineStart - 1) != '\n') {
-            lineStart--;
-        }
-
-        return content.substring(0, lineStart) + volumesBlock.toString() + content.substring(lineStart);
-    }
-
-    /**
-     * 按需注入宿主机 SSL 证书 + /etc/hosts 挂载（用于反向代理场景）。
-     * <p>
-     * 当 config.mountHostCerts=true 时，在每个 service 的 volumes 列表末尾追加：
-     * <pre>
-     *   - {hostCertPath}:/etc/ssl/certs/ca-certificates.crt:ro
-     *   - /etc/hosts:/etc/hosts:ro
-     * </pre>
-     * - 证书：使容器信任宿主机 CA 证书，避免 SSL 校验失败
-     * - hosts：让容器直接读宿主机 hosts，避免容器内 DNS 解析到 127.0.0.1
-     *   （宿主机 hosts 刷新后把反向代理域名指向 LAN IP，容器共享此解析结果）
-     * <p>
-     * 证书和 hosts 各自独立幂等检查：已存在的不会重复注入，缺失的会补上。
-     *
-     * @param content compose 内容
-     * @param config  部署配置
-     * @return 修正后的内容
-     */
-    private String injectHostCertsMount(String content, Map<String, Object> config) {
-        if (content == null || content.isEmpty()) {
-            return content;
-        }
-
-        Object mountFlag = config.get("mountHostCerts");
-        boolean mountHostCerts = Boolean.TRUE.equals(mountFlag)
-                || (mountFlag instanceof String && "true".equalsIgnoreCase((String) mountFlag));
-        if (!mountHostCerts) {
-            return content;
-        }
-
-        String hostCertPath = getConfigString(config, "hostCertPath", "/etc/ssl/certs/ca-certificates.crt");
-        String containerCertPath = "/etc/ssl/certs/ca-certificates.crt";
-        String certMountEntry = hostCertPath + ":" + containerCertPath + ":ro";
-        String hostsMountEntry = "/etc/hosts:/etc/hosts:ro";
-
-        // 分别检查证书和 hosts 是否已存在（不要互相作为代理，它们可能被独立注入）
-        boolean hostsAlreadyExists = content.contains(hostsMountEntry);
-        boolean certAlreadyExists = content.contains(certMountEntry);
-        if (certAlreadyExists && hostsAlreadyExists) {
-            log.debug("compose 内容已包含证书和 hosts 挂载，跳过注入");
-            return content;
-        }
-
-        // 匹配 service 级 volumes 块（列表项缩进比 volumes: 多 2 空格）
-        java.util.regex.Pattern serviceVolumesPattern = java.util.regex.Pattern.compile(
-                "(?m)(^( {2,})volumes:\\s*\\n)((?:\\2 +- [^\\n]+\\n?)+)");
-        java.util.regex.Matcher matcher = serviceVolumesPattern.matcher(content);
-        StringBuffer sb = new StringBuffer();
-        boolean injected = false;
-        while (matcher.find()) {
-            String volumesHeader = matcher.group(1);
-            String indent = matcher.group(2);
-            String volumesBlock = matcher.group(3);
-            String itemIndent = indent + "  ";
-            String newBlock = volumesBlock;
-            if (!newBlock.endsWith("\n")) {
-                newBlock += "\n";
-            }
-            // 证书：仅在当前 volumes 块中不存在时追加
-            if (!newBlock.contains(certMountEntry)) {
-                newBlock += itemIndent + "- " + certMountEntry + "\n";
-                injected = true;
-            }
-            // hosts：仅在当前 volumes 块中不存在时追加
-            if (!newBlock.contains(hostsMountEntry)) {
-                newBlock += itemIndent + "- " + hostsMountEntry + "\n";
-                injected = true;
-            }
-            matcher.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement(volumesHeader + newBlock));
-        }
-        matcher.appendTail(sb);
-
-        if (injected) {
-            log.info("已注入宿主机证书 + hosts 挂载到 compose: {}, {} (mountHostCerts=true)",
-                    certMountEntry, hostsMountEntry);
-            return sb.toString();
-        } else {
-            log.warn("mountHostCerts=true 但未在 compose 中找到 service volumes 块，证书挂载未注入");
-            return content;
-        }
-    }
-
-    /**
-     * 生成 .env 文件内容
-     * 遍历 variables 元信息，优先使用用户输入值，其次使用默认值
-     *
-     * @param config 部署配置（包含 variables 元信息和用户输入值）
-     * @return .env 文件内容（KEY=VALUE 每行一个）
-     * @throws RuntimeException 如果必填变量未提供值
-     */
-    @SuppressWarnings("unchecked")
-    private String generateEnvFileContent(Map<String, Object> config) {
-        StringBuilder envContent = new StringBuilder();
-        Object variablesObj = config.get("variables");
-        if (variablesObj == null) {
-            return envContent.toString();
-        }
-
-        List<Map<String, Object>> variables;
-        if (variablesObj instanceof List) {
-            variables = (List<Map<String, Object>>) variablesObj;
-        } else {
-            // JsonTypeHandler 把 JSON 解析为 Map<String, Object>，导致原本是 List 的 variables
-            // 可能被转成 LinkedHashMap（key 为 "0"/"1"/...）。用 Jackson 转回 List。
-            try {
-                com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
-                variables = mapper.convertValue(variablesObj,
-                        new com.fasterxml.jackson.core.type.TypeReference<List<Map<String, Object>>>() {});
-                log.info("variables 配置类型异常 {}，已通过 Jackson 转换为 List", variablesObj.getClass());
-            } catch (Exception e) {
-                log.warn("variables 配置类型异常且转换失败: {} - {}", variablesObj.getClass(), e.getMessage());
-                return envContent.toString();
-            }
-        }
-
-        for (Map<String, Object> var : variables) {
-            String name = (String) var.get("name");
-            if (name == null || name.isEmpty()) {
-                continue;
-            }
-            String defaultValue = var.get("defaultValue") != null ? var.get("defaultValue").toString() : "";
-            boolean required = Boolean.TRUE.equals(var.get("required"));
-
-            Object userValue = config.get(name);
-            String value = userValue != null ? userValue.toString() : defaultValue;
-
-            if (value.isEmpty() && required) {
-                throw new RuntimeException("必填变量 " + name + " 未提供值");
-            }
-
-            envContent.append(name).append("=").append(value).append("\n");
-        }
-        return envContent.toString();
-    }
-
-    /**
-     * 上传 .env 文件
-     *
-     * @param host    远程主机
-     * @param workDir 远程工作目录
-     * @param content .env 文件内容
-     * @return 是否上传成功
-     */
-    private boolean uploadEnvFile(Host host, String workDir, String content) {
-        try {
-            // 使用跨平台临时目录（java.io.tmpdir），避免在 Windows 上 /tmp 不存在
-            String tmpDir = System.getProperty("java.io.tmpdir");
-            java.io.File tempFile = new java.io.File(tmpDir, "env-" + System.currentTimeMillis() + ".txt");
-            String tempPath = tempFile.getAbsolutePath();
-            java.nio.file.Files.write(tempFile.toPath(),
-                    content.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-
-            String remotePath = workDir + "/.env";
-            boolean uploaded = uploadFile(host, tempPath, remotePath);
-
-            java.nio.file.Files.deleteIfExists(tempFile.toPath());
-
-            if (uploaded) {
-                log.info(".env 文件上传成功: {}", remotePath);
-            }
-            return uploaded;
-        } catch (Exception e) {
-            log.error("上传 .env 文件失败", e);
-            return false;
-        }
     }
 
     /**

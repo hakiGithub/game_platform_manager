@@ -405,7 +405,13 @@ public abstract class AbstractDeployAdapter implements DeployAdapter {
         return "'" + value.replace("'", "'\\''") + "'";
     }
 
-    private String summarizeCommandError(CommandResult result) {
+    /**
+     * 把 SSH 命令失败压成一行可读摘要（首个非空行，最长 300 字）。
+     *
+     * <p>截断长度只在这里定义：同一条错误在不同部署方式下必须显示成同样长度，
+     * 否则「500 字 vs 300 字」这种漂移会悄悄变成行为差异。
+     */
+    protected String summarizeCommandError(CommandResult result) {
         String error = result.getError();
         if (error == null || error.isBlank()) {
             error = result.getOutput();
@@ -414,7 +420,7 @@ public abstract class AbstractDeployAdapter implements DeployAdapter {
             return "exit code " + result.getExitCode();
         }
         String firstLine = error.strip().split("\\R", 2)[0].replaceAll("\\s+", " ");
-        return firstLine.length() > 500 ? firstLine.substring(0, 500) + "..." : firstLine;
+        return firstLine.length() > 300 ? firstLine.substring(0, 300) + "..." : firstLine;
     }
 
     /**
