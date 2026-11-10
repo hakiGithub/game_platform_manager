@@ -8,6 +8,7 @@ import com.gameplatform.entity.Host;
 import com.gameplatform.hostaccess.CommandResult;
 import com.gameplatform.hostaccess.RemoteHost;
 import com.gameplatform.mapper.GameInstanceMapper;
+import com.gameplatform.mapper.GameMetadataMapper;
 import com.gameplatform.mapper.HostMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -52,8 +53,12 @@ class DeployServiceTest {
     @Mock
     private DeployAdapter deployAdapter;
 
-    @InjectMocks
+    /** 装配器用真实实现（它只依赖 instanceMapper + gameMetadataMapper），
+     *  这样这些用例仍然验证「经 Assembler 装配后的配置」这条真实链路。 */
     private DeployService deployService;
+
+    @Mock
+    private GameMetadataMapper gameMetadataMapper;
 
     private Host testHost;
     private GameInstance testInstance;
@@ -74,6 +79,15 @@ class DeployServiceTest {
         testInstance.setInstanceName("测试实例");
         testInstance.setHostId(1L);
         testInstance.setDeployType("docker");
+
+        // 真实装配器 + 反射注入（DeployService 用字段注入，无法 @InjectMocks 混真实实例）
+        deployService = new DeployService();
+        setField(deployService, "adapterFactory", adapterFactory);
+        setField(deployService, "instanceMapper", instanceMapper);
+        setField(deployService, "hostMapper", hostMapper);
+        setField(deployService, "remoteHost", remoteHost);
+        setField(deployService, "deployConfigAssembler",
+                new com.gameplatform.deploy.DeployConfigAssembler(instanceMapper, gameMetadataMapper));
 
         // 默认 mock 行为
         when(adapterFactory.getAdapter(any(DeployAdapter.DeployType.class))).thenReturn(deployAdapter);
@@ -381,5 +395,15 @@ class DeployServiceTest {
 
         // Then - 初始状态应该为 null
         assertNull(status);
+    }
+
+    private static void setField(Object target, String name, Object value) {
+        try {
+            var f = target.getClass().getDeclaredField(name);
+            f.setAccessible(true);
+            f.set(target, value);
+        } catch (Exception e) {
+            throw new IllegalStateException("注入字段失败: " + name, e);
+        }
     }
 }

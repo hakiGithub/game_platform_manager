@@ -12,6 +12,7 @@ import com.gameplatform.common.exception.BusinessException;
 import com.gameplatform.common.result.PageResult;
 import com.gameplatform.dto.*;
 import com.gameplatform.deploy.DeploymentAccess;
+import com.gameplatform.adapter.DeployAdapter.DeployType;
 import com.gameplatform.entity.GameInstance;
 import com.gameplatform.entity.GameMetadata;
 import com.gameplatform.entity.Host;
@@ -61,6 +62,7 @@ public class InstanceServiceImpl implements InstanceService {
     private final InstanceInfoService instanceInfoService;
     private final DeploymentAccess deployAccess;
     private final InstanceTransactionService instanceTransactionService;
+    private final com.gameplatform.deploy.DeployConfigAssembler deployConfigAssembler;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -131,7 +133,7 @@ public class InstanceServiceImpl implements InstanceService {
                     .instanceId(instance.getId())
                     .hostId(dto.getHostId())
                     .deployType(deployAccess.classify(dto.getDeployType()))
-                    .config(buildDeployConfig(instance))
+                    .config(deployConfigAssembler.forInstance(instance))
                     .autoRollback(false)
                     .autoStart(true)
                     .build();
@@ -183,7 +185,7 @@ public class InstanceServiceImpl implements InstanceService {
         // 避免裸 compose 变量与 database 节不一致；无 database 声明的游戏（非 compose 带 DB）跳过
         try {
             Map<String, Object> databaseInfo =
-                    DockerComposeAdapter.assembleDatabaseConfig(buildDeployConfig(instance));
+                    DockerComposeAdapter.assembleDatabaseConfig(deployConfigAssembler.forInstance(instance));
             if (databaseInfo != null) {
                 Map<String, Object> configInfo = instance.getConfigInfo() != null
                         ? new HashMap<>(instance.getConfigInfo())
@@ -235,7 +237,7 @@ public class InstanceServiceImpl implements InstanceService {
             try {
                 DeployAdapter adapter = adapterFactory.getAdapter(
                         deployAccess.classify(instance.getDeployType()));
-                Map<String, Object> config = buildDeployConfig(instance);
+                Map<String, Object> config = deployConfigAssembler.forInstance(instance);
                 UninstallResult uninstallResult = adapter.uninstallWithResult(
                         id, config, DeployProgressCallback.NO_OP);
                 if (uninstallResult == null) {
@@ -324,7 +326,7 @@ public class InstanceServiceImpl implements InstanceService {
         try {
             DeployAdapter adapter = adapterFactory.getAdapter(
                     deployAccess.classify(instance.getDeployType()));
-            Map<String, Object> config = buildDeployConfig(instance);
+            Map<String, Object> config = deployConfigAssembler.forInstance(instance);
             Map<String, Object> details = adapter.getDetails(id, config);
             if (details != null && !details.isEmpty()) {
                 Object cpu = details.get("cpuUsage");
@@ -425,7 +427,7 @@ public class InstanceServiceImpl implements InstanceService {
                     deployAccess.classify(instance.getDeployType()));
             
             // 获取配置（使用完整部署配置，包含 installPath/workDir 等运行时元数据）
-            Map<String, Object> config = buildDeployConfig(instance);
+            Map<String, Object> config = deployConfigAssembler.forInstance(instance);
             
             // 调用适配器启动
             boolean success = adapter.start(id, config);
@@ -471,7 +473,7 @@ public class InstanceServiceImpl implements InstanceService {
                     deployAccess.classify(instance.getDeployType()));
             
             // 获取配置（使用完整部署配置，包含 installPath/workDir 等运行时元数据）
-            Map<String, Object> config = buildDeployConfig(instance);
+            Map<String, Object> config = deployConfigAssembler.forInstance(instance);
             
             // 调用适配器停止
             boolean success = adapter.stop(id, config);
@@ -507,14 +509,14 @@ public class InstanceServiceImpl implements InstanceService {
         if (instance == null) {
             throw new BusinessException("实例不存在");
         }
-        if (!"linuxgsm-docker".equals(instance.getDeployType())) {
+        if (DeployType.fromCode(instance.getDeployType()) != DeployType.LINUX_GSM_DOCKER) {
             throw new BusinessException("仅 linuxgsm-docker 部署支持独立停止服务器");
         }
 
         try {
             DeployAdapter adapter = adapterFactory.getAdapter(
                     deployAccess.classify(instance.getDeployType()));
-            boolean success = adapter.stopServer(id, buildDeployConfig(instance));
+            boolean success = adapter.stopServer(id, deployConfigAssembler.forInstance(instance));
             if (!success) {
                 throw new BusinessException("停止服务器失败");
             }
@@ -532,7 +534,7 @@ public class InstanceServiceImpl implements InstanceService {
         if (instance == null) {
             throw new BusinessException("实例不存在");
         }
-        if (!"linuxgsm-docker".equals(instance.getDeployType())) {
+        if (DeployType.fromCode(instance.getDeployType()) != DeployType.LINUX_GSM_DOCKER) {
             throw new BusinessException("仅 linuxgsm-docker 部署支持更新游戏服务器");
         }
 
@@ -562,7 +564,7 @@ public class InstanceServiceImpl implements InstanceService {
                     deployAccess.classify(instance.getDeployType()));
             
             // 获取配置（使用完整部署配置，包含 installPath/workDir 等运行时元数据）
-            Map<String, Object> config = buildDeployConfig(instance);
+            Map<String, Object> config = deployConfigAssembler.forInstance(instance);
             
             // 调用适配器重启
             boolean success = adapter.restart(id, config);
@@ -603,7 +605,7 @@ public class InstanceServiceImpl implements InstanceService {
                     deployAccess.classify(instance.getDeployType()));
             
             // 获取配置（使用完整部署配置，包含 installPath/workDir 等运行时元数据）
-            Map<String, Object> config = buildDeployConfig(instance);
+            Map<String, Object> config = deployConfigAssembler.forInstance(instance);
             
             // 调用适配器健康检查
             DeployAdapter.InstanceStatus status = adapter.getStatus(id, config);
@@ -642,7 +644,7 @@ public class InstanceServiceImpl implements InstanceService {
                     deployAccess.classify(instance.getDeployType()));
             
             // 获取配置（使用完整部署配置，包含 installPath/workDir 等运行时元数据）
-            Map<String, Object> config = buildDeployConfig(instance);
+            Map<String, Object> config = deployConfigAssembler.forInstance(instance);
             
             // 调用适配器获取日志
             return adapter.getLogs(id, config, lines);
@@ -672,7 +674,7 @@ public class InstanceServiceImpl implements InstanceService {
                     deployAccess.classify(instance.getDeployType()));
             
             // 获取配置（使用完整部署配置，包含 installPath/workDir 等运行时元数据）
-            Map<String, Object> config = buildDeployConfig(instance);
+            Map<String, Object> config = deployConfigAssembler.forInstance(instance);
             
             // 调用适配器执行命令
             String result = adapter.executeCommand(id, config, command);
@@ -707,98 +709,6 @@ public class InstanceServiceImpl implements InstanceService {
         }
     }
 
-    /**
-     * 构建部署配置 Map（合并游戏元数据部署模板、configInfo、portConfig、installPath）
-     * 优先级：游戏元数据部署模板（最低） < configInfo < portConfig < 实例字段（最高）
-     */
-    private Map<String, Object> buildDeployConfig(GameInstance instance) {
-        Map<String, Object> config = new HashMap<>();
-
-        // 1. 从游戏元数据中注入部署类型对应的模板配置（docker.image、docker.ports 等）
-        try {
-            GameMetadata game = gameMetadataMapper.selectById(instance.getGameId());
-            if (game != null && game.getDeployConfig() != null) {
-                String deployType = instance.getDeployType();
-                if (deployType != null && !deployType.isEmpty()) {
-                    Object typeConfig = game.getDeployConfig().get(deployType);
-                    if (typeConfig instanceof Map) {
-                        config.putAll((Map<String, Object>) typeConfig);
-                    }
-                }
-                // 注入 defaultPorts（供 adapter 判断用户是否改了端口，决定是否需要端口映射）
-                Object defaultPorts = game.getDeployConfig().get("defaultPorts");
-                if (defaultPorts instanceof Map) {
-                    config.put("defaultPorts", defaultPorts);
-                }
-            }
-        } catch (Exception e) {
-            log.warn("从游戏元数据注入部署模板失败: instanceId={}, gameId={}",
-                    instance.getId(), instance.getGameId(), e);
-        }
-
-        // 2. 合并实例的 configInfo（用户配置，覆盖模板默认值）
-        // 注意：database 是部署/更新时按声明组装的产物（ADR-0009），此处跳过，
-        // 保留模板中的 database 声明（含 portVar/passwordVar），避免旧组装结果
-        // 覆盖声明导致后续重组装无法解析变量引用
-        if (instance.getConfigInfo() != null) {
-            instance.getConfigInfo().forEach((k, v) -> {
-                if (!"database".equals(k)) {
-                    config.put(k, v);
-                }
-            });
-        }
-
-        // 3. 合并实例的 portConfig（端口配置）
-        if (instance.getPortConfig() != null) {
-            config.putAll(instance.getPortConfig());
-        }
-
-        // 4. 注入实例元数据
-        config.put("installPath", instance.getInstallPath());
-        config.put("instanceId", instance.getId());
-        config.put("gameCode", instance.getGameCode());
-
-        // 5. 注入运行时元数据（供适配器使用）
-        // 将 runtimeMetadata 中的关键字段提升到 config 顶层，确保 uninstall/stop/start 等后续操作
-        // 能还原部署时的 projectName/workDir/containerName（这些值在 preDeploy 中展开 ~ 后写入，
-        // 但只持久化到 runtimeMetadata，不会回写到 configInfo）。
-        if (instance.getRuntimeMetadata() != null) {
-            Map<String, Object> metadata = instance.getRuntimeMetadata();
-            config.put("runtimeMetadata", metadata);
-            promoteMetadataIfAbsent(config, metadata, "projectName");
-            promoteMetadataIfAbsent(config, metadata, "workDir");
-            promoteMetadataIfAbsent(config, metadata, "containerName");
-            promoteMetadataIfAbsent(config, metadata, "shortname");
-            promoteMetadataIfAbsent(config, metadata, "serviceName");
-        }
-
-        // 6. 组合完整的镜像名（image:tag）
-        String image = (String) config.get("image");
-        String tag = (String) config.get("tag");
-        if (image != null && !image.isEmpty() && tag != null && !tag.isEmpty()
-                && !image.contains(":")) {
-            config.put("image", image + ":" + tag);
-        }
-
-        log.debug("构建部署配置完成: instanceId={}, deployType={}, image={}",
-                instance.getId(), instance.getDeployType(), config.get("image"));
-        return config;
-    }
-
-    /**
-     * 将 runtimeMetadata 中的字段提升到 config 顶层（仅当顶层不存在或为空时）。
-     * 用于在 uninstall/stop/start 等后续操作中还原部署时的 projectName/workDir/containerName。
-     */
-    private void promoteMetadataIfAbsent(Map<String, Object> config, Map<String, Object> metadata, String key) {
-        if (metadata == null || !metadata.containsKey(key)) {
-            return;
-        }
-        Object existing = config.get(key);
-        if (existing == null
-                || (existing instanceof String && ((String) existing).isEmpty())) {
-            config.put(key, metadata.get(key));
-        }
-    }
 
     @Override
     public void retryDeploy(Long id) {
@@ -819,7 +729,7 @@ public class InstanceServiceImpl implements InstanceService {
             String deployType = instance.getDeployType();
             if (deployType != null && !deployType.isEmpty()) {
                 DeployAdapter adapter = adapterFactory.getAdapter(deployType);
-                adapter.uninstall(id, buildDeployConfig(instance), DeployProgressCallback.NO_OP);
+                adapter.uninstall(id, deployConfigAssembler.forInstance(instance), DeployProgressCallback.NO_OP);
             }
         } catch (Exception e) {
             log.warn("重试部署时清理旧容器失败: instanceId={}", id, e);
@@ -830,7 +740,7 @@ public class InstanceServiceImpl implements InstanceService {
                 .instanceId(instance.getId())
                 .hostId(instance.getHostId())
                 .deployType(deployAccess.classify(instance.getDeployType()))
-                .config(buildDeployConfig(instance))
+                .config(deployConfigAssembler.forInstance(instance))
                 .autoRollback(false)
                 .autoStart(true)
                 .build();

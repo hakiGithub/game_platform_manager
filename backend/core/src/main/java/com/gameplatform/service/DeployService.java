@@ -49,6 +49,9 @@ public class DeployService {
     @Autowired
     private RemoteHost remoteHost;
 
+    @Autowired
+    private com.gameplatform.deploy.DeployConfigAssembler deployConfigAssembler;
+
     // 部署任务状态缓存
     private final Map<Long, DeployTaskStatus> taskStatusMap = new ConcurrentHashMap<>();
 
@@ -806,21 +809,15 @@ public class DeployService {
     /**
      * 获取实例配置
      */
+    /**
+     * 部署配置：委托唯一装配点（{@link DeployConfigAssembler}）。
+     *
+     * <p>改造前这里只合并 configInfo + portConfig，缺游戏模板、defaultPorts、installPath，
+     * 更关键的是缺 runtimeMetadata 提升——于是 uninstall/start/stop/restart/getStatus/getLogs
+     * 等 10 个调用拿不到 projectName/workDir/containerName，适配器只能用实例 ID 重新推导。
+     */
     private Map<String, Object> getInstanceConfig(Long instanceId) {
-        GameInstance instance = instanceMapper.selectById(instanceId);
-        if (instance == null) {
-            return new HashMap<>();
-        }
-
-        Map<String, Object> config = new HashMap<>();
-        if (instance.getConfigInfo() != null) {
-            config.putAll(instance.getConfigInfo());
-        }
-        if (instance.getPortConfig() != null) {
-            config.putAll(instance.getPortConfig());
-        }
-
-        return config;
+        return deployConfigAssembler.forInstance(instanceId);
     }
 
     /**

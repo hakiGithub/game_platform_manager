@@ -84,6 +84,9 @@ class InstanceServiceTest {
     @Mock
     private com.gameplatform.service.impl.InstanceTransactionService instanceTransactionService;
 
+    @Mock
+    private com.gameplatform.deploy.DeployConfigAssembler deployConfigAssembler;
+
     @InjectMocks
     private InstanceServiceImpl instanceService;
 
@@ -95,6 +98,12 @@ class InstanceServiceTest {
 
     @BeforeEach
     void setUp() {
+        // 装配器行为由 DeployConfigAssemblerTest 锁定；此处返回空配置即可（这些用例只验证启停/删除逻辑）
+        lenient().when(deployConfigAssembler.forInstance(org.mockito.ArgumentMatchers.any(GameInstance.class)))
+                .thenReturn(new java.util.HashMap<>());
+        lenient().when(deployConfigAssembler.forInstance(org.mockito.ArgumentMatchers.anyLong()))
+                .thenReturn(new java.util.HashMap<>());
+
         // classify 真实语义由 DeploymentAccessTest 锁定，此处按实例 deployType 原样返回
         lenient().when(deployAccess.classify(any()))
                 .thenAnswer(inv -> DeployAdapter.DeployType.fromCode(inv.getArgument(0)));
