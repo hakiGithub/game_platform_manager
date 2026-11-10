@@ -101,54 +101,14 @@ public interface TaskHandler {
         return null;
     }
 
-    // ========== 生命周期钩子（默认空实现，按需覆写）==========
+    // ========== 生命周期钩子 ==========
 
     /**
      * 提交前钩子（同步调用，在 submit 线程中执行）。
-     * 用于参数校验、payload 改写。抛异常将阻止任务提交。
+     *
+     * <p>唯一被真实使用的钩子：用于参数校验、payload 改写。抛异常将阻止任务提交。
+     * 4 个插件仓库共 9 处覆写（dst 4 / dnf-tw 3 / l4d2 2）。
      */
     default void onSubmit(TaskSubmitContext ctx) {
-    }
-
-    /**
-     * 执行前钩子（在异步执行线程中，execute 之前调用）。
-     * 用于资源准备、权限检查。
-     */
-    default void onBeforeExecute(TaskContext context, TaskPayload payload) {
-    }
-
-    /**
-     * 执行后钩子（在异步执行线程中，execute 之后调用，无论成功失败）。
-     * 用于资源清理。
-     */
-    default void onAfterExecute(TaskContext context, TaskPayload payload, TaskResult result) {
-    }
-
-    /**
-     * 成功后钩子。
-     * 用于触发后续操作、通知。
-     */
-    default void onSuccess(TaskContext context, TaskPayload payload, TaskResult result) {
-    }
-
-    /**
-     * 失败后钩子。
-     * 用于告警、记录详情。
-     */
-    default void onFailure(TaskContext context, TaskPayload payload, Throwable error) {
-    }
-
-    /**
-     * 取消后钩子。
-     * 用于释放资源。
-     */
-    default void onCancel(TaskContext context, TaskPayload payload) {
-    }
-
-    /**
-     * 重试提交前钩子（同步调用）。
-     * 用于状态检查、参数修正。抛异常将阻止重试。
-     */
-    default void onRetry(TaskContext context, TaskPayload payload) {
     }
 }

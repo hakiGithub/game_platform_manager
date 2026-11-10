@@ -110,15 +110,8 @@ public class TaskAdminServiceImpl implements TaskAdminService {
             throw new TaskMaxRetryExceededException(taskId, handler.getMaxRetryCount());
         }
 
-        // 5. 反序列化 payload 调用 onRetry 钩子
+        // 5. 反序列化 payload（重试沿用原载荷，不做钩子改写）
         TaskPayload payload = taskService.deserializePayloadForRetry(original.getPayload());
-        try {
-            // 创建一个简单的只读上下文（不带 progress/log 能力）
-            RetryTaskContext retryCtx = new RetryTaskContext(original);
-            handler.onRetry(retryCtx, payload);
-        } catch (Exception e) {
-            throw new TaskException("onRetry 钩子失败: " + e.getMessage());
-        }
 
         // 6. 构造新任务提交请求
         TaskSubmitRequest newRequest = TaskSubmitRequest.builder()
@@ -243,62 +236,4 @@ public class TaskAdminServiceImpl implements TaskAdminService {
         return vo;
     }
 
-    /**
-     * 重试场景的只读 TaskContext 实现
-     *
-     * <p>仅提供元数据访问能力（taskId/taskType/source/scopeKey），
-     * reportProgress/log/isCancelled/isTimeout 为空实现。
-     */
-    private static class RetryTaskContext implements com.gameplatform.plugin.task.TaskContext {
-        private final TaskRecord original;
-
-        RetryTaskContext(TaskRecord original) {
-            this.original = original;
-        }
-
-        @Override
-        public String getTaskId() {
-            return original.getId();
-        }
-
-        @Override
-        public String getTaskType() {
-            return original.getTaskType();
-        }
-
-        @Override
-        public String getSource() {
-            return original.getSource();
-        }
-
-        @Override
-        public String getScopeKey() {
-            return original.getScopeKey();
-        }
-
-        @Override
-        public void reportProgress(int percent, String message) {
-            // 重试场景不支持
-        }
-
-        @Override
-        public boolean isCancelled() {
-            return false;
-        }
-
-        @Override
-        public boolean isTimeout() {
-            return false;
-        }
-
-        @Override
-        public void log(String message) {
-            // 重试场景不支持
-        }
-
-        @Override
-        public void log(String level, String message) {
-            // 重试场景不支持
-        }
-    }
 }

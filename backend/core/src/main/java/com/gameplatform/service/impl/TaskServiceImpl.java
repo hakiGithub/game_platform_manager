@@ -233,7 +233,7 @@ public class TaskServiceImpl implements TaskService {
      * <ul>
      *   <li>乐观锁 PENDING → RUNNING（ADR-020）</li>
      *   <li>创建 TaskContextImpl（含进度节流、日志缓冲、超时标志）</li>
-     *   <li>调用 Handler 钩子（onBeforeExecute/onAfterExecute/onSuccess/onFailure/onCancel）</li>
+     *   <li>调用 Handler 的 execute（唯一必需实现），不再有未使用的生命周期钩子</li>
      *   <li>超时监控守护线程（协作式 + 30s grace period + Future.cancel 强制中断）</li>
      *   <li>终态强制刷盘 + 互斥键释放</li>
      * </ul>
@@ -288,8 +288,6 @@ public class TaskServiceImpl implements TaskService {
 
         // 8. 调用钩子 + 执行 Handler
         try {
-            handler.onBeforeExecute(ctx, payload);
-
             TaskResult result;
             try {
                 result = handler.execute(ctx, payload);
@@ -338,13 +336,6 @@ public class TaskServiceImpl implements TaskService {
     private void handleSuccess(String taskId, TaskContextImpl ctx, TaskHandler handler,
                                 TaskPayload payload, TaskRecord record,
                                 LocalDateTime startedAt, TaskResult result) {
-        try {
-            handler.onAfterExecute(ctx, payload, result);
-            handler.onSuccess(ctx, payload, result);
-        } catch (Exception e) {
-            log.warn("[TaskCenter] 任务 {} onSuccess 钩子异常: {}", taskId, e.getMessage());
-        }
-
         LocalDateTime completedAt = LocalDateTime.now();
         long durationMs = Duration.between(startedAt, completedAt).toMillis();
 
@@ -358,13 +349,6 @@ public class TaskServiceImpl implements TaskService {
     private void handleFailure(String taskId, TaskContextImpl ctx, TaskHandler handler,
                                 TaskPayload payload, TaskRecord record,
                                 LocalDateTime startedAt, Throwable error) {
-        try {
-            handler.onAfterExecute(ctx, payload, null);
-            handler.onFailure(ctx, payload, error);
-        } catch (Exception e) {
-            log.warn("[TaskCenter] 任务 {} onFailure 钩子异常: {}", taskId, e.getMessage());
-        }
-
         LocalDateTime completedAt = LocalDateTime.now();
         long durationMs = Duration.between(startedAt, completedAt).toMillis();
 
@@ -378,13 +362,6 @@ public class TaskServiceImpl implements TaskService {
     private void handleInterruption(String taskId, TaskContextImpl ctx, TaskHandler handler,
                                      TaskPayload payload, TaskRecord record,
                                      LocalDateTime startedAt, String message) {
-        try {
-            handler.onAfterExecute(ctx, payload, null);
-            handler.onFailure(ctx, payload, new TaskException(message));
-        } catch (Exception e) {
-            log.warn("[TaskCenter] 任务 {} onFailure 钩子异常: {}", taskId, e.getMessage());
-        }
-
         LocalDateTime completedAt = LocalDateTime.now();
         long durationMs = Duration.between(startedAt, completedAt).toMillis();
 
@@ -395,12 +372,6 @@ public class TaskServiceImpl implements TaskService {
     private void handleCancellation(String taskId, TaskContextImpl ctx, TaskHandler handler,
                                      TaskPayload payload, TaskRecord record,
                                      LocalDateTime startedAt) {
-        try {
-            handler.onCancel(ctx, payload);
-        } catch (Exception e) {
-            log.warn("[TaskCenter] 任务 {} onCancel 钩子异常: {}", taskId, e.getMessage());
-        }
-
         LocalDateTime completedAt = LocalDateTime.now();
         long durationMs = Duration.between(startedAt, completedAt).toMillis();
 

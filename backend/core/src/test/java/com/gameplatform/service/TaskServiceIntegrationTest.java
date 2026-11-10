@@ -47,7 +47,7 @@ import static org.mockito.Mockito.*;
  * <p>覆盖：
  * <ul>
  *   <li>submit + executeAsync 全流程：PENDING → RUNNING → COMPLETED/FAILED</li>
- *   <li>钩子调用顺序：onSubmit → onBeforeExecute → execute → onAfterExecute → onSuccess/onFailure</li>
+ *   <li>钩子调用顺序：onSubmit → execute（6 个未使用的生命周期钩子已按票 09 删除）</li>
  *   <li>互斥检查：同 mutexKey 重复提交抛 TaskAlreadyRunningException</li>
  *   <li>取消流程：PENDING 直接 CANCELLED；RUNNING 协作式取消</li>
  *   <li>重试流程：FAILED 任务重试创建新任务，retryCount 累加，maxRetryCount 上限</li>
@@ -266,16 +266,14 @@ class TaskServiceIntegrationTest {
                     any(), anyLong(), any());
 
             // 验证钩子调用顺序
-            assertEquals(List.of(
-                    "onSubmit", "onBeforeExecute", "execute",
-                    "onAfterExecute", "onSuccess"), handler.callOrder);
+            assertEquals(List.of("onSubmit", "execute"), handler.callOrder);
 
             // 互斥键已释放
             assertFalse(mutexManager.isHeld("L4D2:crawl"));
         }
 
         @Test
-        @DisplayName("Handler.execute 抛异常：状态 PENDING → RUNNING → FAILED，调用 onFailure")
+        @DisplayName("Handler.execute 抛异常：状态 PENDING → RUNNING → FAILED")
         void failureFlow() throws Exception {
             TestHandler handler = failureHandler("deploy");
             handlerRegistry.register("MAIN", "deploy", handler);
@@ -286,26 +284,19 @@ class TaskServiceIntegrationTest {
             verify(taskRecordMapper).updateToFailed(eq(taskId), anyString(), anyString(),
                     any(), anyLong(), any());
 
-            assertEquals(List.of(
-                    "onSubmit", "onBeforeExecute", "execute",
-                    "onAfterExecute", "onFailure"), handler.callOrder);
+            assertEquals(List.of("onSubmit", "execute"), handler.callOrder);
 
             assertFalse(mutexManager.isHeld("MAIN:deploy"));
         }
 
         @Test
-        @DisplayName("Handler 抛共同取消信号：状态 RUNNING → CANCELLED，调用 onCancel")
+        @DisplayName("Handler 抛共同取消信号：状态 RUNNING → CANCELLED")
         void childCancellationFlow() {
             TestHandler handler = new TestHandler("cancel", true, 3, 0) {
                 @Override
                 public TaskResult execute(TaskContext context, TaskPayload payload) {
                     callOrder.add("execute");
                     throw new ChildTaskCancelledException("任务已取消");
-                }
-
-                @Override
-                public void onCancel(TaskContext context, TaskPayload payload) {
-                    callOrder.add("onCancel");
                 }
             };
             handlerRegistry.register("MAIN", "cancel", handler);
@@ -316,23 +307,17 @@ class TaskServiceIntegrationTest {
             verify(taskRecordMapper, never()).updateToFailed(eq(taskId), anyString(), any(),
                     any(), anyLong(), any());
             assertEquals("CANCELLED", db.get(taskId).getStatus());
-            assertEquals(List.of(
-                    "onSubmit", "onBeforeExecute", "execute", "onCancel"), handler.callOrder);
+            assertEquals(List.of("onSubmit", "execute"), handler.callOrder);
         }
 
         @Test
-        @DisplayName("Handler 抛共同超时信号：状态 RUNNING → FAILED，调用 onFailure")
+        @DisplayName("Handler 抛共同超时信号：状态 RUNNING → FAILED")
         void childTimeoutFlow() {
             TestHandler handler = new TestHandler("timeout", true, 3, 0) {
                 @Override
                 public TaskResult execute(TaskContext context, TaskPayload payload) {
                     callOrder.add("execute");
                     throw new ChildTaskTimeoutException("任务已超时");
-                }
-
-                @Override
-                public void onFailure(TaskContext context, TaskPayload payload, Throwable error) {
-                    callOrder.add("onFailure");
                 }
             };
             handlerRegistry.register("MAIN", "timeout", handler);
@@ -344,9 +329,7 @@ class TaskServiceIntegrationTest {
             verify(taskRecordMapper, never()).updateToCancelledFromRunning(eq(taskId), any(),
                     anyLong(), any());
             assertEquals("FAILED", db.get(taskId).getStatus());
-            assertEquals(List.of(
-                    "onSubmit", "onBeforeExecute", "execute",
-                    "onAfterExecute", "onFailure"), handler.callOrder);
+            assertEquals(List.of("onSubmit", "execute"), handler.callOrder);
         }
 
         @Test
@@ -604,8 +587,8 @@ class TaskServiceIntegrationTest {
                 assertNotNull(ctxRef.get());
                 assertTrue(ctxRef.get().isCancelled());
 
-                // onCancel 钩子被调用
-                assertTrue(handler.callOrder.contains("onCancel"));
+                // 取消靠协作式标志退出（不再有 onCancel 钩子可断言）
+                assertEquals("execute", handler.callOrder.get(handler.callOrder.size() - 1));
             } finally {
                 exec.shutdownNow();
             }
@@ -647,9 +630,6 @@ class TaskServiceIntegrationTest {
             assertNotNull(newTaskId);
             assertNotEquals("original-1", newTaskId);
             verify(taskRecordMapper).incrementRetryCount("original-1");
-
-            // onRetry 钩子被调用
-            assertTrue(handler.callOrder.contains("onRetry"));
 
             // 新任务与原任务关联（parentTaskId）
             verify(taskRecordMapper, atLeastOnce()).updateById(argThat(r ->
@@ -891,42 +871,12 @@ class TaskServiceIntegrationTest {
         }
 
         @Override
-        public void onBeforeExecute(TaskContext context, TaskPayload payload) {
-            callOrder.add("onBeforeExecute");
-        }
-
-        @Override
         public TaskResult execute(TaskContext context, TaskPayload payload) throws Exception {
             callOrder.add("execute");
             if (shouldFail) {
                 throw new RuntimeException("Handler 故意失败");
             }
             return TaskResult.success(Map.of("processed", 1), "成功");
-        }
-
-        @Override
-        public void onAfterExecute(TaskContext context, TaskPayload payload, TaskResult result) {
-            callOrder.add("onAfterExecute");
-        }
-
-        @Override
-        public void onSuccess(TaskContext context, TaskPayload payload, TaskResult result) {
-            callOrder.add("onSuccess");
-        }
-
-        @Override
-        public void onFailure(TaskContext context, TaskPayload payload, Throwable error) {
-            callOrder.add("onFailure");
-        }
-
-        @Override
-        public void onCancel(TaskContext context, TaskPayload payload) {
-            callOrder.add("onCancel");
-        }
-
-        @Override
-        public void onRetry(TaskContext context, TaskPayload payload) {
-            callOrder.add("onRetry");
         }
 
         @Override
