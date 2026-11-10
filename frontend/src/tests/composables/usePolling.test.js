@@ -241,6 +241,32 @@ describe("usePolling", () => {
       warn.mockRestore();
     });
 
+    it("持续失败不退化为快速重试（票 05 验收：失败时不加速）", async () => {
+      // 手写 setInterval 的典型病灶：失败后仍然每 intervalMs 打一次，
+      // 且多个视图各自决定「一直重试、不退避」。统一起表后，失败与成功的节拍一致：
+      // 每次拉取完成后才排下一次，绝不因为失败而缩短间隔。
+      const onError = vi.fn();
+      const fetcher = vi.fn().mockRejectedValue(new Error("持续失败"));
+      mountPolling(fetcher, { intervalMs: 2000, onError });
+
+      // 2s：第 1 次（失败）
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(fetcher).toHaveBeenCalledTimes(1);
+
+      // 再过 2s：第 2 次 —— 节拍没变短
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(fetcher).toHaveBeenCalledTimes(2);
+
+      // 在「本该还没到点」的 1s 里不应有额外调用
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(fetcher).toHaveBeenCalledTimes(2);
+
+      // 再满 2s：第 3 次
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(fetcher).toHaveBeenCalledTimes(3);
+      expect(onError).toHaveBeenCalledTimes(3);
+    });
+
     it("onError 可接管失败回调", async () => {
       const onError = vi.fn();
       const fetcher = vi.fn().mockRejectedValue(new Error("boom"));
@@ -292,6 +318,49 @@ describe("usePolling", () => {
       expect(() => mountPolling(vi.fn(), { intervalMs: -1 })).toThrow(
         /intervalMs/
       );
+    });
+  });
+  describe("换节拍（restart）", () => {
+    it("restart 后按新间隔拉取，不再沿用构造时的间隔", async () => {
+      const fetcher = vi.fn().mockResolvedValue(undefined);
+      const h = mountPolling(fetcher, { intervalMs: 1000 });
+
+      await vi.advanceTimersByTimeAsync(1000);
+      const before = fetcher.mock.calls.length;
+
+      h.api.restart(300);
+      await vi.advanceTimersByTimeAsync(300);
+      // 若仍按 1000ms 跑，这 300ms 内不会有新拉取
+      expect(fetcher.mock.calls.length).toBeGreaterThan(before);
+    });
+
+    it("restart 不破坏「至多一个在途」", async () => {
+      let release;
+      const fetcher = vi.fn(
+        () => new Promise((resolve) => { release = resolve; })
+      );
+      const h = mountPolling(fetcher, { intervalMs: 1000, immediate: true });
+
+      await vi.advanceTimersByTimeAsync(0);
+      h.api.restart(100);
+      await vi.advanceTimersByTimeAsync(100);
+      h.api.restart(100);
+      await vi.advanceTimersByTimeAsync(100);
+
+      // 首个请求仍未完成，后续 tick 必须被在途守卫挡掉
+      expect(fetcher.mock.calls.length).toBeLessThanOrEqual(1);
+      release();
+      await flush();
+    });
+
+    it("卸载后 restart 不再起表", async () => {
+      const fetcher = vi.fn().mockResolvedValue(undefined);
+      const h = mountPolling(fetcher, { intervalMs: 1000 });
+      h.wrapper.unmount();
+
+      h.api.restart(10);
+      await vi.advanceTimersByTimeAsync(100);
+      expect(fetcher).not.toHaveBeenCalled();
     });
   });
 });

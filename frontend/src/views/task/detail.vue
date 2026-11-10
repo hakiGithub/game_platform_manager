@@ -1,5 +1,5 @@
 <script setup>
-import { ref, reactive, computed, onMounted, onBeforeUnmount, nextTick, watch } from "vue";
+import { ref, reactive, computed, onMounted, nextTick, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
 import {
@@ -9,6 +9,7 @@ import {
   retryTask,
   deleteTask,
 } from "@/api/task";
+import { usePolling } from "@/composables/usePolling";
 
 const route = useRoute();
 const router = useRouter();
@@ -40,10 +41,6 @@ const logs = ref([]);
 const lastLogId = ref(null);
 const opLoading = ref({});
 
-// 轮询定时器
-let statusTimer = null;
-let logTimer = null;
-
 // 日志容器引用（自动滚动到底）
 const logContainerRef = ref(null);
 
@@ -54,8 +51,7 @@ async function fetchTaskDetail() {
   try {
     const data = await getTaskDetail(taskId.value);
     task.value = data;
-    // 根据状态调整轮询
-    updatePolling();
+    // 轮询起停由 usePolling 的 enabled 响应 task.value.status 自动完成
   } catch (error) {
     ElMessage.error("获取任务详情失败：" + (error.message || ""));
     task.value = null;
@@ -91,43 +87,22 @@ function canCancel(status) {
   return ["PENDING", "RUNNING"].includes(status);
 }
 
-function updatePolling() {
+// 任务进行中才轮询：3s 拉状态 + 3s 增量拉日志（ADR-0030）。
+// 终止态由 enabled 自动翻假 → 定时器停止，不再需要手工 updatePolling 编排。
+const isRunningTask = () => {
   const status = task.value?.status;
-  if (status && !isTerminal(status)) {
-    // 任务进行中：3s 轮询状态 + 3s 增量拉日志
-    startStatusPolling();
-    startLogPolling();
-  } else {
-    stopAllPolling();
-  }
-}
+  return Boolean(status) && !isTerminal(status);
+};
 
-function startStatusPolling() {
-  if (statusTimer) return;
-  statusTimer = setInterval(() => {
-    fetchTaskDetail().then(() => {
-      if (isTerminal(task.value?.status)) fetchLogs();
-    });
-  }, 3000);
-}
+usePolling(
+  async () => {
+    await fetchTaskDetail();
+    if (!isRunningTask()) await fetchLogs();
+  },
+  { intervalMs: 3000, enabled: isRunningTask },
+);
 
-function startLogPolling() {
-  if (logTimer) return;
-  logTimer = setInterval(() => {
-    fetchLogs();
-  }, 3000);
-}
-
-function stopAllPolling() {
-  if (statusTimer) {
-    clearInterval(statusTimer);
-    statusTimer = null;
-  }
-  if (logTimer) {
-    clearInterval(logTimer);
-    logTimer = null;
-  }
-}
+usePolling(fetchLogs, { intervalMs: 3000, enabled: isRunningTask });
 
 function scrollToLogBottom() {
   const el = logContainerRef.value;
@@ -302,7 +277,7 @@ onMounted(() => {
 
 watch(taskId, async (nextId, previousId) => {
   if (!nextId || nextId === previousId) return;
-  stopAllPolling();
+  // 置空 task 让 enabled 翻假 → 轮询自动停表；重新拉取后按新状态恢复
   task.value = null;
   logs.value = [];
   lastLogId.value = null;
@@ -310,9 +285,7 @@ watch(taskId, async (nextId, previousId) => {
   await fetchLogs();
 });
 
-onBeforeUnmount(() => {
-  stopAllPolling();
-});
+// 轮询定时器由 usePolling 在 onBeforeUnmount 内自行清理，此处无需干预
 </script>
 
 <template>

@@ -8,6 +8,7 @@ import {
   watch,
 } from "vue";
 import { getDeployProgress, getInstanceLogs } from "@/api/instance";
+import { usePolling } from "@/composables/usePolling";
 
 const props = defineProps({
   visible: { type: Boolean, default: false },
@@ -27,9 +28,14 @@ const error = ref("");
 const startTime = ref(null);
 const elapsedTime = ref(0);
 
-// 定时器
-let progressTimer = null;
+// 进度轮询由 usePolling 拥有（ADR-0030）；秒表仍在本地，它不是轮询
 let elapsedTimer = null;
+
+// 进度轮询：弹窗可见且拿到目标 ID 时才起表
+const pollingEnabled = () =>
+  Boolean(props.visible) && Boolean(props.instanceId || props.taskId);
+
+usePolling(fetchProgress, { intervalMs: 2000, enabled: pollingEnabled });
 
 // 日志容器引用
 const logsContainerRef = ref(null);
@@ -195,7 +201,8 @@ async function fetchProgress() {
 
     // 检查是否完成
     if (data.completed || isCompleted.value) {
-      stopProgressPolling();
+      // 完成后停秒表；轮询本身由 enabled 谓词在下次求值时停表
+      stopElapsedTimer();
       emit("complete", isSuccess.value);
     }
   } catch (err) {
@@ -217,31 +224,15 @@ function addLog(log) {
   scrollToBottom();
 }
 
-// 开始轮询进度
-function startProgressPolling() {
-  // 先清除可能存在的旧定时器，避免重复调用导致定时器泄漏
-  // 场景：visible 和 instanceId 同时变化会触发两个 watch，各自调用一次 startProgressPolling
-  // 若不先清除，第一次创建的定时器会被第二次覆盖变量，永远无法被 stopProgressPolling 清除
-  stopProgressPolling();
-
-  // 立即获取一次
-  fetchProgress();
-
-  // 设置定时器
-  progressTimer = setInterval(fetchProgress, 2000);
-
-  // 启动耗时计时器
+// 开始耗时秒表（不是轮询：它不拉接口，只递增本地计数）
+function startElapsedTimer() {
+  stopElapsedTimer();
   elapsedTimer = setInterval(() => {
     elapsedTime.value++;
   }, 1000);
 }
 
-// 停止轮询
-function stopProgressPolling() {
-  if (progressTimer) {
-    clearInterval(progressTimer);
-    progressTimer = null;
-  }
+function stopElapsedTimer() {
   if (elapsedTimer) {
     clearInterval(elapsedTimer);
     elapsedTimer = null;
@@ -263,7 +254,7 @@ function handleRetry() {
     time: new Date().toLocaleTimeString(),
   });
 
-  startProgressPolling();
+  startElapsedTimer();
 }
 
 // 关闭弹窗
@@ -272,14 +263,14 @@ function handleRetry() {
 // 任务控制（取消/重试）由实例列表或任务中心负责，不在本组件职责内。
 function handleClose() {
   if (props.mode === "runtime") {
-    stopProgressPolling();
+    stopElapsedTimer();
   }
   emit("update:visible", false);
 }
 
 // 强制关闭
 function handleForceClose() {
-  stopProgressPolling();
+  stopElapsedTimer();
   emit("update:visible", false);
 }
 
@@ -310,9 +301,9 @@ watch(
           time: new Date().toLocaleTimeString(),
         });
       }
-      startProgressPolling();
+      startElapsedTimer();
     } else {
-      stopProgressPolling();
+      stopElapsedTimer();
     }
   },
 );
@@ -323,13 +314,14 @@ watch(
   () => {
     const targetId = props.instanceId || props.taskId;
     if (targetId && props.visible) {
-      startProgressPolling();
+      startElapsedTimer();
     }
   },
 );
 
 onBeforeUnmount(() => {
-  stopProgressPolling();
+  // 轮询由 usePolling 自行清理；秒表由本组件停
+  stopElapsedTimer();
 });
 </script>
 

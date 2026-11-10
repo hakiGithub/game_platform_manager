@@ -266,30 +266,48 @@
             <el-table-column label="操作" width="240" fixed="right">
               <template #default="{ row }">
                 <el-button-group>
-                  <el-button
+                  <el-tooltip
                     v-if="row.status === 'stopped'"
-                    type="success"
-                    size="small"
-                    @click.stop="handleStart(row)"
+                    :content="`启动容器 ${row.name}`"
+                    placement="top"
                   >
-                    <el-icon><VideoPlay /></el-icon>
-                  </el-button>
-                  <el-button
+                    <el-button
+                      type="success"
+                      size="small"
+                      :aria-label="`启动容器 ${row.name}`"
+                      @click.stop="handleStart(row)"
+                    >
+                      <el-icon><VideoPlay /></el-icon>
+                    </el-button>
+                  </el-tooltip>
+                  <el-tooltip
                     v-if="row.status === 'running'"
-                    type="warning"
-                    size="small"
-                    @click.stop="handleStop(row)"
+                    :content="`停止容器 ${row.name}`"
+                    placement="top"
                   >
-                    <el-icon><VideoPause /></el-icon>
-                  </el-button>
-                  <el-button
+                    <el-button
+                      type="warning"
+                      size="small"
+                      :aria-label="`停止容器 ${row.name}`"
+                      @click.stop="handleStop(row)"
+                    >
+                      <el-icon><VideoPause /></el-icon>
+                    </el-button>
+                  </el-tooltip>
+                  <el-tooltip
                     v-if="row.status === 'running'"
-                    type="info"
-                    size="small"
-                    @click.stop="handleRestart(row)"
+                    :content="`重启容器 ${row.name}`"
+                    placement="top"
                   >
-                    <el-icon><RefreshRight /></el-icon>
-                  </el-button>
+                    <el-button
+                      type="info"
+                      size="small"
+                      :aria-label="`重启容器 ${row.name}`"
+                      @click.stop="handleRestart(row)"
+                    >
+                      <el-icon><RefreshRight /></el-icon>
+                    </el-button>
+                  </el-tooltip>
                   <el-tooltip
                     v-if="!row.isLinked"
                     content="识别为游戏实例"
@@ -298,25 +316,32 @@
                     <el-button
                       type="success"
                       size="small"
+                      aria-label="识别为游戏实例"
                       @click.stop="openAdoptDialog(row)"
                     >
                       <el-icon><MagicStick /></el-icon>
                     </el-button>
                   </el-tooltip>
-                  <el-button
-                    type="primary"
-                    size="small"
-                    @click.stop="goToContainerDetail(row)"
-                  >
-                    <el-icon><View /></el-icon>
-                  </el-button>
-                  <el-button
-                    type="danger"
-                    size="small"
-                    @click.stop="showDeleteConfirm(row)"
-                  >
-                    <el-icon><Delete /></el-icon>
-                  </el-button>
+                  <el-tooltip :content="`查看容器详情 ${row.name}`" placement="top">
+                    <el-button
+                      type="primary"
+                      size="small"
+                      :aria-label="`查看容器详情 ${row.name}`"
+                      @click.stop="goToContainerDetail(row)"
+                    >
+                      <el-icon><View /></el-icon>
+                    </el-button>
+                  </el-tooltip>
+                  <el-tooltip :content="`删除容器 ${row.name}`" placement="top">
+                    <el-button
+                      type="danger"
+                      size="small"
+                      :aria-label="`删除容器 ${row.name}`"
+                      @click.stop="showDeleteConfirm(row)"
+                    >
+                      <el-icon><Delete /></el-icon>
+                    </el-button>
+                  </el-tooltip>
                 </el-button-group>
               </template>
             </el-table-column>
@@ -554,7 +579,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount, watch } from "vue";
+import { ref, computed, onMounted, watch } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
 import {
@@ -571,6 +596,7 @@ import {
   Loading,
   MagicStick,
 } from "@element-plus/icons-vue";
+import { usePolling } from "@/composables/usePolling";
 import { useHostStore } from "@/stores/host";
 import { useDockerStore } from "@/stores/docker";
 import AdoptInstanceDialog from "@/components/docker/AdoptInstanceDialog.vue";
@@ -658,8 +684,6 @@ function onAdopted() {
   handleRefresh();
 }
 
-// 定时刷新
-let refreshTimer = null;
 
 // 获取状态类型
 function getStatusType(status) {
@@ -903,21 +927,11 @@ watch(activeTab, (newVal) => {
   }
 });
 
-// 定时刷新
-function startRefreshTimer() {
-  refreshTimer = setInterval(() => {
-    if (selectedHostId.value && activeTab.value === "containers") {
-      fetchContainers();
-    }
-  }, 30000); // 30秒刷新一次
-}
-
-function stopRefreshTimer() {
-  if (refreshTimer) {
-    clearInterval(refreshTimer);
-    refreshTimer = null;
-  }
-}
+// 容器列表轮询：只在「选中主机 + 处在容器 Tab」时起表（ADR-0030）
+usePolling(fetchContainers, {
+  intervalMs: 30000,
+  enabled: () => Boolean(selectedHostId.value) && activeTab.value === "containers",
+});
 
 onMounted(async () => {
   try {
@@ -927,12 +941,9 @@ onMounted(async () => {
   } catch (error) {
     ElMessage.error("获取主机列表失败：" + (error?.message || "未知错误") + "，请确认后端服务正常后重试");
   }
-  startRefreshTimer();
 });
 
-onBeforeUnmount(() => {
-  stopRefreshTimer();
-});
+
 </script>
 
 <style lang="scss" scoped>
