@@ -41,6 +41,10 @@
 | [0030](0030-frontend-usepolling-dual-copy.md) | 前端 usePolling 双副本（行为类工具同样走复制） | Accepted | 2026-10-15 |
 | [0031](0031-instance-archive-import.md) | 实例归档导入（单压缩包上传 + 主机解压 + 目录级落位） | Accepted | 2026-10-18 |
 | [0032](0032-platform-tools-alpine-7zz.md) | platform-tools Alpine 镜像与 7zz 解压实现修订 | Accepted | 2026-10-19 |
+| [0033](0033-container-identity.md) | 容器身份与容器状态映射的单一所有者——`dead` 判 ERROR、`paused` 判 STOPPED | Accepted | 2026-11-08 |
+| [0034](0034-pty-session-and-frame-protocol.md) | 终端会话（PTY）与 WebSocket 帧协议的单一实现 | Accepted | 2026-11-09 |
+| [0035](0035-deploy-config-assembly.md) | 部署配置的唯一装配点 | Accepted | 2026-11-09 |
+| [0036](0036-instance-file-transport.md) | 实例文件传输接缝（路由与执行分离） | Accepted | 2026-11-09 |
 
 ## 术语表
 
