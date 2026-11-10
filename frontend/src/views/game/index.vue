@@ -16,6 +16,7 @@ import {
   stopInstance,
 } from "@/api/instance";
 import { statusType } from "@/utils/instanceStatus";
+import { labelOf, tagOf } from "@/utils/deployType";
 
 const router = useRouter();
 
@@ -337,16 +338,10 @@ async function handleDelete(row) {
   }
 }
 
-// 获取部署类型标签
+// 获取部署类型标签（显示名与颜色统一来自 utils/deployType；
+// native 是历史别名，normalise 会折叠成 linuxgsm，不单列为第五种类型）
 function getDeployTypeTag(type) {
-  const typeMap = {
-    docker: { label: "Docker", type: "primary" },
-    "docker-compose": { label: "Docker Compose", type: "success" },
-    linuxgsm: { label: "LinuxGSM", type: "warning" },
-    "linuxgsm-docker": { label: "LinuxGSM Docker", type: "danger" },
-    native: { label: "原生", type: "info" },
-  };
-  return typeMap[type] || { label: type, type: "info" };
+  return { label: labelOf(type), type: tagOf(type) };
 }
 
 // 格式化时间

@@ -30,7 +30,15 @@ import {
   saveFile,
 } from "@/api/instance";
 import { createInstanceLogStream } from "@/utils/websocket";
+import { usePolling } from "@/composables/usePolling";
 import { statusType } from "@/utils/instanceStatus";
+import {
+  DEPLOY_TYPE,
+  labelOf,
+  normalise,
+  shortOf,
+  tagOf,
+} from "@/utils/deployType";
 import { useBackupStore } from "@/stores/backup";
 import BackupForm from "@/components/BackupForm.vue";
 import RestoreConfirm from "@/components/RestoreConfirm.vue";
@@ -55,7 +63,6 @@ const hasMetrics = ref(false);
 // 动态资源数据加载错误信息
 const metricsError = ref("");
 // 动态资源数据定时刷新句柄
-let metricsTimer = null;
 
 // 实例详情
 const instanceInfo = ref({
@@ -206,57 +213,23 @@ async function fetchInstanceMetrics(isRefresh = false) {
   }
 }
 
-// 启动动态数据定时刷新（每 15 秒刷新一次，仅在运行中实例上生效）
-function startMetricsAutoRefresh() {
-  stopMetricsAutoRefresh();
-  metricsTimer = setInterval(() => {
-    if (instanceInfo.value.status === "running") {
-      // 定时刷新：静默更新，不显示 loading 转圈
-      fetchInstanceMetrics(true);
-    }
-  }, 15000);
-}
+// 动态数据轮询：仅在运行中实例上起表（ADR-0030；静默刷新不显示 loading 转圈）
+usePolling(() => fetchInstanceMetrics(true), {
+  intervalMs: 15000,
+  enabled: () => instanceInfo.value.status === "running",
+});
 
-// 停止动态数据定时刷新
-function stopMetricsAutoRefresh() {
-  if (metricsTimer) {
-    clearInterval(metricsTimer);
-    metricsTimer = null;
-  }
-}
-
-// 获取部署类型中文展示
+// 部署方式的显示名/颜色/简写统一来自 utils/deployType（见 ADR-0010 决策 6 词汇表）
 function getDeployTypeText(deployType) {
-  if (!deployType) return "-";
-  const texts = {
-    linuxgsm: "LinuxGSM 部署",
-    docker: "Docker 部署",
-    "docker-compose": "Docker Compose 部署",
-    "linuxgsm-docker": "LinuxGSM Docker 部署",
-  };
-  return texts[deployType] || deployType;
+  return labelOf(deployType);
 }
 
-// 获取部署类型对应的 tag 样式（不同部署类型用不同颜色区分）
 function getDeployTypeTagType(deployType) {
-  const types = {
-    linuxgsm: "warning", // 橙色 - 传统 LinuxGSM
-    docker: "primary", // 蓝色 - Docker
-    "docker-compose": "success", // 绿色 - Docker Compose
-    "linuxgsm-docker": "danger", // 红色 - LinuxGSM Docker（最新集成）
-  };
-  return types[deployType] || "info";
+  return tagOf(deployType);
 }
 
-// 获取部署类型简短描述（用于 header 展示）
 function getDeployTypeShort(deployType) {
-  const shorts = {
-    linuxgsm: "LinuxGSM",
-    docker: "Docker",
-    "docker-compose": "Compose",
-    "linuxgsm-docker": "LGSM Docker",
-  };
-  return shorts[deployType] || deployType || "-";
+  return shortOf(deployType);
 }
 
 // 操作处理
@@ -316,7 +289,7 @@ async function handleRestart() {
 
 // linuxgsm-docker 部署：游戏进程级操作按钮可见性
 const isLinuxGsmDocker = computed(
-  () => instanceInfo.value.deployType === "linuxgsm-docker",
+  () => normalise(instanceInfo.value.deployType) === DEPLOY_TYPE.LINUX_GSM_DOCKER,
 );
 
 // linuxgsm-docker：停止游戏服务器进程（容器保持运行）
@@ -1074,13 +1047,9 @@ watch(
 
 onMounted(() => {
   fetchInstanceDetail();
-  // 启动动态资源数据定时刷新（运行中实例每 15 秒刷新一次 CPU/内存/运行时长）
-  startMetricsAutoRefresh();
 });
 
 onBeforeUnmount(() => {
-  // 停止动态数据定时刷新
-  stopMetricsAutoRefresh();
   if (logWsClient.value) {
     logWsClient.value.close();
   }

@@ -10,11 +10,14 @@ import {
 } from "@/api/instance";
 import { getHostList, getHostResources } from "@/api/host";
 import { getGameList, getDeployConfig } from "@/api/game";
+import { useScopeStore } from "@/stores/scope";
 import DeployProgress from "@/components/DeployProgress.vue";
 import DeployVariableForm from "@/components/DeployVariableForm.vue";
+import { DEPLOY_TYPE, isDockerLike, normalise } from "@/utils/deployType";
 
 const router = useRouter();
 const route = useRoute();
+const scopeStore = useScopeStore();
 
 // 加载状态
 const loading = ref(false);
@@ -65,9 +68,7 @@ const selectedGame = ref(null);
 const selectedDeployMethod = ref("docker");
 
 // 资源限制仅对 Docker 类部署生效（ADR-0010 D6）：native/linuxgsm 进程部署不消费 resources
-const isDockerLikeDeploy = computed(() =>
-  ["docker", "docker-compose", "linuxgsm-docker"].includes(selectedDeployMethod.value)
-);
+const isDockerLikeDeploy = computed(() => isDockerLike(selectedDeployMethod.value));
 
 // 表单数据
 const deployForm = reactive({
@@ -157,28 +158,30 @@ function normalizeDeployVariableValue(value, type) {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-// 部署方式选项
+// 部署方式选项（value 一律取自 utils/deployType 的 DEPLOY_TYPE；
+// native 是历史别名，后端 DeploymentAccess.classify() 会把 native 归一为 linuxgsm，
+// 因此它在这里只是「向导上的一种呈现」，不构成第五种部署类型）
 const deployMethodOptions = [
   {
-    value: "docker",
+    value: DEPLOY_TYPE.DOCKER,
     label: "Docker",
     icon: "Box",
     description: "使用Docker容器部署，隔离性好，易于管理",
   },
   {
-    value: "docker-compose",
+    value: DEPLOY_TYPE.DOCKER_COMPOSE,
     label: "Docker Compose",
     icon: "CopyDocument",
     description: "使用Docker Compose部署，适合多容器应用",
   },
   {
-    value: "linuxgsm",
+    value: DEPLOY_TYPE.LINUX_GSM,
     label: "LinuxGSM",
     icon: "Platform",
     description: "使用LinuxGSM脚本部署，适合游戏服务器",
   },
   {
-    value: "linuxgsm-docker",
+    value: DEPLOY_TYPE.LINUX_GSM_DOCKER,
     label: "LinuxGSM Docker",
     icon: "Monitor",
     description:
@@ -196,7 +199,8 @@ const deployMethodOptions = [
 async function fetchHostList() {
   loading.value = true;
   try {
-    const data = await getHostList({ pageSize: 100, status: 1 });
+    // 后端分页契约是 current/size，传 pageSize 会被忽略而降级为 10 条
+    const data = await getHostList({ current: 1, size: 100, status: 1 });
     hostList.value = data.records || [];
 
     // 加载每个主机的资源信息
@@ -240,8 +244,9 @@ async function fetchGameList() {
 // 加载部署配置（docker-compose 类型的变量定义）
 // 是否为需要 Compose 变量配置的部署类型
 function isComposeVariableDeploy() {
-  return ["docker-compose", "linuxgsm-docker"].includes(
-    selectedDeployMethod.value,
+  const type = normalise(selectedDeployMethod.value);
+  return (
+    type === DEPLOY_TYPE.DOCKER_COMPOSE || type === DEPLOY_TYPE.LINUX_GSM_DOCKER
   );
 }
 
@@ -710,9 +715,7 @@ async function handleDeploy() {
       defaultPortsMap[k] = v;
     });
     // 判断是否为 docker 类部署（docker/docker-compose/linuxgsm-docker）
-    const isDockerDeploy = ["docker", "docker-compose", "linuxgsm-docker"].includes(
-      selectedDeployMethod.value,
-    );
+    const isDockerDeploy = isDockerLike(selectedDeployMethod.value);
     await createInstance({
       instanceName: deployForm.name,
       gameId: selectedGame.value.id,
@@ -814,6 +817,17 @@ onMounted(() => {
   fetchHostList();
   fetchGameList();
 });
+
+// 从全局「当前节点」带入主机：用户已经在头部选好节点，向导不该让他再选一次
+watch(
+  () => hostList.value,
+  (list) => {
+    if (!list?.length || selectedHost.value) return;
+    if (!scopeStore.hasActiveHost) return;
+    const matched = list.find((h) => h.id === scopeStore.activeHostId);
+    if (matched) selectedHost.value = matched;
+  }
+);
 </script>
 
 <template>
@@ -1329,9 +1343,7 @@ onMounted(() => {
             <!-- Docker 选项（仅 docker 类部署显示） -->
             <div
               v-if="
-                ['docker', 'docker-compose', 'linuxgsm-docker'].includes(
-                  selectedDeployMethod,
-                )
+                isDockerLike(selectedDeployMethod)
               "
               class="config-section"
             >
@@ -1623,9 +1635,7 @@ onMounted(() => {
               >
               <el-descriptions-item
                 v-if="
-                  ['docker', 'docker-compose', 'linuxgsm-docker'].includes(
-                    selectedDeployMethod,
-                  )
+                  isDockerLike(selectedDeployMethod)
                 "
                 label="挂载宿主机证书"
               >

@@ -47,6 +47,36 @@ public interface DeployAdapter {
             }
             return null;
         }
+
+        /**
+         * 是否 Docker 类部署（docker / docker-compose / linuxgsm-docker）。
+         *
+         * <p>ADR-0010 决策 6 的共享语义。这条判断决定「控制台走 docker exec 还是宿主机
+         * shell」「文件路由走容器还是宿主机」「资源限制是否生效」等多处承重行为——
+         * 它是**部署方式的属性**，因此归属枚举本身，不再由调用方各自列出三个字符串。
+         */
+        public boolean isDockerLike() {
+            return this == DOCKER || this == DOCKER_COMPOSE || this == LINUX_GSM_DOCKER;
+        }
+
+        /**
+         * 是否可被「容器认领」创建为实例（ADR-0023）。
+         *
+         * <p>认领的本质是「接管一个已存在的容器」，因此恰好等价于 Docker 类部署。
+         */
+        public boolean isAdoptable() {
+            return isDockerLike();
+        }
+
+        /**
+         * 是否支持 compose 变量配置（{@code variables} / {@code .env} 生成）。
+         *
+         * <p>只有两种 compose 风味消费 {@code config.variables}：
+         * docker-compose（模板驱动）与 linuxgsm-docker（镜像模板驱动）。
+         */
+        public boolean supportsComposeVariables() {
+            return this == DOCKER_COMPOSE || this == LINUX_GSM_DOCKER;
+        }
     }
 
     /**

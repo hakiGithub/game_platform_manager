@@ -75,17 +75,22 @@ public class DeploymentAccess {
      * 是否原生（LinuxGSM）部署
      */
     public boolean isNativeDeploy(String deployType) {
-        return classify(deployType) == DeployType.LINUX_GSM;
+        return !isDockerDeploy(deployType);
     }
 
     /**
      * 是否 Docker 类部署（docker / docker-compose / linuxgsm-docker）
      */
     public boolean isDockerDeploy(String deployType) {
-        DeployType type = classify(deployType);
-        return type == DeployType.DOCKER
-                || type == DeployType.DOCKER_COMPOSE
-                || type == DeployType.LINUX_GSM_DOCKER;
+        // 能力归属 DeployType 枚举本身（ADR-0010 D6），此处只做归一 + 委托
+        return classify(deployType).isDockerLike();
+    }
+
+    /**
+     * 是否两种 compose 风味之一（消费 {@code config.variables} / 生成 .env）。
+     */
+    public boolean supportsComposeVariables(String deployType) {
+        return classify(deployType).supportsComposeVariables();
     }
 
     /**

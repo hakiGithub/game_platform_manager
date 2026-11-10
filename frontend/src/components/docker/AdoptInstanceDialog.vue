@@ -105,6 +105,7 @@ import { ElMessage } from "element-plus";
 import { adoptContainer, getContainerDetail } from "@/api/docker";
 import { getDeployConfig, getGameList } from "@/api/game";
 import DeployVariableForm from "@/components/DeployVariableForm.vue";
+import { allDeployTypes } from "@/utils/deployType";
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -141,8 +142,10 @@ const form = ref({
   defaultGamePort: null,
 });
 
-/** Docker 类 deployType 探测优先级（与后端 ADR-0023 一致） */
-const ADOPTABLE = ["docker", "docker-compose", "linuxgsm-docker"];
+/** 可认领的 deployType 探测顺序（能力来自 utils/deployType，与后端 ADR-0023 一致） */
+const ADOPTABLE_ORDER = allDeployTypes()
+  .filter((entry) => entry.adoptable)
+  .map((entry) => entry.type);
 
 const selectedGame = computed(
   () => games.value.find((g) => g.id === form.value.gameId) || null,
@@ -151,7 +154,7 @@ const selectedGame = computed(
 const resolvedDeployType = computed(() => {
   const types = selectedGame.value?.supportedDeployTypes;
   if (!types || !types.length) return null;
-  return ADOPTABLE.find((t) => types.includes(t)) || null;
+  return ADOPTABLE_ORDER.find((t) => types.includes(t)) || null;
 });
 
 const canSubmit = computed(

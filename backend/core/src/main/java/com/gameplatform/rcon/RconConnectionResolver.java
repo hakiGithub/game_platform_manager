@@ -1,5 +1,6 @@
 package com.gameplatform.rcon;
 
+import com.gameplatform.adapter.DeployAdapter.DeployType;
 import com.gameplatform.vo.HostVO;
 import com.gameplatform.vo.InstanceVO;
 import org.springframework.stereotype.Component;
@@ -86,8 +87,13 @@ public class RconConnectionResolver {
      * Docker 类需检查 portConfig 中是否有映射记录。
      */
     private boolean isPortMapped(InstanceVO instance, int rconPort) {
-        String deployType = instance.getDeployType();
-        if ("native".equals(deployType) || "linuxgsm".equals(deployType)) {
+        // 归一后再判断：native 是 linuxgsm 的历史别名（后端同义），不在此重列字符串。
+        // 非 Docker 类（含 native/linuxgsm/空值）直接监听端口，必然可达。
+        DeployType type = DeployType.fromCode(instance.getDeployType());
+        if (type == null) {
+            type = DeployType.LINUX_GSM;
+        }
+        if (!type.isDockerLike()) {
             return true;
         }
         Map<String, Object> portConfig = instance.getPortConfig();

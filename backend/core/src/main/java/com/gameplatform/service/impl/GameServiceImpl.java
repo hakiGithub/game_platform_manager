@@ -8,6 +8,7 @@ import com.gameplatform.common.result.PageResult;
 import com.gameplatform.dto.GameCreateDTO;
 import com.gameplatform.dto.GameUpdateDTO;
 import com.gameplatform.dto.PageQueryDTO;
+import com.gameplatform.adapter.DeployAdapter.DeployType;
 import com.gameplatform.entity.GameMetadata;
 import com.gameplatform.entity.GameInstance;
 import com.gameplatform.mapper.GameInstanceMapper;
@@ -215,7 +216,8 @@ public class GameServiceImpl implements GameService {
         }
 
         // docker-compose 和 linuxgsm-docker 类型特殊处理：提取 composeTemplate/variables/namedVolumes 到顶层
-        if ("docker-compose".equals(deployType) || "linuxgsm-docker".equals(deployType)) {
+        DeployType resolved = DeployType.fromCode(deployType);
+        if (resolved != null && resolved.supportsComposeVariables()) {
             vo.setComposeTemplate((String) config.get("composeTemplate"));
 
             Object variablesObj = config.get("variables");
