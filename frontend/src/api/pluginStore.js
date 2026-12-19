@@ -74,10 +74,19 @@ export function deletePluginStoreSource(id) {
   });
 }
 
-export function installPluginStoreAsset(assetId) {
+export function getPluginStoreInstallPlan(assetId) {
+  return request({
+    url: `/plugin-store/assets/${assetId}/install-plan`,
+    method: "get",
+    silent: true,
+  });
+}
+
+export function installPluginStoreAsset(assetId, data) {
   return request({
     url: `/plugin-store/assets/${assetId}/install`,
     method: "post",
+    data,
     silent: true,
   });
 }
@@ -94,22 +103,6 @@ export function getActivePluginStoreOperations() {
   return request({
     url: "/plugin-store/operations/active",
     method: "get",
-    silent: true,
-  });
-}
-
-export function confirmPluginStoreOperation(id) {
-  return request({
-    url: `/plugin-store/operations/${id}/confirm`,
-    method: "post",
-    silent: true,
-  });
-}
-
-export function cancelPluginStoreOperation(id) {
-  return request({
-    url: `/plugin-store/operations/${id}/cancel`,
-    method: "post",
     silent: true,
   });
 }

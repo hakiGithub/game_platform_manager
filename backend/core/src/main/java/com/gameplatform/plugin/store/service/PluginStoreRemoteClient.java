@@ -132,7 +132,8 @@ public class PluginStoreRemoteClient {
                     if (contentType.isBlank()) {
                         contentType = "application/java-archive";
                     }
-                    assets.add(new RemoteAsset(assetId, assetName, size, contentType, url));
+                    long updatedAt = parseTime(assetNode.path("updated_at").asText("")).orElse(0L);
+                    assets.add(new RemoteAsset(assetId, assetName, size, contentType, url, updatedAt));
                 }
             }
             if (!assets.isEmpty()) {
@@ -176,6 +177,14 @@ public class PluginStoreRemoteClient {
      */
     public long download(Provider provider, Asset asset, String token, Path destination,
                          LongConsumer onBytes, BooleanSupplier cancelled) {
+        return download(provider, asset.downloadUrl(), token, destination, onBytes, cancelled);
+    }
+
+    /**
+     * 同一下载实现；目录校验只有远端资产 URL，不需要伪造完整 Asset。
+     */
+    public long download(Provider provider, String downloadUrl, String token, Path destination,
+                         LongConsumer onBytes, BooleanSupplier cancelled) {
         ensureDirectory(destination.getParent());
         int maxAttempts = Math.max(1, properties.getRetryAttempts());
         RuntimeException last = null;
@@ -185,7 +194,7 @@ public class PluginStoreRemoteClient {
             }
             try {
                 Files.deleteIfExists(destination);
-                return streamOnce(provider, URI.create(asset.downloadUrl()), token, destination, onBytes, cancelled);
+                return streamOnce(provider, URI.create(downloadUrl), token, destination, onBytes, cancelled);
             } catch (RetryableTransferException e) {
                 last = e.asUserException();
                 try {

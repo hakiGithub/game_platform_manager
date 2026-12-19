@@ -46,6 +46,7 @@
 | [0035](0035-deploy-config-assembly.md) | 部署配置的唯一装配点 | Accepted | 2026-11-09 |
 | [0036](0036-instance-file-transport.md) | 实例文件传输接缝（路由与执行分离） | Accepted | 2026-11-09 |
 | [0038](0038-platform-plugin-store.md) | 平台插件商店中心——多源 Release JAR 目录与受管安装 | Accepted | 2026-12-20 |
+| [0039](0039-platform-plugin-package-admission.md) | 平台插件商店准入——平台插件包静态规范、异步校验与安装计划 | Accepted | 2026-12-20 |
 
 ## 术语表
 

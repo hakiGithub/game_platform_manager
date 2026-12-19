@@ -341,7 +341,18 @@ CREATE TABLE IF NOT EXISTS plugin_store_source (
     last_attempt_at    BIGINT,
     last_error         TEXT,
     cached_asset_count INT DEFAULT 0,
+    filtered_count     INT DEFAULT 0,
     truncated          INT DEFAULT 0,
+    validation_truncated INT DEFAULT 0,
+    validation_status  VARCHAR(20) DEFAULT 'IDLE',
+    validation_progress INT DEFAULT 0,
+    validation_message VARCHAR(500),
+    validation_done    INT DEFAULT 0,
+    validation_total   INT DEFAULT 0,
+    validation_run_id  VARCHAR(64),
+    validation_task_id VARCHAR(64),
+    repo_generation    BIGINT DEFAULT 0,
+    filtered_summary   TEXT,
     create_time        BIGINT NOT NULL,
     update_time        BIGINT NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
@@ -359,6 +370,16 @@ CREATE TABLE IF NOT EXISTS plugin_store_asset (
     content_type     VARCHAR(255),
     download_url     TEXT NOT NULL,
     published_at     BIGINT DEFAULT 0,
+    plugin_id        VARCHAR(100),
+    plugin_version   VARCHAR(64),
+    plugin_name      VARCHAR(255),
+    plugin_class     VARCHAR(500),
+    game_code        VARCHAR(100),
+    base_package     VARCHAR(255),
+    plugin_provider  VARCHAR(255),
+    has_ui           INT DEFAULT 0,
+    sha256           VARCHAR(64),
+    requires_text    TEXT,
     KEY idx_plugin_store_asset_source (source_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
@@ -377,4 +398,26 @@ CREATE TABLE IF NOT EXISTS plugin_store_installed (
     jar_name         VARCHAR(255) NOT NULL,
     installed_at     BIGINT NOT NULL,
     installed_by     VARCHAR(50)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS plugin_store_inspection (
+    cache_key         VARCHAR(64) PRIMARY KEY,
+    source_id         VARCHAR(64) NOT NULL,
+    repo_generation   BIGINT NOT NULL DEFAULT 0,
+    validator_version INT NOT NULL,
+    eligible          INT NOT NULL,
+    reason_code       VARCHAR(64),
+    reason_message    VARCHAR(500),
+    sha256            VARCHAR(64),
+    plugin_id         VARCHAR(100),
+    plugin_version    VARCHAR(64),
+    plugin_name       VARCHAR(255),
+    plugin_class      VARCHAR(500),
+    game_code         VARCHAR(100),
+    base_package      VARCHAR(255),
+    plugin_provider   VARCHAR(255),
+    has_ui            INT DEFAULT 0,
+    requires_text     TEXT,
+    inspected_at      BIGINT NOT NULL,
+    KEY idx_plugin_store_inspection_source (source_id, repo_generation)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

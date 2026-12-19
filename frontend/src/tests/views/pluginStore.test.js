@@ -23,6 +23,7 @@ vi.mock("@/api/pluginStore", () => ({
   getPluginStoreSources: vi.fn(),
   getPluginStoreAssets: vi.fn(),
   getInstalledPluginStorePackages: vi.fn(),
+  getPluginStoreInstallPlan: vi.fn(),
   createPluginStoreSource: vi.fn(),
   updatePluginStoreSource: vi.fn(),
   refreshPluginStoreSource: vi.fn(),
@@ -32,8 +33,6 @@ vi.mock("@/api/pluginStore", () => ({
   installPluginStoreAsset: vi.fn(),
   getPluginStoreOperation: vi.fn(),
   getActivePluginStoreOperations: vi.fn(),
-  confirmPluginStoreOperation: vi.fn(),
-  cancelPluginStoreOperation: vi.fn(),
   uninstallPluginStorePackage: vi.fn(),
 }));
 
@@ -64,7 +63,26 @@ const SOURCE_GITHUB = {
   lastAttemptAt: 1760000000000,
   lastError: null,
   cachedAssetCount: 2,
+  filteredCount: 1,
   truncated: false,
+  validationTruncated: false,
+  validationStatus: "READY",
+  validationProgress: 100,
+  validationMessage: "目录校验完成",
+  validationDone: 3,
+  validationTotal: 3,
+  validationTaskId: "task-ready",
+  repoGeneration: 1,
+  filteredGroups: [
+    {
+      reasonCode: "DESCRIPTOR_MISSING",
+      reasonMessage: "平台插件 JAR 根目录必须包含 plugin.properties",
+      count: 1,
+      assetNames: ["plain-library.jar"],
+    },
+  ],
+  createdAt: 1,
+  updatedAt: 2,
 };
 const SOURCE_GITEE_DISABLED = {
   id: "s2",
@@ -79,7 +97,19 @@ const SOURCE_GITEE_DISABLED = {
   lastAttemptAt: null,
   lastError: null,
   cachedAssetCount: 0,
+  filteredCount: 0,
   truncated: false,
+  validationTruncated: false,
+  validationStatus: "IDLE",
+  validationProgress: 0,
+  validationMessage: null,
+  validationDone: 0,
+  validationTotal: 0,
+  validationTaskId: null,
+  repoGeneration: 0,
+  filteredGroups: [],
+  createdAt: 1,
+  updatedAt: 2,
 };
 const ASSETS = [
   {
@@ -94,6 +124,16 @@ const ASSETS = [
     sizeBytes: 2048,
     contentType: "application/java-archive",
     publishedAt: 1760000000000,
+    pluginId: "plugin-demo",
+    pluginVersion: "2.0.0",
+    pluginName: "Fixture Platform Plugin",
+    pluginClass: "com.acme.DemoPlugin",
+    gameCode: "fixture_game",
+    basePackage: "com.acme",
+    pluginProvider: "Acme",
+    hasUi: true,
+    sha256: "a".repeat(64),
+    requires: ">=0.1.0",
     exactInstalled: false,
   },
   {
@@ -108,9 +148,28 @@ const ASSETS = [
     sizeBytes: 4096,
     contentType: "application/java-archive",
     publishedAt: 1760100000000,
+    pluginId: "plugin-other",
+    pluginVersion: "2.1.0-beta.1",
+    pluginName: "Other Platform Plugin",
+    pluginClass: "com.acme.OtherPlugin",
+    gameCode: null,
+    basePackage: null,
+    pluginProvider: "Acme",
+    hasUi: false,
+    sha256: "b".repeat(64),
+    requires: null,
     exactInstalled: false,
   },
 ];
+const VALIDATING_SOURCE = {
+  ...SOURCE_GITHUB,
+  validationStatus: "VALIDATING",
+  validationProgress: 50,
+  validationMessage: "已检查 1/2 个候选 JAR",
+  validationDone: 1,
+  validationTotal: 2,
+  validationTaskId: "task-val",
+};
 
 function installApiDefaults() {
   api.getPluginStoreSources.mockResolvedValue([
@@ -148,16 +207,24 @@ describe("插件商店页", () => {
     installApiDefaults();
   });
 
-  it("先列源并自动加载第一个启用源的缓存资产，禁用源仍可见", async () => {
+  it("列源并加载第一个启用源的有效目录，展示规范元数据与过滤原因", async () => {
     const wrapper = await mountView();
     expect(api.getPluginStoreSources).toHaveBeenCalledTimes(1);
     expect(api.getPluginStoreAssets).toHaveBeenCalledWith("s1");
-    expect(wrapper.text()).toContain("官方插件仓库");
-    expect(wrapper.text()).toContain("acme/demo");
-    expect(wrapper.text()).toContain("备用码云源");
-    expect(wrapper.text()).toContain("已禁用");
-    expect(wrapper.text()).toContain("plugin-demo-2.0.0.jar");
-    expect(wrapper.text()).toContain("预发布");
+    const text = wrapper.text();
+    expect(text).toContain("官方插件仓库");
+    expect(text).toContain("备用码云源");
+    expect(text).toContain("已校验");
+    expect(text).toContain("有效 2");
+    expect(text).toContain("已过滤 1");
+    expect(text).toContain("plain-library.jar");
+    expect(text).toContain("plugin-demo");
+    expect(text).toContain("Fixture Platform Plugin");
+    expect(text).toContain("fixture_game");
+    expect(text).toContain("含前端 UI");
+    expect(text).toContain("纯后端插件");
+    expect(text).toContain("gameCode 由扩展运行时提供");
+    expect(text).toContain("plugin-demo-2.0.0.jar");
     expect(wrapper.vm.selectedSourceId).toBe("s1");
     wrapper.unmount();
   });
@@ -172,10 +239,12 @@ describe("插件商店页", () => {
     wrapper.unmount();
   });
 
-  it("关键词、预发布筛选和分页在客户端缓存上工作", async () => {
+  it("关键词可搜索插件 ID、名称与 gameCode，预发布筛选与分页在有效目录上工作", async () => {
     const wrapper = await mountView();
-    expect(wrapper.vm.filteredAssets).toHaveLength(2);
-    wrapper.vm.keyword = "beta";
+    wrapper.vm.keyword = "fixture_game";
+    await nextTick();
+    expect(wrapper.vm.filteredAssets.map((a) => a.id)).toEqual(["a1"]);
+    wrapper.vm.keyword = "plugin-other";
     await nextTick();
     expect(wrapper.vm.filteredAssets.map((a) => a.id)).toEqual(["a2"]);
     wrapper.vm.keyword = "";
@@ -192,13 +261,16 @@ describe("插件商店页", () => {
     wrapper.unmount();
   });
 
-  it("添加源提交候选配置，成功后选中新源并重新加载缓存", async () => {
+  it("添加源只保存并启动异步校验，不等待目录结果就返回", async () => {
     const created = {
-      ...SOURCE_GITHUB,
+      ...VALIDATING_SOURCE,
       id: "s3",
       name: "新源",
       repoUrl: "https://github.com/acme/new",
       repo: "new",
+      cachedAssetCount: 0,
+      filteredCount: 0,
+      filteredGroups: [],
     };
     api.createPluginStoreSource.mockResolvedValue(created);
     api.getPluginStoreAssets.mockResolvedValue({ source: created, assets: [] });
@@ -223,14 +295,23 @@ describe("插件商店页", () => {
     });
     expect(wrapper.vm.selectedSourceId).toBe("s3");
     expect(api.getPluginStoreAssets).toHaveBeenLastCalledWith("s3");
-    expect(element.messages.success).toHaveBeenCalledWith(
-      "插件源已添加并加载目录",
+    expect(element.messages.info).toHaveBeenCalledWith(
+      "插件源已添加，正在校验目录",
     );
+    expect(element.messages.success).not.toHaveBeenCalled();
+    expect(wrapper.vm.selectedSource.validationStatus).toBe("VALIDATING");
+    expect(wrapper.text()).toContain("校验中 1/2");
     wrapper.unmount();
   });
 
-  it("编辑源留空令牌表示保留，清除令牌时显式提交 clearToken", async () => {
-    api.updatePluginStoreSource.mockResolvedValue(SOURCE_GITHUB);
+  it("编辑源留空令牌表示保留，清除令牌显式提交并重新校验", async () => {
+    const updated = { ...VALIDATING_SOURCE, validationDone: 0 };
+    api.updatePluginStoreSource.mockResolvedValue(updated);
+    api.getPluginStoreSources.mockResolvedValue([
+      updated,
+      SOURCE_GITEE_DISABLED,
+    ]);
+    api.getPluginStoreAssets.mockResolvedValue({ source: updated, assets: [] });
     const wrapper = await mountView();
     wrapper.vm.openEditSource(SOURCE_GITHUB);
     expect(wrapper.vm.sourceForm.repoUrl).toBe("https://github.com/acme/demo");
@@ -244,79 +325,92 @@ describe("插件商店页", () => {
       token: null,
       clearToken: true,
     });
+    expect(element.messages.info).toHaveBeenCalledWith(
+      "插件源已更新，正在重新校验目录",
+    );
     wrapper.unmount();
   });
 
-  it("刷新失败保留旧列表并展示失败反馈", async () => {
-    api.refreshPluginStoreSource.mockRejectedValue(
-      new Error("上游服务暂时不可用"),
-    );
-    const failedSource = { ...SOURCE_GITHUB, lastError: "上游服务暂时不可用" };
-    api.getPluginStoreSources.mockResolvedValue([failedSource]);
+  it("目录校验轮询到完成后提示有效/过滤数量并重新读取该源有效目录", async () => {
+    api.getPluginStoreSources.mockResolvedValue([VALIDATING_SOURCE]);
     api.getPluginStoreAssets.mockResolvedValue({
-      source: failedSource,
-      assets: ASSETS,
+      source: VALIDATING_SOURCE,
+      assets: [],
     });
     const wrapper = await mountView();
-    await wrapper.vm.refreshSource(SOURCE_GITHUB);
+    expect(wrapper.vm.selectedSource.validationStatus).toBe("VALIDATING");
+    expect(wrapper.text()).toContain("正在下载并校验平台插件包");
+    expect(wrapper.text()).not.toContain("没有符合平台插件包规范");
+
+    api.getPluginStoreSources.mockResolvedValue([SOURCE_GITHUB]);
+    api.getPluginStoreAssets.mockResolvedValue({
+      source: SOURCE_GITHUB,
+      assets: ASSETS,
+    });
+    await wrapper.vm.pollValidationSources();
     await flushPromises();
+
+    expect(api.getPluginStoreAssets).toHaveBeenLastCalledWith("s1");
     expect(wrapper.vm.assets).toHaveLength(2);
-    expect(element.messages.error).toHaveBeenCalledWith("上游服务暂时不可用");
-    expect(wrapper.vm.selectedSource.lastError).toBe("上游服务暂时不可用");
+    expect(element.messages.success).toHaveBeenCalledWith(
+      "「官方插件仓库」目录校验完成：有效 2 个，已过滤 1 个",
+    );
+    expect(wrapper.vm.selectedSource.validationStatus).toBe("READY");
     wrapper.unmount();
   });
 
-  it("安装到等待确认时展示真实现有与候选信息，确认后才进入完成态", async () => {
-    const waiting = {
+  it("刷新失败保留上次有效目录并显示可读错误", async () => {
+    api.refreshPluginStoreSource.mockRejectedValue(
+      new Error("该插件源正在校验中，请等待当前校验结束"),
+    );
+    const wrapper = await mountView();
+    const before = wrapper.vm.assets.length;
+    await wrapper.vm.refreshSource(SOURCE_GITHUB);
+    await flushPromises();
+    expect(wrapper.vm.assets).toHaveLength(before);
+    expect(element.messages.error).toHaveBeenCalledWith(
+      "该插件源正在校验中，请等待当前校验结束",
+    );
+    wrapper.unmount();
+  });
+
+  it("NEW 计划无需确认，直接携带 NONE 指纹提交安装任务", async () => {
+    const plan = {
+      action: "NEW",
+      asset: ASSETS[0],
+      existing: null,
+      fingerprint: "NONE",
+    };
+    api.getPluginStoreInstallPlan.mockResolvedValue(plan);
+    const preparing = {
       id: "op1",
       taskId: "task1",
       action: "INSTALL",
-      status: "WAITING_CONFIRMATION",
+      status: "PREPARING",
       assetId: "a1",
-      progress: 50,
-      message: "等待确认替换",
-      candidate: {
-        pluginId: "plugin-demo",
-        version: "2.0.0",
-        pluginName: "Demo Plugin",
-        sha256: "a".repeat(64),
-      },
-      existing: {
-        pluginId: "plugin-demo",
-        version: "1.0.0",
-        pluginName: "Demo Plugin",
-        sourceKind: "LOCAL",
-        jarName: "plugin-demo-1.0.0.jar",
-      },
+      progress: 10,
+      message: "正在下载",
     };
     const completed = {
-      ...waiting,
+      ...preparing,
       status: "COMPLETED",
       progress: 100,
       message: "已安装 plugin-demo 2.0.0",
+      candidate: { pluginId: "plugin-demo", version: "2.0.0" },
     };
-    api.installPluginStoreAsset.mockResolvedValue(waiting);
-    api.confirmPluginStoreOperation.mockResolvedValue({
-      ...waiting,
-      message: "已确认",
-    });
+    api.installPluginStoreAsset.mockResolvedValue(preparing);
     api.getPluginStoreOperation.mockResolvedValue(completed);
     const wrapper = await mountView();
 
     await wrapper.vm.installAsset(ASSETS[0]);
     await flushPromises();
-    expect(api.installPluginStoreAsset).toHaveBeenCalledWith("a1");
-    expect(wrapper.vm.confirmDialogVisible).toBe(true);
-    expect(wrapper.vm.operation.status).toBe("WAITING_CONFIRMATION");
-    expect(wrapper.vm.operation.existing.sourceKind).toBe("LOCAL");
-    expect(wrapper.vm.operation.candidate.version).toBe("2.0.0");
-    expect(element.messages.success).not.toHaveBeenCalled();
+    await flushPromises();
 
-    await wrapper.vm.confirmReplace();
-    await flushPromises();
-    await flushPromises();
-    expect(api.confirmPluginStoreOperation).toHaveBeenCalledWith("op1");
-    expect(api.getPluginStoreOperation).toHaveBeenCalledWith("op1");
+    expect(api.getPluginStoreInstallPlan).toHaveBeenCalledWith("a1");
+    expect(api.installPluginStoreAsset).toHaveBeenCalledWith("a1", {
+      confirmReplace: false,
+      confirmationFingerprint: "NONE",
+    });
     expect(wrapper.vm.confirmDialogVisible).toBe(false);
     expect(wrapper.vm.operation.status).toBe("COMPLETED");
     expect(element.messages.success).toHaveBeenCalledWith(
@@ -326,47 +420,92 @@ describe("插件商店页", () => {
     wrapper.unmount();
   });
 
-  it("取消替换调用 cancel 并进入 CANCELLED，不刷新成完成提示", async () => {
-    const waiting = {
-      id: "op2",
-      taskId: "task2",
-      action: "INSTALL",
-      status: "WAITING_CONFIRMATION",
-      assetId: "a1",
-      assetName: "plugin-demo-2.0.0.jar",
-      progress: 50,
-      message: "等待确认替换",
-      candidate: { pluginId: "plugin-demo", version: "2.0.0" },
+  it("REPLACES 计划先展示现有与候选，确认前不提交任务，确认后携带指纹提交", async () => {
+    const plan = {
+      action: "REPLACES",
+      asset: ASSETS[0],
       existing: {
         pluginId: "plugin-demo",
         version: "1.0.0",
+        pluginName: "Fixture Platform Plugin",
         sourceKind: "LOCAL",
-        jarName: "old.jar",
+        jarName: "local-demo-1.0.0.jar",
       },
+      fingerprint: "fp-local-1",
     };
-    api.installPluginStoreAsset.mockResolvedValue(waiting);
-    api.cancelPluginStoreOperation.mockResolvedValue({
-      ...waiting,
-      message: "正在取消",
+    const submitting = {
+      id: "op2",
+      taskId: "task2",
+      action: "INSTALL",
+      status: "PREPARING",
+      assetId: "a1",
+      progress: 5,
+      message: "准备下载",
+    };
+    const completed = {
+      ...submitting,
+      status: "COMPLETED",
+      progress: 100,
+      message: "已安装 plugin-demo 2.0.0",
+    };
+    api.getPluginStoreInstallPlan.mockResolvedValue(plan);
+    api.installPluginStoreAsset.mockResolvedValue(submitting);
+    api.getPluginStoreOperation.mockResolvedValue(completed);
+    const wrapper = await mountView();
+
+    await wrapper.vm.installAsset(ASSETS[0]);
+    await flushPromises();
+    expect(wrapper.vm.confirmDialogVisible).toBe(true);
+    expect(wrapper.vm.pendingInstallPlan.fingerprint).toBe("fp-local-1");
+    expect(wrapper.vm.pendingInstallPlan.existing.sourceKind).toBe("LOCAL");
+    expect(api.installPluginStoreAsset).not.toHaveBeenCalled();
+
+    wrapper.vm.cancelReplace();
+    expect(wrapper.vm.confirmDialogVisible).toBe(false);
+    expect(wrapper.vm.pendingInstallPlan).toBeNull();
+    expect(api.installPluginStoreAsset).not.toHaveBeenCalled();
+
+    await wrapper.vm.installAsset(ASSETS[0]);
+    await flushPromises();
+    await wrapper.vm.confirmReplace();
+    await flushPromises();
+    await flushPromises();
+    expect(api.installPluginStoreAsset).toHaveBeenCalledWith("a1", {
+      confirmReplace: true,
+      confirmationFingerprint: "fp-local-1",
     });
-    api.getPluginStoreOperation.mockResolvedValue({
-      ...waiting,
-      status: "CANCELLED",
-      error: "已取消替换，未做任何更改",
-      message: "已取消替换，未做任何更改",
+    expect(wrapper.vm.confirmDialogVisible).toBe(false);
+    expect(wrapper.vm.operation.status).toBe("COMPLETED");
+    wrapper.unmount();
+  });
+
+  it("确认时后端发现现有状态变化则展示错误并保留重试入口", async () => {
+    api.getPluginStoreInstallPlan.mockResolvedValue({
+      action: "REPLACES",
+      asset: ASSETS[0],
+      existing: {
+        pluginId: "plugin-demo",
+        version: "1.0.0",
+        sourceKind: "STORE",
+        jarName: "plugin-demo-1.0.0.jar",
+      },
+      fingerprint: "fp-old",
     });
+    api.installPluginStoreAsset.mockRejectedValue(
+      new Error(
+        "检测到同 ID 已安装插件，现有状态已变化或尚未确认替换，请重新获取安装计划",
+      ),
+    );
     const wrapper = await mountView();
     await wrapper.vm.installAsset(ASSETS[0]);
     await flushPromises();
-    await wrapper.vm.cancelReplace();
+    await wrapper.vm.confirmReplace();
     await flushPromises();
-    await flushPromises();
-    expect(api.cancelPluginStoreOperation).toHaveBeenCalledWith("op2");
-    expect(wrapper.vm.operation.status).toBe("CANCELLED");
-    expect(element.messages.warning).toHaveBeenCalledWith(
-      "已取消替换，未做任何更改",
+    expect(element.messages.error).toHaveBeenCalledWith(
+      "检测到同 ID 已安装插件，现有状态已变化或尚未确认替换，请重新获取安装计划",
     );
-    expect(element.messages.success).not.toHaveBeenCalled();
+    expect(wrapper.vm.confirmDialogVisible).toBe(true);
+    expect(wrapper.vm.operation).toBeNull();
     wrapper.unmount();
   });
 
@@ -374,7 +513,7 @@ describe("插件商店页", () => {
     const installed = {
       pluginId: "plugin-demo",
       version: "2.0.0",
-      pluginName: "Demo Plugin",
+      pluginName: "Fixture Platform Plugin",
       provider: "GITHUB",
       sourceId: "s1",
       sourceName: "官方插件仓库",
@@ -407,7 +546,6 @@ describe("插件商店页", () => {
       message: "已卸载插件 plugin-demo",
     });
     const wrapper = await mountView();
-    expect(wrapper.text()).toContain("plugin-demo");
     expect(wrapper.text()).toContain("已安装商店包");
 
     await wrapper.vm.uninstallPackage(installed);
@@ -423,28 +561,31 @@ describe("插件商店页", () => {
     wrapper.unmount();
   });
 
-  it("页面刷新后恢复等待确认的操作并重新显示确认门禁", async () => {
-    const waiting = {
+  it("页面刷新后恢复进行中的安装操作并继续轮询", async () => {
+    const active = {
       id: "op-restored",
       taskId: "task-restored",
       action: "INSTALL",
-      status: "WAITING_CONFIRMATION",
+      status: "PREPARING",
       assetId: "a1",
-      progress: 50,
-      message: "等待确认替换",
-      candidate: { pluginId: "plugin-demo", version: "2.0.0" },
-      existing: {
-        pluginId: "plugin-demo",
-        version: "1.0.0",
-        sourceKind: "LOCAL",
-        jarName: "old.jar",
-      },
+      progress: 30,
+      message: "正在下载",
     };
-    api.getActivePluginStoreOperations.mockResolvedValue([waiting]);
+    api.getActivePluginStoreOperations.mockResolvedValue([active]);
+    api.getPluginStoreOperation.mockResolvedValue({
+      ...active,
+      status: "COMPLETED",
+      progress: 100,
+      message: "已安装 plugin-demo 2.0.0",
+    });
     const wrapper = await mountView();
+    await flushPromises();
+    await flushPromises();
     expect(wrapper.vm.operation.id).toBe("op-restored");
-    expect(wrapper.vm.confirmDialogVisible).toBe(true);
-    expect(wrapper.vm.operation.existing.sourceKind).toBe("LOCAL");
+    expect(wrapper.vm.operation.status).toBe("COMPLETED");
+    expect(element.messages.success).toHaveBeenCalledWith(
+      "已安装 plugin-demo 2.0.0",
+    );
     wrapper.unmount();
   });
 });

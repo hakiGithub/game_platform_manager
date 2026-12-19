@@ -18,8 +18,11 @@ public class PluginStoreProperties {
     /** 每个源一次最多收录的已发布 Release 数。 */
     private int maxReleasesPerSource = 100;
 
-    /** 等待管理员确认替换的最长秒数。 */
-    private long confirmationTimeoutSeconds = 300;
+    /** 每轮目录校验最多检查的 JAR 候选数。 */
+    private int maxInspectionCandidates = 100;
+
+    /** 单个目录校验任务同时检查和下载的候选数。 */
+    private int inspectionConcurrency = 2;
 
     /** Release 元数据 API 单次请求超时。 */
     private long apiTimeoutSeconds = 20;

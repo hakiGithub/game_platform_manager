@@ -3,6 +3,7 @@
 - 状态：Accepted
 - 日期：2026-12-20
 - 关联：[ADR-0002](0002-main-app-plugin-scope-isolation.md)、[ADR-0015](0015-multi-database-dialect-support.md)、[ADR-0022](0022-l4d2-plugin-market-unification.md)
+- 修订：[ADR-0039](0039-platform-plugin-package-admission.md) 收紧目录准入为平台插件包静态规范，并把校验改为异步任务、确认改为安装计划指纹门禁。
 
 ## 背景
 

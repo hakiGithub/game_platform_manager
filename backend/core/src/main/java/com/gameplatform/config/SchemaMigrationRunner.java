@@ -57,6 +57,8 @@ public class SchemaMigrationRunner implements InitializingBean {
         ensureSqlFileExecuted("api_token", "db/migration/V1.11__api_token.sql");
         // V1.12: 平台插件商店（ADR-0038）
         ensureSqlFileExecuted("plugin_store_source", "db/migration/V1.12__plugin_store.sql");
+        // V1.13: 平台插件包静态准入校验与缓存（ADR-0039）
+        ensureSqlFileExecuted("plugin_store_inspection", "db/migration/V1.13__plugin_store_validation.sql");
     }
 
     /**
