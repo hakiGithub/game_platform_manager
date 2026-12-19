@@ -324,3 +324,57 @@ CREATE TABLE IF NOT EXISTS api_token (
     KEY idx_api_token_is_deleted (is_deleted),
     CONSTRAINT fk_api_token_user FOREIGN KEY (user_id) REFERENCES sys_user(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- =====================================================
+-- 11. 平台插件商店（ADR-0038）
+-- =====================================================
+CREATE TABLE IF NOT EXISTS plugin_store_source (
+    id                 VARCHAR(64) PRIMARY KEY,
+    name               VARCHAR(100) NOT NULL,
+    provider           VARCHAR(16) NOT NULL,
+    repo_url           VARCHAR(500) NOT NULL,
+    repo_owner         VARCHAR(100) NOT NULL,
+    repo_name          VARCHAR(100) NOT NULL,
+    token_encrypted    TEXT,
+    enabled            INT DEFAULT 1,
+    last_success_at    BIGINT,
+    last_attempt_at    BIGINT,
+    last_error         TEXT,
+    cached_asset_count INT DEFAULT 0,
+    truncated          INT DEFAULT 0,
+    create_time        BIGINT NOT NULL,
+    update_time        BIGINT NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS plugin_store_asset (
+    id               VARCHAR(64) PRIMARY KEY,
+    source_id        VARCHAR(64) NOT NULL,
+    release_id       VARCHAR(128),
+    release_tag      VARCHAR(255),
+    release_name     TEXT,
+    prerelease       INT DEFAULT 0,
+    asset_id         VARCHAR(128),
+    asset_name       VARCHAR(500) NOT NULL,
+    size_bytes       BIGINT DEFAULT -1,
+    content_type     VARCHAR(255),
+    download_url     TEXT NOT NULL,
+    published_at     BIGINT DEFAULT 0,
+    KEY idx_plugin_store_asset_source (source_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS plugin_store_installed (
+    plugin_id        VARCHAR(100) PRIMARY KEY,
+    version          VARCHAR(64) NOT NULL,
+    plugin_name      VARCHAR(255),
+    provider         VARCHAR(16),
+    source_id        VARCHAR(64),
+    source_name      VARCHAR(100),
+    repo_url         VARCHAR(500),
+    release_tag      VARCHAR(255),
+    asset_id         VARCHAR(128),
+    asset_name       VARCHAR(500),
+    sha256           VARCHAR(64) NOT NULL,
+    jar_name         VARCHAR(255) NOT NULL,
+    installed_at     BIGINT NOT NULL,
+    installed_by     VARCHAR(50)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
