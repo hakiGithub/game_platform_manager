@@ -24,7 +24,7 @@
 
 | plugin.id | gameCode | 游戏 | 仓库位置 | 仓库类型 | 通信路线 | E2E 用例包 |
 |-----------|----------|------|---------|---------|---------|-----------|
-| `plugin-l4d2` | `l4d2` | 求生之路2 | `backend/plugin-l4d2`（主仓库内） | 主仓库子模块 | RCON 直连 | `e2e/plugins/l4d2`（28） |
+| `plugin-l4d2` | `l4d2` | 求生之路2 | `D:\program\ai\plugin-l4d2` | 独立 git 仓库（[GitHub](https://github.com/hakiGithub/plugin-l4d2)） | RCON 直连 | `e2e/plugins/l4d2`（28） |
 | `plugin-dst` | `dst` | 饥荒联机版 | `D:\program\ai\plugin-dst` | 独立 git 仓库 | tmux send-keys + 日志解析 | `e2e/plugins/dst`（8） |
 | `plugin-dnf-tw` | `dnf_tw` | DNF 台服 | `D:\program\ai\plugin-dnf-tw` | 独立 git 仓库 | 直连游戏 MySQL | `e2e/plugins/dnf_tw`（11） |
 | `plugin-sdtd` | `sdtd` | 7 Days to Die | `D:\program\ai\plugin-7dtd` | 独立 git 仓库 | 游戏自带 HTTP Web API | `e2e/plugins/sdtd`（8） |

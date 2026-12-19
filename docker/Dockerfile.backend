@@ -8,8 +8,6 @@ COPY pom.xml ./
 COPY api/pom.xml api/
 COPY plugin/pom.xml plugin/
 COPY core/pom.xml core/
-COPY plugin-l4d2/pom.xml plugin-l4d2/
-COPY plugin-l4d2/plugin-l4d2-core/pom.xml plugin-l4d2/plugin-l4d2-core/
 RUN mvn -B -q dependency:go-offline || true
 
 COPY api/ api/

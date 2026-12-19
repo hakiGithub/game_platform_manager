@@ -20,10 +20,9 @@
     <description>游戏服务器统一管理平台 - 父项目</description>
 
     <modules>
-        <module>api</module>
-        <module>plugin</module>
+        <!-- SDK reactor: api + plugin + sdk-bom, owned by game-platform-sdk-parent. -->
+        <module>sdk</module>
         <module>core</module>
-        <module>plugin-l4d2</module>
     </modules>
 
     <properties>
@@ -46,19 +45,20 @@
         <springdoc.version>2.3.0</springdoc.version>
         <jacoco.version>0.8.11</jacoco.version>
         <guava.version>33.2.1-jre</guava.version>
+        <sdk.version>1.0.0</sdk.version>
     </properties>
 
     <dependencyManagement>
         <dependencies>
             <dependency>
-                <groupId>com.gameplatform</groupId>
+                <groupId>io.github.hakigithub</groupId>
                 <artifactId>game-platform-api</artifactId>
-                <version>${project.version}</version>
+                <version>${sdk.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.gameplatform</groupId>
+                <groupId>io.github.hakigithub</groupId>
                 <artifactId>game-platform-plugin</artifactId>
-                <version>${project.version}</version>
+                <version>${sdk.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.gameplatform</groupId>

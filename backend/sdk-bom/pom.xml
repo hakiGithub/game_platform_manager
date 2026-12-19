@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.github.hakigithub</groupId>
+        <artifactId>game-platform-sdk-parent</artifactId>
+        <version>1.0.0</version>
+        <relativePath>../sdk/pom.xml</relativePath>
+    </parent>
+
+    <artifactId>game-platform-sdk-bom</artifactId>
+    <packaging>pom</packaging>
+    <name>GamePlatform Plugin SDK BOM</name>
+    <description>Bill of Materials aligning GamePlatform plugin SDK artifact versions.</description>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>io.github.hakigithub</groupId>
+                <artifactId>game-platform-api</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.github.hakigithub</groupId>
+                <artifactId>game-platform-plugin</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+</project>

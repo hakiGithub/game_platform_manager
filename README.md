@@ -85,11 +85,12 @@ npm run dev
 
 ```
 game_platform_manager/
-├── backend/          # Spring Boot 多模块后端与插件工程
-│   ├── api/           # API DTO / VO 契约
+├── backend/          # Spring Boot 多模块后端
+│   ├── api/           # 插件 SDK API 契约（随 Maven Central 发布）
 │   ├── core/          # 主应用、控制器、服务与数据库访问
-│   ├── plugin/        # PF4J 插件 SDK
-│   └── plugin-l4d2/   # L4D2 插件及其前端
+│   ├── plugin/        # PF4J 插件 SDK（扩展点与宿主 SPI）
+│   ├── sdk/           # SDK 独立发布父 POM（Central 签名/发布配置）
+│   └── sdk-bom/       # SDK 版本对齐 BOM
 ├── frontend/          # Vue 3 + Vite 主前端
 ├── docs/              # 项目文档（分层组织）
 │   └── plugin-development/  # 插件开发指南（开源标准文档：README + reference + examples）
@@ -97,6 +98,9 @@ game_platform_manager/
 ├── .trae/skills/      # AI 辅助技能副本（插件开发等，权威文档见 docs/plugin-development/）
 └── AGENTS.md          # AI Agent 协作指南
 ```
+
+`plugin-l4d2` 已拆为独立仓库 [hakiGithub/plugin-l4d2](https://github.com/hakiGithub/plugin-l4d2)，源码不再位于本仓库。
+插件 SDK 发布坐标见 [backend/sdk/README.md](backend/sdk/README.md)。
 
 ## 文档导航
 

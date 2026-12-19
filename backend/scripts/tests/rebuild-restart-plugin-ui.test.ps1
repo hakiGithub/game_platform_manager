@@ -14,7 +14,7 @@ if ($content -notmatch 'function Build-PluginFrontend') {
 }
 
 $frontendBuild = $content.IndexOf('Build-PluginFrontend')
-$pluginPackage = $content.IndexOf('mvn clean package -pl plugin-l4d2/plugin-l4d2-core')
+$pluginPackage = $content.IndexOf('mvn -f $PLUGIN_L4D2_REPO\pom.xml clean package -pl plugin-l4d2-core')
 if ($frontendBuild -lt 0 -or $pluginPackage -lt 0 -or $frontendBuild -gt $pluginPackage) {
     throw 'rebuild-restart.ps1 必须在打包插件 JAR 前构建插件前端'
 }

@@ -1,12 +1,12 @@
 # 05 - 插件子应用测试用例
 
-> plugin-l4d2/frontend/ 测试用例规范
+> 独立仓库 `../plugin-l4d2/frontend/` 测试用例规范
 
 ---
 
 ## 1. 现有测试用例
 
-### 1.1 单元测试（plugin-l4d2/frontend/src/）
+### 1.1 单元测试（`../plugin-l4d2/frontend/src/`）
 
 | 文件 | 测试对象 | 关键用例 |
 |------|----------|----------|

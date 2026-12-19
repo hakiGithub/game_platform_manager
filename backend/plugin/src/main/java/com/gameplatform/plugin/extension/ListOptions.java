@@ -36,6 +36,19 @@ public class ListOptions {
     /** 排序字段，默认 creation_timestamp */
     private String orderBy = "creation_timestamp";
 
+    public ListOptions() {
+    }
+
+    private ListOptions(ListOptions source) {
+        this.status = source.status;
+        this.labelSelector = new HashMap<>(source.labelSelector);
+        this.specFilters = new ArrayList<>(source.specFilters);
+        this.createdAfter = source.createdAfter;
+        this.limit = source.limit;
+        this.offset = source.offset;
+        this.orderBy = source.orderBy;
+    }
+
     public String getStatus() {
         return status;
     }
@@ -50,7 +63,7 @@ public class ListOptions {
     }
 
     public ListOptions setLabelSelector(Map<String, String> labelSelector) {
-        this.labelSelector = labelSelector;
+        this.labelSelector = labelSelector != null ? labelSelector : new HashMap<>();
         return this;
     }
 
@@ -59,7 +72,7 @@ public class ListOptions {
     }
 
     public ListOptions setSpecFilters(List<SpecFilter> specFilters) {
-        this.specFilters = specFilters;
+        this.specFilters = specFilters != null ? specFilters : new ArrayList<>();
         return this;
     }
 
@@ -148,7 +161,8 @@ public class ListOptions {
         }
 
         public ListOptions build() {
-            return opts;
+            // Build snapshots so reusing a builder cannot mutate previously built queries.
+            return new ListOptions(opts);
         }
     }
 }

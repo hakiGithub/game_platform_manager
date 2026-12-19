@@ -82,7 +82,7 @@ frontend/
 ### 插件子应用
 
 ```
-backend/plugin-l4d2/frontend/     # L4D2 插件前端
+../plugin-l4d2/frontend/          # L4D2 插件前端（独立仓库）
 ├── src/
 │   ├── api/                      # 插件 API 封装
 │   ├── components/               # 插件公共组件
@@ -109,7 +109,7 @@ backend/plugin-l4d2/frontend/     # L4D2 插件前端
 
 ### 插件子应用运行模式
 
-插件子应用（如 `plugin-l4d2/frontend`）支持两种运行模式，通过 `detectMode()` 区分：
+插件子应用（如独立仓库 `plugin-l4d2/frontend`）支持两种运行模式，通过 `detectMode()` 区分：
 
 | 模式 | 路由基座 | 说明 |
 |------|----------|------|

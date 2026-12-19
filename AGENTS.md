@@ -59,12 +59,11 @@
 ```
 game_platform_manger/
 ├── backend/                          # 后端项目 (Spring Boot 多模块)
-│   ├── api/                          # API 契约模块 (DTO/VO)
+│   ├── api/                          # SDK API 契约模块 (DTO/VO，随 SDK 发布)
 │   ├── core/                         # 核心应用模块 (启动类、控制器、服务)
-│   ├── plugin/                       # 插件 SDK 模块 (扩展点、服务接口)
-│   ├── plugin-l4d2/                  # L4D2 游戏增强插件
-│   │   ├── frontend/                 # 插件前端 (Vue 3 + Vite)
-│   │   └── plugin-l4d2-core/         # 插件核心 JAR
+│   ├── plugin/                       # SDK 扩展点/宿主 SPI 模块（随 SDK 发布）
+│   ├── sdk/                          # SDK 独立发布父 POM（Maven Central 配置）
+│   ├── sdk-bom/                      # SDK 版本对齐 BOM
 │   ├── scripts/                      # 后端重启脚本
 │   └── AGENTS.md                     # 后端开发指南
 │
@@ -101,13 +100,12 @@ game_platform_manger/
 
 ## 插件仓库分布（重要）
 
-**游戏插件不都在本仓库内。** 只有 `plugin-l4d2` 在主仓库 `backend/` 下，其余三个是
-**独立 git 仓库**，位于本仓库的**同级目录**：
+**所有游戏插件都不在本仓库内。** 四个插件均为**独立 git 仓库**，位于本仓库的**同级目录**：
 
 ```
 D:\program\ai\
 ├── game_platform_manger\          # 主平台仓库（本仓库）
-│   └── backend\plugin-l4d2\       # plugin-l4d2
+├── plugin-l4d2\                   # plugin-l4d2     （求生之路2，原 backend/plugin-l4d2）
 ├── plugin-dst\                    # plugin-dst     （饥荒联机版）
 ├── plugin-dnf-tw\                 # plugin-dnf-tw  （DNF 台服 GM 工具）
 └── plugin-7dtd\                   # plugin-sdtd    （7 Days to Die，注意 id 与目录名不同）
@@ -115,8 +113,8 @@ D:\program\ai\
 
 四个插件打包后的 jar 都进主仓库的 `backend/plugins/`（构建产物，非源码）。
 
-**完整清单见 [docs/plugins.md](docs/plugins.md)。** 搜索插件时不要只看 `backend/` ——
-2026-10-21 的能力盘点曾因此漏掉三个插件。
+**完整清单见 [docs/plugins.md](docs/plugins.md)。** 搜索插件时不要只看主仓库 `backend/`，
+四个插件源码都在同级独立仓库。
 
 ---
 
@@ -126,15 +124,16 @@ D:\program\ai\
 
 | 模块 | 职责 |
 |------|------|
-| api | DTO/VO 契约，供 core 与 plugin 共享 |
+| api | SDK API 契约（`io.github.hakigithub:game-platform-api:1.0.0`），供 core 与插件共享 |
 | core | 主应用：控制器、服务实现、数据库访问、WebSocket、Docker/SSH 交互 |
-| plugin | 插件 SDK：扩展点接口、插件框架服务、宿主能力服务接口 |
-| plugin-l4d2 | L4D2 游戏增强插件（主仓库内）：RCON、地图、SourceMod 插件管理、配置预设 |
+| plugin | 插件 SDK（`io.github.hakigithub:game-platform-plugin:1.0.0`）：扩展点、宿主能力 SPI、任务 API |
+| sdk / sdk-bom | SDK 的独立 Maven 发布父 POM 与版本对齐 BOM（不继承平台 Spring Boot 父 POM） |
 
 ### 外部插件仓库（不在本仓库内，见 [docs/plugins.md](docs/plugins.md)）
 
 | 仓库 | plugin.id | gameCode | 通信路线 |
 |------|-----------|----------|---------|
+| `../plugin-l4d2` | `plugin-l4d2` | `l4d2` | 宿主 `RconService`（Source RCON） |
 | `../plugin-dst` | `plugin-dst` | `dst` | tmux send-keys + 日志解析（DST 无 RCON） |
 | `../plugin-dnf-tw` | `plugin-dnf-tw` | `dnf_tw` | 直连游戏 MySQL |
 | `../plugin-7dtd` | `plugin-sdtd` | `sdtd` | 游戏自带 HTTP Web API |
@@ -144,7 +143,7 @@ D:\program\ai\
 | 模块 | 职责 |
 |------|------|
 | frontend | 主应用：主机、实例、游戏、系统管理、插件菜单、Wujie 微前端容器 |
-| plugin-l4d2/frontend | 插件子应用：L4D2 专属管理页面 |
+| `../plugin-l4d2/frontend` | L4D2 独立插件子应用：专属管理页面 |
 
 > 四个插件走**四条不同的通信路线**，"照着 l4d2 抄 RCON"只对 Source 引擎系成立。
 > 做新插件前先读 [docs/plugins.md](docs/plugins.md) 的"通信路线说明"。

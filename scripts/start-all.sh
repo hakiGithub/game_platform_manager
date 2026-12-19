@@ -21,7 +21,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 BACKEND_DIR="${PROJECT_DIR}/backend"
 FRONTEND_DIR="${PROJECT_DIR}/frontend"
-PLUGIN_DIR="${BACKEND_DIR}/plugin-l4d2/plugin-l4d2-core"
+# plugin-l4d2 是独立仓库：默认取主仓库的同级目录，可用 GPM_L4D2_REPO 覆盖
+PLUGIN_REPO_DIR="${GPM_L4D2_REPO:-$(cd "${PROJECT_DIR}/.." && pwd)/plugin-l4d2}"
+PLUGIN_DIR="${PLUGIN_REPO_DIR}/plugin-l4d2-core"
 
 SERVER_PORT=8080
 FRONTEND_PORT=3000
@@ -350,13 +352,13 @@ if [[ ${FRONTEND_ONLY} -eq 0 ]]; then
   fi
 
   if [[ ${SKIP_PLUGINS} -eq 0 ]]; then
-    if [[ -d "${PLUGIN_DIR}" ]]; then
-      log "打包插件 JAR 并部署..."
-      run_mvn -pl plugin-l4d2/plugin-l4d2-core -am install -DskipTests -q
+    if [[ -f "${PLUGIN_REPO_DIR}/scripts/build.sh" ]]; then
+      log "构建独立插件仓库 plugin-l4d2 并部署..."
+      bash "${PLUGIN_REPO_DIR}/scripts/build.sh" --skip-tests
       mkdir -p "${BACKEND_DIR}/plugins"
-      cp "${PLUGIN_DIR}/target/plugin-l4d2-core-1.0.0-SNAPSHOT.jar" "${BACKEND_DIR}/plugins/"
+      cp "${PLUGIN_DIR}/target/plugin-l4d2-core-1.0.0.jar" "${BACKEND_DIR}/plugins/"
     else
-      log "插件源码目录不存在，跳过插件打包"
+      log "未发现外部插件仓库 ${PLUGIN_REPO_DIR}，跳过 L4D2 插件构建（其它插件请单独部署）"
     fi
   fi
 

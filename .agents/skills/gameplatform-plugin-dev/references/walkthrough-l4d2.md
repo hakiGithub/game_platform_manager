@@ -1,8 +1,8 @@
 # 参考实现剖析（plugin-l4d2）
 
-> 对齐版本：v3.3.0（ADR-0003）｜ 权威源：`backend/plugin-l4d2/` 源码
+> 对齐版本：v3.3.0（ADR-0003）｜ 权威源：独立仓库 [hakiGithub/plugin-l4d2](https://github.com/hakiGithub/plugin-l4d2)（本地 `../plugin-l4d2/`）
 
-`plugin-l4d2` 是完整的双端插件参考实现，含两个子模块：
+`plugin-l4d2` 已拆为独立仓库，是完整的双端插件参考实现，含两个子模块：
 
 ```
 plugin-l4d2/

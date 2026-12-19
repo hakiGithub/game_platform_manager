@@ -1,4 +1,4 @@
-﻿# 后端编译 + 插件打包部署 + 启动脚本
+# 后端编译 + 插件打包部署 + 启动脚本
 #
 # 用途：当 plugin-l4d2-core 代码或后端代码变更后，一键编译、打包插件 JAR、部署并启动
 #
@@ -25,9 +25,14 @@ $SCRIPT_DIR = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $My
 if (-not $SCRIPT_DIR) { $SCRIPT_DIR = "D:\program\ai\game_platform_manger\backend\scripts" }
 $BACKEND_DIR = Split-Path -Parent $SCRIPT_DIR
 $PROJECT_DIR = Split-Path -Parent $BACKEND_DIR
-$PLUGIN_L4D2_DIR = Join-Path $BACKEND_DIR "plugin-l4d2"
-$PLUGIN_FRONTEND_DIR = Join-Path $PLUGIN_L4D2_DIR "frontend"
-$PLUGIN_CORE_DIR = Join-Path $PLUGIN_L4D2_DIR "plugin-l4d2-core"
+# plugin-l4d2 是独立仓库（默认与主仓库同级，可用 GPM_L4D2_REPO 覆盖）
+$PLUGIN_L4D2_REPO = if ($env:GPM_L4D2_REPO) {
+    [System.IO.Path]::GetFullPath($env:GPM_L4D2_REPO)
+} else {
+    Join-Path (Split-Path -Parent $PROJECT_DIR) "plugin-l4d2"
+}
+$PLUGIN_FRONTEND_DIR = Join-Path $PLUGIN_L4D2_REPO "frontend"
+$PLUGIN_CORE_DIR = Join-Path $PLUGIN_L4D2_REPO "plugin-l4d2-core"
 $PLUGINS_DIR = Join-Path $BACKEND_DIR "plugins"
 $PLUGIN_DEST_JAR = Join-Path $PLUGINS_DIR "plugin-l4d2-core-1.0.0.jar"
 
@@ -61,8 +66,8 @@ function Build-Backend {
 
     Write-LogInfo "========== [1/4] 编译后端核心模块 =========="
     Set-Location $BACKEND_DIR
-    Write-LogInfo "执行 mvn install -pl api,plugin,core -am -DskipTests -q ..."
-    & mvn install -pl api,plugin,core -am -DskipTests -q 2>&1 | Out-Null
+    Write-LogInfo "执行 mvn install -pl core -am -DskipTests -q ..."
+    & mvn install -pl core -am -DskipTests -q 2>&1 | Out-Null
     if ($LASTEXITCODE -ne 0) {
         Write-LogError "后端编译失败"
         exit 1
@@ -115,9 +120,12 @@ function Build-And-Deploy-Plugin {
     }
 
     Write-LogInfo "========== [3/4] 打包插件 JAR =========="
-    Set-Location $BACKEND_DIR
-    Write-LogInfo "执行 mvn package -pl plugin-l4d2/plugin-l4d2-core -am -DskipTests -q ..."
-    & mvn package -pl plugin-l4d2/plugin-l4d2-core -am -DskipTests -q 2>&1 | Out-Null
+    if (-not (Test-Path (Join-Path $PLUGIN_L4D2_REPO "pom.xml"))) {
+        Write-LogError "未找到独立插件仓库: $PLUGIN_L4D2_REPO（可用 GPM_L4D2_REPO 指定）"
+        exit 1
+    }
+    Write-LogInfo "执行 mvn -f $PLUGIN_L4D2_REPO\pom.xml clean package -pl plugin-l4d2-core -am -DskipTests -q ..."
+    & mvn -f (Join-Path $PLUGIN_L4D2_REPO "pom.xml") clean package -pl plugin-l4d2-core -am -DskipTests -q 2>&1 | Out-Null
     if ($LASTEXITCODE -ne 0) {
         Write-LogError "插件打包失败"
         exit 1

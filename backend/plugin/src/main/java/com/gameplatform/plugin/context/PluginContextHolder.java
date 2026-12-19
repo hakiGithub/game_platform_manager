@@ -30,7 +30,7 @@ public final class PluginContextHolder {
      * @param context 插件上下文
      */
     public static void register(PluginContext context) {
-        if (context != null && context.getPluginId() != null) {
+        if (context != null && context.getPluginId() != null && !context.getPluginId().isBlank()) {
             CONTEXT_MAP.put(context.getPluginId(), context);
         }
     }
@@ -66,6 +66,9 @@ public final class PluginContextHolder {
      * @return 插件上下文（Optional）
      */
     public static Optional<PluginContext> getByGameCode(String gameCode) {
+        if (gameCode == null) {
+            return Optional.empty();
+        }
         return CONTEXT_MAP.values().stream()
                 .filter(ctx -> gameCode.equals(ctx.getGameCode()))
                 .findFirst();

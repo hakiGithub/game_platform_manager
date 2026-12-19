@@ -130,22 +130,17 @@ public class MyGamePlugin extends Plugin {
 
 ```xml
 <project>
-    <parent>
-        <groupId>com.gameplatform</groupId>
-        <artifactId>game-platform-parent</artifactId>
-        <version>1.0.0</version>
-    </parent>
     <artifactId>plugin-mygame</artifactId>
     <packaging>jar</packaging>
     <dependencies>
-        <!-- 插件 API 模块（provided scope） -->
+        <!-- GamePlatform Plugin SDK（Maven Central，provided scope；传递包含 game-platform-api） -->
         <dependency>
-            <groupId>com.gameplatform</groupId>
+            <groupId>io.github.hakigithub</groupId>
             <artifactId>game-platform-plugin</artifactId>
-            <version>${project.version}</version>
+            <version>1.0.0</version>
             <scope>provided</scope>
         </dependency>
-        <!-- Spring 相关依赖全部 provided -->
+        <!-- PF4J / Spring / Lombok 等框架依赖全部 provided -->
     </dependencies>
 </project>
 ```
@@ -159,9 +154,20 @@ public class MyGamePlugin extends Plugin {
 
 ### 6.1 独立仓库构建（可选路径，v3.6.0）
 
-插件也可以放在平台仓库之外的独立仓库，用无 parent 的独立 pom（参考 `examples/plugin-mygame/pom.xml` 或 `backend/plugin-template/pom.xml`）。除上表规则外，额外要求（**四个坑详见 `gotchas.md` §15**）：
+插件应放在平台仓库之外的独立仓库，用无 parent 的独立 pom（参考 `examples/plugin-mygame/pom.xml`、`backend/plugin-template/pom.xml` 或 `../plugin-l4d2/pom.xml`）。SDK 已发布到 Maven Central：
 
-1. 先在平台仓库 `backend/` 下 `mvn -pl api,plugin install -DskipTests` 安装 provided 依赖到本地仓库；
+```xml
+<dependency>
+    <groupId>io.github.hakigithub</groupId>
+    <artifactId>game-platform-plugin</artifactId>
+    <version>1.0.0</version>
+    <scope>provided</scope>
+</dependency>
+```
+
+也可导入 `io.github.hakigithub:game-platform-sdk-bom:1.0.0` 统一管理版本。SDK 1.0.0 发布前的本地开发可执行 `mvn -f <平台仓库>/backend/sdk/pom.xml install -DskipTests` 安装到本地仓库。除上表规则外，额外要求（**四个坑详见 `gotchas.md` §15**）：
+
+1. 通过 Maven Central 解析 SDK；离线/未发布阶段执行 `mvn -f backend/sdk/pom.xml install -DskipTests` 安装到本地仓库；
 2. maven-compiler-plugin 必须加 `<parameters>true</parameters>`（否则子容器注入宿主服务报双候选 bean 二义性）；
 3. 自带 `lombok`（provided）——平台父 pom 的全局 lombok 不可继承；
 4. 改 pom/编译配置后 `clean package`，否则增量编译把旧 class 打进 jar。
@@ -173,4 +179,4 @@ PLUGIN_ID=plugin-{gameCode} JAR_NAME={jar文件名} \
   bash scripts/deploy-plugin.sh --skip-build --jar /path/to/plugin-{gameCode}-1.0.0.jar
 ```
 
-（deploy-plugin.sh 的构建流程绑定 plugin-l4d2 模块，外部仓库必须 `--skip-build --jar` 组合。）
+（`deploy-plugin.sh` 默认构建同级独立仓库 `../plugin-l4d2`，也可用 `PLUGIN_REPO_DIR` 指定；其他插件仓库使用 `--skip-build --jar` 组合。）

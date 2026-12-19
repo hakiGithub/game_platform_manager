@@ -1,6 +1,6 @@
 # 前端插件开发
 
-> 对齐版本：v3.3.0（ADR-0003）｜ 权威源：`backend/plugin/` + `backend/plugin-l4d2/frontend/` 源码
+> 对齐版本：v3.3.0（ADR-0003）｜ 权威源：`backend/plugin/` + 独立仓库 `../plugin-l4d2/frontend/` 源码
 
 ## 1. 前端两种运行模式
 
@@ -102,7 +102,7 @@ plugin-{gameCode}/frontend/
 
 **根因**：popper 的 flip/preventOverflow 修饰器基于 iframe 沙箱 window 尺寸判断空间（恒不可用 → 误翻转为 right/top），坐标又按错误的 offsetParent（跨 shadow 解析到宿主侧定位祖先）计算。
 
-**正确修法（运行时几何修正）**：见 `plugin-l4d2/frontend/src/utils/wujiePopperFix.ts`——App.vue 挂载时安装；监听 click/scroll/resize（capture），双 rAF 后把可见 `.el-select__popper` 改 `position: fixed` 并贴合到 `aria-expanded="true"` 输入框所属 `.el-select` rect 正下方。
+**正确修法（运行时几何修正）**：见独立仓库 `../plugin-l4d2/frontend/src/utils/wujiePopperFix.ts`——App.vue 挂载时安装；监听 click/scroll/resize（capture），双 rAF 后把可见 `.el-select__popper` 改 `position: fixed` 并贴合到 `aria-expanded="true"` 输入框所属 `.el-select` rect 正下方。
 
 **❌ 不要用的方案**（均在 Wujie 下破坏弹层开关或定位）：
 - `popper-options` 改 `strategy: 'fixed'` → 弹层无法打开（沙箱内 update 抛异常）

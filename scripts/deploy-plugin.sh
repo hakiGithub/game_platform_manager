@@ -17,6 +17,7 @@
 # 可用环境变量：
 #   PLUGIN_ID      插件 ID（默认 plugin-l4d2）
 #   JAR_NAME       插件目录中的 jar 文件名（默认 plugin-l4d2-core-1.0.0.jar）
+#   PLUGIN_REPO_DIR  独立插件仓库目录（默认主仓库同级 ../plugin-l4d2；兼容 GPM_L4D2_REPO）
 #   SERVER_PORT    后端端口（默认 8080）
 #   GPM_USER/GPM_PWD  登录账号（默认 admin/admin123）
 #
@@ -24,8 +25,9 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BACKEND_DIR="${ROOT_DIR}/backend"
-FRONTEND_DIR="${BACKEND_DIR}/plugin-l4d2/frontend"
-PLUGIN_MODULE="plugin-l4d2/plugin-l4d2-core"
+PLUGIN_REPO_DIR="${PLUGIN_REPO_DIR:-${GPM_L4D2_REPO:-$(cd "${ROOT_DIR}/.." && pwd)/plugin-l4d2}}"
+PLUGIN_CORE_DIR="${PLUGIN_REPO_DIR}/plugin-l4d2-core"
+PLUGIN_BUILD_SCRIPT="${PLUGIN_REPO_DIR}/scripts/build.sh"
 
 PLUGIN_ID="${PLUGIN_ID:-plugin-l4d2}"
 JAR_NAME="${JAR_NAME:-plugin-l4d2-core-1.0.0.jar}"
@@ -82,7 +84,7 @@ done
 log() { echo "[$(date '+%H:%M:%S')] $*"; }
 
 find_plugin_jar() {
-  local target_dir="${BACKEND_DIR}/${PLUGIN_MODULE}/target"
+  local target_dir="${PLUGIN_CORE_DIR}/target"
   local preferred="${target_dir}/${PLUGIN_JAR_STEM}.jar"
 
   if [[ -f "${preferred}" && -s "${preferred}" ]]; then
@@ -112,20 +114,19 @@ if [[ -n "${JAR_OVERRIDE}" ]]; then
   JAR_SRC="${JAR_OVERRIDE}"
   [[ -f "${JAR_SRC}" && -s "${JAR_SRC}" ]] || { echo "错误: JAR 不存在或为空 ${JAR_SRC}"; exit 1; }
 else
-  if [[ ${SKIP_BUILD} -eq 0 && ${SKIP_FRONTEND} -eq 0 ]]; then
-    log "构建插件前端..."
-    cd "${FRONTEND_DIR}"
-    [[ -d node_modules ]] || npm install
-    npm run build
-  fi
   if [[ ${SKIP_BUILD} -eq 0 ]]; then
-    log "打包插件 JAR (mvn ${PLUGIN_MODULE})..."
-    cd "${BACKEND_DIR}"
-    mvn -pl "${PLUGIN_MODULE}" -am install -DskipTests -q
+    [[ -f "${PLUGIN_BUILD_SCRIPT}" ]] \
+      || { echo "错误: 未找到独立插件仓库构建脚本 ${PLUGIN_BUILD_SCRIPT}（可用 PLUGIN_REPO_DIR 指定，或 --jar 直接部署现有 JAR）"; exit 1; }
+    log "从独立插件仓库构建 JAR: ${PLUGIN_REPO_DIR}..."
+    if [[ ${SKIP_FRONTEND} -eq 0 ]]; then
+      bash "${PLUGIN_BUILD_SCRIPT}" --skip-tests
+    else
+      bash "${PLUGIN_BUILD_SCRIPT}" --skip-frontend --skip-tests
+    fi
   fi
   JAR_SRC="$(find_plugin_jar || true)"
   [[ -n "${JAR_SRC}" && -f "${JAR_SRC}" && -s "${JAR_SRC}" ]] \
-    || { echo "错误: 未找到有效的插件 JAR（先去掉 --skip-build 或检查 target）"; exit 1; }
+    || { echo "错误: 未在 ${PLUGIN_CORE_DIR}/target 找到有效的插件 JAR（先去掉 --skip-build，或检查 PLUGIN_REPO_DIR）"; exit 1; }
 fi
 log "使用构建产物: ${JAR_SRC}"
 

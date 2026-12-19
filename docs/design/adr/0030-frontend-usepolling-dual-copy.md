@@ -6,7 +6,7 @@
 
 ## Context
 
-平台的两个前端（主应用 `frontend/`、插件子应用 `backend/plugin-l4d2/frontend/`）各自手写轮询生命周期。
+平台的两个前端（主应用 `frontend/`、独立插件仓库子应用 `../plugin-l4d2/frontend/`）各自手写轮询生命周期。
 2026-10-15 的架构评审（候选 9）盘点出 **17 个文件、20 个 `setInterval` 定时器**，每个站点都重复同一套三段样板
 （声明 `let xTimer = null` → 挂载时起表 → 卸载时清表），且已出现可见分歧：
 
@@ -60,7 +60,7 @@ ADR-0007 已确立「插件前端复制主应用产物而非跨目录共享」�
 
 ### D4 两副本共存：复制 + 靠人移植，接受扩展名差异
 
-插件侧**复制**一份实现（`backend/plugin-l4d2/frontend/src/composables/usePolling.ts`），不跨构建引用主应用源码——
+插件侧**复制**一份实现（`../plugin-l4d2/frontend/src/composables/usePolling.ts`），不跨构建引用主应用源码——
 这是 ADR-0007「复制而非共享」原则在**行为类工具**上的延伸。与 ADR-0007 的样式/token 副本相比，本条有两处差异必须显式记录：
 
 1. **副本间不是逐字复制**：主应用是 `.js`（视图层无 TS），插件侧是 `.ts`（带接口类型）。
@@ -74,7 +74,7 @@ ADR-0007 已确立「插件前端复制主应用产物而非跨目录共享」�
   轮询生命周期首次可被单测直接验证（假定时器），无需挂载视图。
 - **负面**：主应用侧改动需**手动移植**到插件副本，且因扩展名不同无法整文件复制——
   这是一条靠人记得同步的路，漂移风险高于 ADR-0007 的样式副本。
-  同步点：`frontend/src/composables/usePolling.js` ↔ `backend/plugin-l4d2/frontend/src/composables/usePolling.ts`，
+  同步点：`frontend/src/composables/usePolling.js` ↔ `../plugin-l4d2/frontend/src/composables/usePolling.ts`，
   两侧用例 `frontend/src/tests/composables/usePolling.test.js` ↔ `.../composables/usePolling.test.ts` 同理。
 - **前置假设**：模块假定「组件卸载即离开页面」。当前路由层无 `<keep-alive>`（已核实）；
   若将来引入，需补 `onDeactivated` 停 / `onActivated` 按 `enabled` 恢复。此假设已写在两副本的文件头注释中。

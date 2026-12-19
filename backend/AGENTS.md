@@ -30,7 +30,7 @@
 
 ```
 backend/
-├── api/                              # API 契约模块 (DTO/VO)
+├── api/                              # SDK API 契约模块 (DTO/VO，Maven Central 发布)
 ├── core/                             # 主应用模块
 │   └── src/main/java/com/gameplatform/
 │       ├── adapter/                  # 部署适配器
@@ -63,17 +63,19 @@ backend/
 │       ├── games/                    # 游戏元数据配置
 │       ├── mapper/                   # Mapper XML
 │       └── application.yml           # 主配置
-├── plugin/                           # 插件 SDK 模块
+├── plugin/                           # 插件 SDK 模块（扩展点/宿主 SPI，Maven Central 发布）
 │   └── src/main/java/com/gameplatform/plugin/
 │       ├── extension/                # 扩展点接口
 │       ├── context/                  # 插件上下文
 │       ├── service/                  # 宿主能力服务接口
 │       └── controller/               # 插件框架控制器
-├── plugin-l4d2/                      # L4D2 游戏增强插件
-│   ├── frontend/                     # 插件前端 (Vue 3 + Vite)
-│   └── plugin-l4d2-core/             # 插件核心 JAR
+├── sdk/                              # SDK 独立发布父 POM（Central 元数据/签名/上传）
+├── sdk-bom/                          # SDK 版本对齐 BOM
 └── scripts/                          # 重启脚本
 ```
+
+> `plugin-l4d2` 已拆分到独立仓库 `../plugin-l4d2`（`https://github.com/hakiGithub/plugin-l4d2`），
+> 不再作为 `backend/` 的 Maven 模块构建。
 
 ---
 
@@ -520,7 +522,7 @@ backend/
 │           ├── PluginManifestVO.java          # 插件清单VO
 │           └── PluginStatusVO.java            # 插件状态VO
 │
-└── plugin-l4d2/                   # L4D2 插件示例
+└── ../plugin-l4d2/                # L4D2 插件示例（独立仓库，不再是 backend 子目录）
     ├── pom.xml
     └── src/main/
         ├── java/com/gameplatform/plugin/l4d2/
@@ -892,12 +894,14 @@ extensionClient.delete(AdminResource.class, name);
 ### 编译命令
 
 ```bash
-# 编译插件
-cd backend
-mvn clean package -pl plugin-l4d2 -am -DskipTests
+# 编译独立仓库插件（SDK 从 Maven Central 获取；本地开发先安装 backend/sdk）
+mvn -B -f ../plugin-l4d2/pom.xml -pl plugin-l4d2-core -am clean package
+
+# 或使用插件仓库自带构建脚本（含前端）
+bash ../plugin-l4d2/scripts/build.sh
 
 # 生成的 JAR 文件
-# plugin-l4d2/target/plugin-l4d2-1.0.0.jar
+# ../plugin-l4d2/plugin-l4d2-core/target/plugin-l4d2-core-1.0.0.jar
 ```
 
 ### 部署步骤
@@ -1118,8 +1122,14 @@ mvn test
 # 跳过测试打包
 mvn clean package -DskipTests
 
-# package 阶段同时产出 -sources.jar 与 -javadoc.jar（各 jar 模块通用，
-# 部署分发时源码与文档可随 jar 一起提供；plugin-l4d2-core 的 sources jar 已排除大体积资源）
+# 仅构建/测试 SDK 发布物（api + plugin + sdk-bom）
+mvn -B -f sdk/pom.xml clean verify
+
+# 安装 SDK 到本地仓库（本地插件开发 / 发布前）
+mvn -B -f sdk/pom.xml clean install
+
+# 发布 SDK 到 Maven Central（需 ~/.m2/settings.xml 的 central token、GPG 私钥与口令）
+mvn -B -f sdk/pom.xml -Prelease clean deploy
 
 # 代码覆盖率
 mvn jacoco:report

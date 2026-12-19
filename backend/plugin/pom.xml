@@ -6,35 +6,44 @@
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
-        <groupId>com.gameplatform</groupId>
-        <artifactId>game-platform-parent</artifactId>
-        <version>1.0.0-SNAPSHOT</version>
+        <groupId>io.github.hakigithub</groupId>
+        <artifactId>game-platform-sdk-parent</artifactId>
+        <version>1.0.0</version>
+        <relativePath>../sdk/pom.xml</relativePath>
     </parent>
 
     <artifactId>game-platform-plugin</artifactId>
     <packaging>jar</packaging>
-    <name>Game Platform Plugin</name>
-    <description>游戏服务器统一管理平台 - 插件扩展点模块</description>
+    <name>GamePlatform Plugin SDK</name>
+    <description>Extension points, host service SPIs, task APIs and runtime contracts for GamePlatform plugins.</description>
 
     <dependencies>
+        <!-- API contracts are transitively available from the SDK artifact. -->
         <dependency>
-            <groupId>com.gameplatform</groupId>
+            <groupId>io.github.hakigithub</groupId>
             <artifactId>game-platform-api</artifactId>
         </dependency>
+
+        <!-- PF4J is supplied by the host at runtime; keep it out of consumer dependency graphs. -->
         <dependency>
             <groupId>org.pf4j</groupId>
             <artifactId>pf4j</artifactId>
+            <scope>provided</scope>
         </dependency>
-        <dependency>
-            <groupId>com.fasterxml.jackson.core</groupId>
-            <artifactId>jackson-databind</artifactId>
-        </dependency>
-        <!-- Spring Web（仅提供 MultipartFile 接口，运行时由宿主提供） -->
+
+        <!-- Only MultipartFile is referenced; Spring is supplied by the host runtime. -->
         <dependency>
             <groupId>org.springframework</groupId>
             <artifactId>spring-web</artifactId>
             <scope>provided</scope>
         </dependency>
+
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
+
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>

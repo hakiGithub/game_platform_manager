@@ -1,5 +1,7 @@
 package com.gameplatform.plugin.task;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -17,14 +19,18 @@ public class TaskPayload {
     private final Map<String, Object> data;
 
     public TaskPayload(Map<String, Object> data) {
-        this.data = data != null ? data : Map.of();
+        // Defensive, read-only snapshot: callers may keep mutating their input map, and
+        // serialized payloads can legitimately contain null values (Map.copyOf rejects them).
+        this.data = data == null || data.isEmpty()
+                ? Collections.emptyMap()
+                : Collections.unmodifiableMap(new LinkedHashMap<>(data));
     }
 
     /**
      * 获取原始数据 Map（只读视图）
      */
     public Map<String, Object> asMap() {
-        return Map.copyOf(data);
+        return data;
     }
 
     /**

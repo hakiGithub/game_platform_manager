@@ -163,7 +163,7 @@
   - **引入**：ADR-0007
 
 - **插件前端（plugin frontend）**
-  - **定义**：随插件 JAR 分发的 Vue 子应用（如 `plugin-l4d2/frontend`），经 Wujie 嵌入宿主 `/plugin/{gameCode}/ui/` 运行；本地开发用 Vite dev 模式。样式与 token 由插件自管（ADR-0002/0007）。
+  - **定义**：随插件 JAR 分发的 Vue 子应用（如独立仓库 `../plugin-l4d2/frontend`），经 Wujie 嵌入宿主 `/plugin/{gameCode}/ui/` 运行；本地开发用 Vite dev 模式。样式与 token 由插件自管（ADR-0002/0007）。
   - **_Avoid_**: standalone 前端（已废弃，ADR-0003）
   - **引入**：ADR-0007
 

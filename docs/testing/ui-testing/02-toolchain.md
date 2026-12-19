@@ -77,11 +77,11 @@ npx vitest --ui
 
 ---
 
-## 3. 插件子应用（plugin-l4d2/frontend/）
+## 3. 插件子应用（独立仓库 `../plugin-l4d2/frontend/`）
 
 ### 3.1 配置文件
 
-**`backend/plugin-l4d2/frontend/vitest.config.ts`**
+**`../plugin-l4d2/frontend/vitest.config.ts`**
 
 ```typescript
 import { defineConfig } from 'vitest/config'
@@ -109,7 +109,7 @@ export default defineConfig({
 ### 3.2 运行命令
 
 ```bash
-cd backend/plugin-l4d2/frontend
+cd ../plugin-l4d2/frontend
 
 # 运行所有测试
 npx vitest run
@@ -225,13 +225,13 @@ cd frontend && npm run dev
 ### 5.4 插件子应用（手动启动 + 插件打包）
 ```bash
 # 1. 安装依赖
-cd backend/plugin-l4d2/frontend && npm install
+cd ../plugin-l4d2/frontend && npm install
 
 # 2. 打包插件 JAR（独立终端）
-cd ../../../backend && mvn clean package -pl plugin-l4d2/plugin-l4d2-core -DskipTests
+cd .. && mvn clean package -pl plugin-l4d2-core -DskipTests
 
 # 3. 部署 JAR 到 plugins 目录
-Copy-Item plugin-l4d2/plugin-l4d2-core/target/plugin-l4d2-core-1.0.0.jar plugins/ -Force
+Copy-Item plugin-l4d2-core/target/plugin-l4d2-core-1.0.0.jar ../game_platform_manger/backend/plugins/ -Force
 
 # 4. 启动后端（首次启动会自动加载 plugins 目录下的插件）
 mvn spring-boot:run -pl core
@@ -313,7 +313,7 @@ pwsh -NoProfile -File scripts\verify-deployment.ps1
 | 6 | 仅重启后端（跳过插件打包） | `cd backend; .\scripts\rebuild-restart.ps1 -SkipPlugins` | 仅修改后端 Java 代码 |
 | 7 | 仅重启前端 | `cd frontend; .\scripts\rebuild-restart.ps1` | 修改前端代码后强制重启 Vite |
 | 8 | 指定前端端口 | `cd frontend; .\scripts\rebuild-restart.ps1 -Port 3001` | 3000 端口被占用 |
-| 9 | 仅打包插件（不重启） | `cd backend; mvn clean package -pl plugin-l4d2/plugin-l4d2-core -DskipTests` | 手动验证插件 JAR 构建 |
+| 9 | 仅打包插件（不重启） | `cd ../plugin-l4d2; mvn clean package -pl plugin-l4d2-core -DskipTests` | 手动验证插件 JAR 构建 |
 
 #### 5.6.3 操作流程示例
 

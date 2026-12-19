@@ -1810,7 +1810,7 @@ Content-Disposition: attachment; filename="PalWorldSettings.ini"
 - **插件开发完整指南**：[`.trae/skills/gameplatform-plugin-dev/SKILL.md`](../../.trae/skills/gameplatform-plugin-dev/SKILL.md)
 - **架构文档（插件框架）**：[`docs/architecture/ARCHITECTURE.md`](../architecture/ARCHITECTURE.md)
 - **ADR-0001：插件菜单归属与 `getMenus()` 扩展点**：[`docs/design/adr/0001-plugin-menu-ownership.md`](../design/adr/0001-plugin-menu-ownership.md)
-- **参考实现**：`backend/plugin-l4d2/`（L4D2 增强插件）、`examples/plugin-mygame/`（最小示例）
+- **参考实现**：独立仓库 [hakiGithub/plugin-l4d2](https://github.com/hakiGithub/plugin-l4d2)（本地 `../plugin-l4d2/`，L4D2 增强插件）、`examples/plugin-mygame/`（最小示例）
 
 ---
 

@@ -18,11 +18,11 @@
 
     <dependencies>
         <dependency>
-            <groupId>com.gameplatform</groupId>
+            <groupId>io.github.hakigithub</groupId>
             <artifactId>game-platform-api</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.gameplatform</groupId>
+            <groupId>io.github.hakigithub</groupId>
             <artifactId>game-platform-plugin</artifactId>
         </dependency>
         <dependency>

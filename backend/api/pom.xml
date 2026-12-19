@@ -6,33 +6,30 @@
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
-        <groupId>com.gameplatform</groupId>
-        <artifactId>game-platform-parent</artifactId>
-        <version>1.0.0-SNAPSHOT</version>
+        <groupId>io.github.hakigithub</groupId>
+        <artifactId>game-platform-sdk-parent</artifactId>
+        <version>1.0.0</version>
+        <relativePath>../sdk/pom.xml</relativePath>
     </parent>
 
     <artifactId>game-platform-api</artifactId>
     <packaging>jar</packaging>
-    <name>Game Platform API</name>
-    <description>游戏服务器统一管理平台 - API 接口定义模块</description>
+    <name>GamePlatform Plugin API</name>
+    <description>Shared host/plugin DTOs, views and API contracts for GamePlatform plugins.</description>
 
     <dependencies>
         <dependency>
-            <groupId>com.fasterxml.jackson.core</groupId>
-            <artifactId>jackson-databind</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.fasterxml.jackson.datatype</groupId>
-            <artifactId>jackson-datatype-jsr310</artifactId>
-        </dependency>
-        <dependency>
             <groupId>io.swagger.core.v3</groupId>
             <artifactId>swagger-annotations</artifactId>
-            <version>2.2.20</version>
         </dependency>
         <dependency>
             <groupId>jakarta.validation</groupId>
             <artifactId>jakarta.validation-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
         </dependency>
     </dependencies>
 

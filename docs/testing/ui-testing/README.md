@@ -12,7 +12,7 @@
 | 02 | [工具链与环境](./02-toolchain.md) | Vitest / Vue Test Utils / Playwright / happy-dom 配置与运行 |
 | 03 | [测试金字塔](./03-test-pyramid.md) | 单元 → 组件 → 集成 → E2E 的金字塔结构与比例 |
 | 04 | [主应用测试用例](./04-main-app-cases.md) | 主应用前端（frontend/）的视图、组件、Store 用例 |
-| 05 | [插件子应用测试用例](./05-plugin-subapp-cases.md) | plugin-l4d2/frontend/ 的页面与工具用例 |
+| 05 | [插件子应用测试用例](./05-plugin-subapp-cases.md) | 独立仓库 `../plugin-l4d2/frontend/` 的页面与工具用例 |
 | 06 | [Wujie 微前端集成测试](./06-wujie-integration-cases.md) | 主应用与插件子应用通信、菜单、路由集成 |
 | 07 | [E2E 验证清单](./07-e2e-checklist.md) | 手动/半自动 E2E 验收清单（按业务场景） |
 | 08 | [CI 集成与自动化](./08-ci-integration.md) | GitHub Actions / Jenkins 配置、覆盖率门槛 |
@@ -102,7 +102,7 @@
 
 | 维度 | 状态 | 备注 |
 |------|------|------|
-| 单元测试 | ✅ 已有 | 主应用 frontend/src/tests/、插件 backend/plugin-l4d2/frontend/src/ |
+| 单元测试 | ✅ 已有 | 主应用 frontend/src/tests/、插件独立仓库 `../plugin-l4d2/frontend/src/` |
 | 组件测试 | ✅ 已有 | 覆盖 BackupForm、PluginContainer 等关键组件 |
 | E2E 测试 | ✅ 已有 | 基于 Playwright 的页面遍历与回归验证 |
 | 视觉回归 | ✅ 已有 | 通过 Playwright screenshot 进行 UI Audit 与回归对比 |

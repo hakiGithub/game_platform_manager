@@ -66,7 +66,7 @@ fi
 
 # ========== 0. 预检 ==========
 command -v curl >/dev/null || { echo "缺少 curl"; exit 1; }
-if [[ ! -f "$REPO_DIR/backend/plugins/plugin-l4d2-core-1.0.0-SNAPSHOT.jar" ]]; then
+if ! compgen -G "$REPO_DIR/backend/plugins/plugin-l4d2-core*.jar" > /dev/null; then
   log "警告: backend/plugins/ 下未发现 l4d2 插件 jar，部署后插件列表将为空"
 fi
 

@@ -5,7 +5,7 @@
 .DESCRIPTION
     一键编译并重启整个项目：
       1. 编译后端 core 模块 + 生成 classpath
-      2. 打包 plugin-l4d2-core JAR 并部署到 backend/plugins/
+      2. 从同级独立仓库 plugin-l4d2 打包 JAR 并部署到 backend/plugins/（仓库不存在则跳过）
       3. 停止旧后端进程并启动新后端
       4. 停止旧前端进程并启动新前端 (Vite)
     适用于修改后端 / 插件 / 前端后的快速部署验证。

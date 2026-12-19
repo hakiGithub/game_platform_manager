@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     Game Platform Manager - 编译并重启后端脚本 (Windows PowerShell)
 
@@ -65,10 +65,16 @@ $script:LAUNCHER_PID_FILE = Join-Path $LOG_DIR "$APP_NAME.launcher.pid"
 
 # 插件目录
 $script:PLUGINS_DIR = Join-Path $BACKEND_DIR "plugins"
-$script:PLUGIN_L4D2_DIR = Join-Path $BACKEND_DIR "plugin-l4d2\plugin-l4d2-core"
-$script:PLUGIN_L4D2_FRONTEND_DIR = Join-Path $BACKEND_DIR "plugin-l4d2\frontend"
+# plugin-l4d2 已拆为同级独立仓库（默认 ..\plugin-l4d2），可用 GPM_L4D2_REPO 覆盖
+$script:PLUGIN_L4D2_REPO = if ($env:GPM_L4D2_REPO) {
+    [System.IO.Path]::GetFullPath($env:GPM_L4D2_REPO)
+} else {
+    Join-Path (Split-Path -Parent $BACKEND_DIR) "plugin-l4d2"
+}
+$script:PLUGIN_L4D2_DIR = Join-Path $PLUGIN_L4D2_REPO "plugin-l4d2-core"
+$script:PLUGIN_L4D2_FRONTEND_DIR = Join-Path $PLUGIN_L4D2_REPO "frontend"
 $script:PLUGIN_L4D2_UI_DIR = Join-Path $PLUGIN_L4D2_DIR "src\main\resources\ui"
-# 插件 JAR 名带版本，随父 POM 版本变化（当前 SNAPSHOT），用通配符动态匹配
+# 插件 JAR 名带版本，用通配符动态匹配独立仓库产物
 $script:PLUGIN_L4D2_JAR_GLOB = Join-Path $PLUGIN_L4D2_DIR "target\plugin-l4d2-core*.jar"
 
 # 数据库路径（默认：项目目录下，绕过 TRAE 沙箱限制）
@@ -293,10 +299,10 @@ function Build-Plugins {
     Build-PluginFrontend
     Set-Location $BACKEND_DIR
 
-    # 打包 plugin-l4d2-core（跳过测试以加速）。必须带 -am，确保 plugin SDK 与本模块
-    # 一起编译；-SkipCompile 时本地仓库可能还是旧 SDK，否则新增 builder 字段会编译失败。
-    Write-LogInfo "执行 mvn clean package -pl plugin-l4d2/plugin-l4d2-core -am -DskipTests -q ..."
-    $mvnResult = & mvn clean package -pl plugin-l4d2/plugin-l4d2-core -am -DskipTests -q 2>&1
+    # 在独立仓库构建 plugin-l4d2-core；SDK 来自 Maven Central，本地开发由
+    # backend/sdk 的 install 产物覆盖。不要回到主仓库 backend 目录找插件模块。
+    Write-LogInfo "执行 mvn -f $PLUGIN_L4D2_REPO\pom.xml clean package -pl plugin-l4d2-core -am -DskipTests -q ..."
+    $mvnResult = & mvn -f (Join-Path $PLUGIN_L4D2_REPO "pom.xml") clean package -pl plugin-l4d2-core -am -DskipTests -q 2>&1
     $mvnExitCode = $LASTEXITCODE
 
     if ($mvnExitCode -ne 0) {

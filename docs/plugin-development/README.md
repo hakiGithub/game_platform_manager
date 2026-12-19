@@ -34,6 +34,7 @@ GamePlatform 是一个面向游戏服务器运维的轻量级管理后台。平�
 | [reference/sdk-reference.md](reference/sdk-reference.md) | 扩展点、`ExtensionClient`、宿主服务面、`PluginManifestVO`、`PluginConstants` 接口签名速查 | 编码时查阅方法签名 |
 | [reference/gotchas.md](reference/gotchas.md) | 菜单机制陷阱（ADR-0001）、范围隔离规约（ADR-0002）、路径对齐、异常层级、文件路径安全、任务约束、子容器静默失败、无 RCON 控制台通道 | 排查非显而易见的问题 |
 | [CHANGELOG.md](CHANGELOG.md) | 版本与维护约定、历史快照、Changelog | 查阅版本演进、维护文档 |
+| [SDK 发布说明](../../backend/sdk/README.md) | Maven Central 坐标、BOM、依赖边界、构建与发布流程 | 在独立仓库中依赖 SDK 或发布新版本 |
 
 ---
 
@@ -214,11 +215,11 @@ GamePlatform 是一个面向游戏服务器运维的轻量级管理后台。平�
 3. 前端：`cd frontend && npm install && npm run build`（产物自动输出到后端 `ui/`）。
 4. 开发模式：`npm run dev`（端口 3100，proxy 转发 `/api` 到主应用 8080）。
 
-### 完整参考实现（`backend/plugin-l4d2/`）
+### 完整参考实现（独立仓库 `../plugin-l4d2/`）
 
-`backend/plugin-l4d2/` 是完整双端参考实现（core / frontend 两件套），含 20 项菜单、爬虫、RCON、地图、SourceMod 插件管理等完整能力。开发新插件时对照其 `L4D2Extension`、`L4D2Plugin`、`plugin.properties`、`extension/` 资源类、`frontend/src/router/index.ts`。完整剖析见 [reference/walkthrough-l4d2.md](reference/walkthrough-l4d2.md)。
+`plugin-l4d2` 已拆分为独立仓库 [hakiGithub/plugin-l4d2](https://github.com/hakiGithub/plugin-l4d2)，本地默认位于主仓库同级 `../plugin-l4d2/`，是完整双端参考实现（core / frontend 两件套），含 20 项菜单、爬虫、RCON、地图、SourceMod 插件管理等完整能力。开发新插件时对照其 `L4D2Extension`、`L4D2Plugin`、`plugin.properties`、`extension/` 资源类、`frontend/src/router/index.ts`。完整剖析见 [reference/walkthrough-l4d2.md](reference/walkthrough-l4d2.md)。
 
-> 外部项目无法读取 `backend/plugin-l4d2/` 源码时，以 `examples/plugin-mygame/` 为起点，按需参考 [reference/](reference/) 文档扩展能力。
+> 外部插件项目可直接依赖 Maven Central 的 `io.github.hakigithub:game-platform-plugin:1.0.0`（详见 [backend/sdk/README.md](../../backend/sdk/README.md)）；以 `examples/plugin-mygame/` 或独立仓库 `plugin-l4d2` 为起点，按需参考 [reference/](reference/) 扩展能力。
 
 ---
 
