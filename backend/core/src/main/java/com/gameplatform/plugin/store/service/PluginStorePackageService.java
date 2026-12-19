@@ -11,6 +11,7 @@ import com.gameplatform.plugin.store.model.PluginStoreModels.ExistingSnapshot;
 import com.gameplatform.plugin.store.model.PluginStoreModels.FileJournal;
 import com.gameplatform.plugin.store.model.PluginStoreModels.InstalledPackage;
 import com.gameplatform.plugin.store.model.PluginStoreModels.InstalledView;
+import com.gameplatform.plugin.store.model.PluginStoreModels.InstallPlan;
 import com.gameplatform.plugin.store.model.PluginStoreModels.Source;
 import com.gameplatform.plugin.store.model.PluginStoreOperation;
 import com.gameplatform.plugin.store.repository.PluginStoreRepository;
@@ -88,14 +89,37 @@ public class PluginStorePackageService {
         return result;
     }
 
-    public synchronized PluginStoreOperation submitInstall(String assetId, String username) {
+    /**
+     * 只读安装计划：依据有效目录中已解析的插件身份与当前运行时/台账计算 NEW 或 REPLACES。
+     */
+    public InstallPlan getInstallPlan(String assetId) {
         Asset asset = repository.findAsset(assetId)
                 .orElseThrow(() -> new PluginStoreException("资产不存在或目录已刷新，请重新选择"));
+        ExistingState current = inspectExistingLocked(asset.pluginId(), asset.pluginVersion());
+        ExistingSnapshot existing = current == null ? null : current.snapshot();
+        String fingerprint = snapshotFingerprint(existing);
+        return new InstallPlan(existing == null ? "NEW" : "REPLACES", asset, existing, fingerprint);
+    }
+
+    public synchronized PluginStoreOperation submitInstall(String assetId, boolean confirmReplace,
+                                                           String confirmationFingerprint, String username) {
+        Asset asset = repository.findAsset(assetId)
+                .orElseThrow(() -> new PluginStoreException("资产不存在或目录已刷新，请重新选择"));
+        ExistingState current = inspectExistingLocked(asset.pluginId(), asset.pluginVersion());
+        String currentFingerprint = snapshotFingerprint(current == null ? null : current.snapshot());
+        if (current != null) {
+            if (!confirmReplace || confirmationFingerprint == null
+                    || !currentFingerprint.equals(confirmationFingerprint)) {
+                throw new PluginStoreException("检测到同 ID 已安装插件，现有状态已变化或尚未确认替换，请重新获取安装计划");
+            }
+        } else if (confirmationFingerprint != null && !"NONE".equals(confirmationFingerprint)) {
+            throw new PluginStoreException("现有插件状态已变化，请重新获取安装计划");
+        }
         PluginStoreOperation existing = operationRegistry.findActiveInstall(assetId);
         if (existing != null) {
             return existing;
         }
-        PluginStoreOperation operation = operationRegistry.createInstall(assetId);
+        PluginStoreOperation operation = operationRegistry.createInstall(assetId, currentFingerprint);
         operation.markInstalledBy(username);
         try {
             String taskId = taskService.submit(TaskSubmitRequest.builder()
@@ -141,35 +165,6 @@ public class PluginStorePackageService {
         }
     }
 
-    public PluginStoreOperation confirm(String operationId) {
-        PluginStoreOperation op = operationRegistry.require(operationId);
-        if (op.getAction() != PluginStoreOperation.Action.INSTALL) {
-            throw new PluginStoreException("只有安装替换操作需要确认");
-        }
-        if (op.getStatus() == PluginStoreOperation.Status.APPLYING
-                || op.getStatus() == PluginStoreOperation.Status.COMPLETED) {
-            return op;
-        }
-        if (op.getStatus() != PluginStoreOperation.Status.WAITING_CONFIRMATION) {
-            throw new PluginStoreException("当前操作不在等待确认状态");
-        }
-        op.getConfirmation().complete(true);
-        return op;
-    }
-
-    public PluginStoreOperation cancel(String operationId) {
-        PluginStoreOperation op = operationRegistry.require(operationId);
-        if (op.getStatus() == PluginStoreOperation.Status.WAITING_CONFIRMATION
-                && !op.getConfirmation().isDone()) {
-            op.requestCancel();
-            return op;
-        }
-        if (op.getStatus() == PluginStoreOperation.Status.CANCELLED) {
-            return op;
-        }
-        throw new PluginStoreException("只有等待确认的替换操作可以取消");
-    }
-
     public void executeInstall(String operationId, TaskContext context) {
         PluginStoreOperation op = operationRegistry.require(operationId);
         Path stagingDir = paths.stagingRoot().resolve(operationId).normalize();
@@ -202,20 +197,22 @@ public class PluginStorePackageService {
                 }
                 op.progress(Math.max(1, percent), "正在下载 " + asset.assetName());
                 context.reportProgress(Math.max(1, percent), "下载资产 " + formatSize(received));
-                if (context.isCancelled()) {
-                    op.requestCancel();
-                }
-            }, () -> context.isCancelled() || op.getCancelled().get());
+            }, () -> context.isCancelled() || context.isTimeout());
             moveReplace(partFile, candidateFile);
             if (context.isCancelled()) {
                 throw new OperationCancelledException("操作已取消");
             }
 
-            op.progress(46, "正在校验 PF4J 描述符与 JAR 摘要");
-            context.reportProgress(46, "校验 JAR 描述符");
+            op.progress(46, "正在复核平台插件包规范与目录摘要");
+            context.reportProgress(46, "复核平台插件包静态规范");
             CandidateJar candidate = jarInspector.inspect(candidateFile);
             if (candidate.size() > properties.getMaxArtifactSize()) {
                 throw new PluginStoreException("JAR 资产超过大小上限");
+            }
+            if (!candidate.pluginId().equals(asset.pluginId())
+                    || !candidate.version().equals(asset.pluginVersion())
+                    || !candidate.sha256().equals(asset.sha256())) {
+                throw new PluginStoreException("JAR 内容与目录校验结果不一致，请刷新插件源并重新确认安装");
             }
             op.candidate(candidate);
             op.progress(49, "正在校验依赖约束");
@@ -223,7 +220,7 @@ public class PluginStorePackageService {
             context.log("JAR 校验通过: pluginId=" + candidate.pluginId() + ", version=" + candidate.version()
                     + ", sha256=" + candidate.sha256());
 
-            InstalledPackage installed = installWithConfirmation(op, context, asset, source, candidate);
+            InstalledPackage installed = installWithExpectedFingerprint(op, context, asset, source, candidate);
             context.log("插件 " + installed.pluginId() + " " + installed.version() + " 安装完成");
             op.complete("已安装 " + installed.pluginId() + " " + installed.version());
             context.reportProgress(100, "安装完成");
@@ -232,6 +229,12 @@ public class PluginStorePackageService {
             context.log("WARN", e.getMessage());
             throw e;
         } catch (PluginStoreException e) {
+            if (context.isCancelled()) {
+                String cancelled = "操作已取消，未完成插件变更";
+                op.markCancelled(cancelled);
+                context.log("WARN", cancelled);
+                throw new OperationCancelledException(cancelled);
+            }
             op.fail(e.getMessage());
             context.log("ERROR", e.getMessage());
             throw e;
@@ -272,70 +275,19 @@ public class PluginStorePackageService {
         }
     }
 
-    private InstalledPackage installWithConfirmation(PluginStoreOperation op, TaskContext context, Asset asset,
-                                                     Source source, CandidateJar candidate) {
-        boolean mustWait = false;
-        while (true) {
-            ExistingState current;
-            mutationLock.lock();
-            try {
-                current = inspectExistingLocked(candidate);
-                ExistingSnapshot captured = op.getExisting();
-                if (current != null) {
-                    if (captured == null) {
-                        op.waitForConfirmation(current.snapshot());
-                        context.reportProgress(50, "等待确认替换现有插件");
-                        context.log("候选 " + candidate.pluginId() + " " + candidate.version()
-                                + " 将替换现有 " + current.snapshot().version() + "，等待管理员确认");
-                        mustWait = true;
-                    } else if (!captured.equals(current.snapshot())) {
-                        throw new PluginStoreException("现有插件状态已变化，请重新发起安装确认");
-                    } else {
-                        return applyInstallLocked(op, context, asset, source, candidate, current);
-                    }
-                } else {
-                    if (captured != null) {
-                        throw new PluginStoreException("现有插件状态已变化，请重新发起安装确认");
-                    }
-                    return applyInstallLocked(op, context, asset, source, candidate, null);
-                }
-            } finally {
-                mutationLock.unlock();
+    private InstalledPackage installWithExpectedFingerprint(PluginStoreOperation op, TaskContext context,
+                                                            Asset asset, Source source, CandidateJar candidate) {
+        mutationLock.lock();
+        try {
+            ExistingState current = inspectExistingLocked(candidate.pluginId(), candidate.version());
+            String fingerprint = snapshotFingerprint(current == null ? null : current.snapshot());
+            if (!fingerprint.equals(op.getExpectedFingerprint())) {
+                throw new PluginStoreException("现有插件状态已变化，请刷新插件商店并重新确认安装");
             }
-
-            if (mustWait) {
-                awaitConfirmation(op, context);
-                mustWait = false;
-            }
+            return applyInstallLocked(op, context, asset, source, candidate, current);
+        } finally {
+            mutationLock.unlock();
         }
-    }
-
-    private void awaitConfirmation(PluginStoreOperation op, TaskContext context) {
-        long deadline = System.currentTimeMillis() + Math.max(1, properties.getConfirmationTimeoutSeconds()) * 1000L;
-        CompletableFuture<Boolean> future = op.getConfirmation();
-        while (System.currentTimeMillis() < deadline) {
-            try {
-                Boolean confirmed = future.get(500, TimeUnit.MILLISECONDS);
-                if (Boolean.TRUE.equals(confirmed)) {
-                    return;
-                }
-                throw new OperationCancelledException(op.getCancelled().get()
-                        ? "已取消替换，未做任何更改" : "等待确认超时，未做任何更改");
-            } catch (TimeoutException e) {
-                if (context.isCancelled() || context.isTimeout()) {
-                    op.requestCancel();
-                    throw new OperationCancelledException("已取消替换，未做任何更改");
-                }
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                op.requestCancel();
-                throw new OperationCancelledException("已取消替换，未做任何更改");
-            } catch (ExecutionException e) {
-                throw new PluginStoreException("等待确认失败");
-            }
-        }
-        op.requestCancel();
-        throw new OperationCancelledException("等待确认超时，未做任何更改");
     }
 
     private InstalledPackage applyInstallLocked(PluginStoreOperation op, TaskContext context, Asset asset,
@@ -557,8 +509,7 @@ public class PluginStorePackageService {
         }
     }
 
-    private ExistingState inspectExistingLocked(CandidateJar candidate) {
-        String pluginId = candidate.pluginId();
+    private ExistingState inspectExistingLocked(String pluginId, String candidateVersion) {
         PluginWrapper runtime = pluginManager.getPlugin(pluginId);
         Optional<InstalledPackage> recordOpt = repository.findInstalled(pluginId);
         Path pluginsDir = paths.pluginsDir();
@@ -581,7 +532,7 @@ public class PluginStorePackageService {
                     runtime.getDescriptor().getPluginDescription(), "LOCAL", null, null, null, jarName);
             return new ExistingState(snapshot, oldPath, Files.isRegularFile(oldPath), true);
         }
-        Path target = pluginsDir.resolve(jarFileName(candidate)).normalize();
+        Path target = pluginsDir.resolve(jarFileName(pluginId, candidateVersion)).normalize();
         if (Files.isRegularFile(target)) {
             ExistingSnapshot snapshot = new ExistingSnapshot(pluginId, "未知（文件未加载）", target.getFileName().toString(),
                     "LOCAL", null, null, null, target.getFileName().toString());
@@ -668,7 +619,32 @@ public class PluginStorePackageService {
     }
 
     private static String jarFileName(CandidateJar candidate) {
-        return sanitize(candidate.pluginId(), 80) + "-" + sanitize(candidate.version(), 40) + ".jar";
+        return jarFileName(candidate.pluginId(), candidate.version());
+    }
+
+    private static String jarFileName(String pluginId, String version) {
+        return sanitize(pluginId, 80) + "-" + sanitize(version, 40) + ".jar";
+    }
+
+    private static String snapshotFingerprint(ExistingSnapshot snapshot) {
+        if (snapshot == null) {
+            return "NONE";
+        }
+        String raw = String.join("\u001f",
+                nullToEmpty(snapshot.pluginId()), nullToEmpty(snapshot.version()),
+                nullToEmpty(snapshot.pluginName()), nullToEmpty(snapshot.sourceKind()),
+                nullToEmpty(snapshot.sourceName()), nullToEmpty(snapshot.repoUrl()),
+                nullToEmpty(snapshot.releaseTag()), nullToEmpty(snapshot.jarName()));
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            return HexFormat.of().formatHex(digest.digest(raw.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static String nullToEmpty(String value) {
+        return value == null ? "" : value;
     }
 
     private static String sanitize(String value, int maxLength) {

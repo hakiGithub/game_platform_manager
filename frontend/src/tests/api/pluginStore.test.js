@@ -13,7 +13,7 @@ describe("pluginStore API", () => {
     request.mockResolvedValue({});
   });
 
-  it("读取接口使用 GET 并保持静默错误处理", async () => {
+  it("读取接口包括安装计划，均使用 GET 与静默错误处理", async () => {
     await api.getPluginStoreSources();
     expect(request).toHaveBeenLastCalledWith({
       url: "/plugin-store/sources",
@@ -29,6 +29,12 @@ describe("pluginStore API", () => {
     await api.getInstalledPluginStorePackages();
     expect(request).toHaveBeenLastCalledWith({
       url: "/plugin-store/installed",
+      method: "get",
+      silent: true,
+    });
+    await api.getPluginStoreInstallPlan("a 1");
+    expect(request).toHaveBeenLastCalledWith({
+      url: "/plugin-store/assets/a 1/install-plan",
       method: "get",
       silent: true,
     });
@@ -90,23 +96,15 @@ describe("pluginStore API", () => {
     });
   });
 
-  it("安装、确认、取消和卸载接口不会被自动重试或有额外请求体", async () => {
-    await api.installPluginStoreAsset("a1");
+  it("安装通过请求体携带确认标志与指纹，不存在任务内确认或取消接口", async () => {
+    await api.installPluginStoreAsset("a1", {
+      confirmReplace: true,
+      confirmationFingerprint: "fingerprint-1",
+    });
     expect(request).toHaveBeenLastCalledWith({
       url: "/plugin-store/assets/a1/install",
       method: "post",
-      silent: true,
-    });
-    await api.confirmPluginStoreOperation("op1");
-    expect(request).toHaveBeenLastCalledWith({
-      url: "/plugin-store/operations/op1/confirm",
-      method: "post",
-      silent: true,
-    });
-    await api.cancelPluginStoreOperation("op1");
-    expect(request).toHaveBeenLastCalledWith({
-      url: "/plugin-store/operations/op1/cancel",
-      method: "post",
+      data: { confirmReplace: true, confirmationFingerprint: "fingerprint-1" },
       silent: true,
     });
     await api.uninstallPluginStorePackage("plugin-demo");
@@ -115,5 +113,7 @@ describe("pluginStore API", () => {
       method: "post",
       silent: true,
     });
+    expect(api.confirmPluginStoreOperation).toBeUndefined();
+    expect(api.cancelPluginStoreOperation).toBeUndefined();
   });
 });

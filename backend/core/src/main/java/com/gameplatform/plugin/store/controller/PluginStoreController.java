@@ -13,6 +13,7 @@ import com.gameplatform.plugin.store.service.PluginStoreSourceService;
 import com.gameplatform.plugin.store.vo.PluginStoreViews.AssetListResponse;
 import com.gameplatform.plugin.store.vo.PluginStoreViews.AssetView;
 import com.gameplatform.plugin.store.vo.PluginStoreViews.InstalledPackageView;
+import com.gameplatform.plugin.store.vo.PluginStoreViews.InstallPlanView;
 import com.gameplatform.plugin.store.vo.PluginStoreViews.OperationView;
 import com.gameplatform.plugin.store.vo.PluginStoreViews.SourceView;
 import io.swagger.v3.oas.annotations.Operation;
@@ -142,26 +143,23 @@ public class PluginStoreController {
         return Result.success();
     }
 
-    @Operation(summary = "安装或切换到一个 Release JAR 资产")
+    @Operation(summary = "获取资产安装计划（NEW 或 REPLACES 与现有状态指纹）")
+    @GetMapping("/assets/{assetId}/install-plan")
+    public Result<InstallPlanView> installPlan(@PathVariable String assetId) {
+        return Result.success(InstallPlanView.of(packageService.getInstallPlan(assetId)));
+    }
+
+    @Operation(summary = "安装或切换到一个经目录校验有效的平台插件包")
     @PostMapping("/assets/{assetId}/install")
     @PreAuthorize("hasRole('ADMIN')")
-    public Result<OperationView> installAsset(@PathVariable String assetId, Authentication authentication) {
-        PluginStoreOperation op = packageService.submitInstall(assetId, username(authentication));
+    public Result<OperationView> installAsset(@PathVariable String assetId,
+                                               @RequestBody(required = false) InstallRequest request,
+                                               Authentication authentication) {
+        boolean confirmReplace = request != null && Boolean.TRUE.equals(request.confirmReplace());
+        String fingerprint = request == null ? null : request.confirmationFingerprint();
+        PluginStoreOperation op = packageService.submitInstall(assetId, confirmReplace, fingerprint,
+                username(authentication));
         return Result.success(OperationView.of(op));
-    }
-
-    @Operation(summary = "确认替换现有插件（含本地插件接管）")
-    @PostMapping("/operations/{id}/confirm")
-    @PreAuthorize("hasRole('ADMIN')")
-    public Result<OperationView> confirm(@PathVariable String id) {
-        return Result.success(OperationView.of(packageService.confirm(id)));
-    }
-
-    @Operation(summary = "取消等待确认的替换")
-    @PostMapping("/operations/{id}/cancel")
-    @PreAuthorize("hasRole('ADMIN')")
-    public Result<OperationView> cancel(@PathVariable String id) {
-        return Result.success(OperationView.of(packageService.cancel(id)));
     }
 
     @Operation(summary = "包级卸载商店安装的插件（保留业务数据与历史）")
@@ -182,5 +180,8 @@ public class PluginStoreController {
     }
 
     public record SourceRequest(String name, @NotBlank String repoUrl, String token, Boolean clearToken) {
+    }
+
+    public record InstallRequest(Boolean confirmReplace, String confirmationFingerprint) {
     }
 }

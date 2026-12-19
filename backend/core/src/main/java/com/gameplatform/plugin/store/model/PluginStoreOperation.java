@@ -1,13 +1,9 @@
 package com.gameplatform.plugin.store.model;
 
 import com.gameplatform.plugin.store.model.PluginStoreModels.CandidateJar;
-import com.gameplatform.plugin.store.model.PluginStoreModels.ExistingSnapshot;
-
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * 内存操作状态。等待确认用 CompletableFuture 唤醒同一任务线程，不占全局变更锁。
+ * 内存操作进度。身份与替换确认在提交任务前由安装计划和状态指纹完成，任务线程不再等待确认。
  */
 public class PluginStoreOperation {
 
@@ -16,16 +12,15 @@ public class PluginStoreOperation {
     }
 
     public enum Status {
-        PREPARING, WAITING_CONFIRMATION, APPLYING, COMPLETED, FAILED, CANCELLED
+        PREPARING, APPLYING, COMPLETED, FAILED, CANCELLED
     }
 
     private final String id;
     private final Action action;
     private final String assetId;
     private final String targetPluginId;
+    private final String expectedFingerprint;
     private final long createdAt;
-    private final CompletableFuture<Boolean> confirmation = new CompletableFuture<>();
-    private final AtomicBoolean cancelled = new AtomicBoolean(false);
 
     private volatile String taskId;
     private volatile Status status;
@@ -33,15 +28,16 @@ public class PluginStoreOperation {
     private volatile String message;
     private volatile String error;
     private volatile CandidateJar candidate;
-    private volatile ExistingSnapshot existing;
     private volatile String installedBy;
     private volatile long updatedAt;
 
-    public PluginStoreOperation(String id, Action action, String assetId, String targetPluginId) {
+    public PluginStoreOperation(String id, Action action, String assetId, String targetPluginId,
+                                String expectedFingerprint) {
         this.id = id;
         this.action = action;
         this.assetId = assetId;
         this.targetPluginId = targetPluginId;
+        this.expectedFingerprint = expectedFingerprint;
         this.createdAt = System.currentTimeMillis();
         this.updatedAt = createdAt;
         this.status = action == Action.UNINSTALL ? Status.APPLYING : Status.PREPARING;
@@ -64,16 +60,12 @@ public class PluginStoreOperation {
         return targetPluginId;
     }
 
+    public String getExpectedFingerprint() {
+        return expectedFingerprint;
+    }
+
     public long getCreatedAt() {
         return createdAt;
-    }
-
-    public CompletableFuture<Boolean> getConfirmation() {
-        return confirmation;
-    }
-
-    public AtomicBoolean getCancelled() {
-        return cancelled;
     }
 
     public String getTaskId() {
@@ -103,10 +95,6 @@ public class PluginStoreOperation {
 
     public CandidateJar getCandidate() {
         return candidate;
-    }
-
-    public ExistingSnapshot getExisting() {
-        return existing;
     }
 
     public String getInstalledBy() {
@@ -139,19 +127,6 @@ public class PluginStoreOperation {
         touch();
     }
 
-    public synchronized void waitForConfirmation(ExistingSnapshot snapshot) {
-        this.existing = snapshot;
-        this.status = Status.WAITING_CONFIRMATION;
-        this.progress = 50;
-        this.message = "下载校验完成，等待确认替换现有插件";
-        touch();
-    }
-
-    public synchronized void existing(ExistingSnapshot snapshot) {
-        this.existing = snapshot;
-        touch();
-    }
-
     public synchronized void complete(String newMessage) {
         this.status = Status.COMPLETED;
         this.progress = 100;
@@ -177,11 +152,6 @@ public class PluginStoreOperation {
     public synchronized void markInstalledBy(String username) {
         this.installedBy = username;
         touch();
-    }
-
-    public void requestCancel() {
-        cancelled.set(true);
-        confirmation.complete(false);
     }
 
     private void touch() {

@@ -4,7 +4,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * 平台插件商店内部模型。对外 VO 在 controller 层按需组装，不直接泄露令牌与暂存路径。
+ * 平台插件商店内部模型。对外 VO 按需组装，不直接泄露令牌、校验缓存或暂存路径。
  */
 public final class PluginStoreModels {
 
@@ -13,6 +13,13 @@ public final class PluginStoreModels {
 
     public enum Provider {
         GITHUB, GITEE
+    }
+
+    public enum ValidationStatus {
+        IDLE, VALIDATING, READY, FAILED, CANCELLED
+    }
+
+    public record FilteredGroup(String reasonCode, String reasonMessage, int count, List<String> assetNames) {
     }
 
     public record Source(
@@ -28,7 +35,18 @@ public final class PluginStoreModels {
             Long lastAttemptAt,
             String lastError,
             int cachedAssetCount,
-            boolean truncated,
+            int filteredCount,
+            boolean releasesTruncated,
+            boolean validationTruncated,
+            ValidationStatus validationStatus,
+            int validationProgress,
+            String validationMessage,
+            int validationDone,
+            int validationTotal,
+            String validationRunId,
+            String validationTaskId,
+            long repoGeneration,
+            List<FilteredGroup> filteredGroups,
             long createdAt,
             long updatedAt
     ) {
@@ -46,7 +64,17 @@ public final class PluginStoreModels {
             long sizeBytes,
             String contentType,
             String downloadUrl,
-            long publishedAt
+            long publishedAt,
+            String pluginId,
+            String pluginVersion,
+            String pluginName,
+            String pluginClass,
+            String gameCode,
+            String basePackage,
+            String pluginProvider,
+            boolean hasUi,
+            String sha256,
+            String requires
     ) {
     }
 
@@ -77,6 +105,9 @@ public final class PluginStoreModels {
             String pluginClass,
             String pluginName,
             String provider,
+            String gameCode,
+            String basePackage,
+            boolean hasUi,
             String requires,
             List<DependencySpec> dependencies,
             String sha256,
@@ -90,7 +121,8 @@ public final class PluginStoreModels {
             String name,
             long size,
             String contentType,
-            String downloadUrl
+            String downloadUrl,
+            long updatedAt
     ) {
     }
 
@@ -107,6 +139,28 @@ public final class PluginStoreModels {
     public record RemoteCatalog(List<RemoteRelease> releases, boolean truncated) {
     }
 
+    public record InspectionCache(
+            String cacheKey,
+            String sourceId,
+            long repoGeneration,
+            int validatorVersion,
+            boolean eligible,
+            String reasonCode,
+            String reasonMessage,
+            String sha256,
+            String pluginId,
+            String pluginVersion,
+            String pluginName,
+            String pluginClass,
+            String gameCode,
+            String basePackage,
+            String pluginProvider,
+            boolean hasUi,
+            String requires,
+            long inspectedAt
+    ) {
+    }
+
     public record ExistingSnapshot(
             String pluginId,
             String version,
@@ -116,6 +170,14 @@ public final class PluginStoreModels {
             String repoUrl,
             String releaseTag,
             String jarName
+    ) {
+    }
+
+    public record InstallPlan(
+            String action,
+            Asset asset,
+            ExistingSnapshot existing,
+            String fingerprint
     ) {
     }
 

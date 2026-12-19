@@ -43,6 +43,11 @@ public class PluginStoreRecoveryRunner implements ApplicationRunner {
             paths.ensureDirectories();
             replayJournals();
             cleanStaging();
+            int interrupted = repository.resetInterruptedValidations(System.currentTimeMillis(),
+                    "应用重启，目录校验被中断，请重新刷新");
+            if (interrupted > 0) {
+                log.warn("[PluginStoreRecovery] 已标记 {} 个被应用重启中断的插件源目录校验为失败，旧有效目录保留", interrupted);
+            }
             reconcileMissingJars();
         } catch (Exception e) {
             log.error("[PluginStoreRecovery] 插件商店启动恢复异常", e);

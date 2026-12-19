@@ -19,12 +19,13 @@ public class PluginStoreOperationRegistry {
     private static final int MAX_OPERATIONS = 100;
     private final Map<String, PluginStoreOperation> operations = new ConcurrentHashMap<>();
 
-    public synchronized PluginStoreOperation createInstall(String assetId) {
+    public synchronized PluginStoreOperation createInstall(String assetId, String expectedFingerprint) {
         PluginStoreOperation existing = findActiveInstall(assetId);
         if (existing != null) {
             return existing;
         }
-        return add(new PluginStoreOperation(UUID.randomUUID().toString(), PluginStoreOperation.Action.INSTALL, assetId, null));
+        return add(new PluginStoreOperation(UUID.randomUUID().toString(), PluginStoreOperation.Action.INSTALL,
+                assetId, null, expectedFingerprint));
     }
 
     public synchronized PluginStoreOperation createUninstall(String pluginId) {
@@ -32,7 +33,8 @@ public class PluginStoreOperationRegistry {
         if (existing != null) {
             return existing;
         }
-        return add(new PluginStoreOperation(UUID.randomUUID().toString(), PluginStoreOperation.Action.UNINSTALL, null, pluginId));
+        return add(new PluginStoreOperation(UUID.randomUUID().toString(), PluginStoreOperation.Action.UNINSTALL,
+                null, pluginId, null));
     }
 
     public PluginStoreOperation get(String id) {

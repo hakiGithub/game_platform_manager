@@ -12,8 +12,6 @@ import { ElMessage, ElMessageBox } from "element-plus";
 import dayjs from "dayjs";
 import { useUserStore } from "@/stores/user";
 import {
-  cancelPluginStoreOperation,
-  confirmPluginStoreOperation,
   createPluginStoreSource,
   deletePluginStoreSource,
   disablePluginStoreSource,
@@ -21,6 +19,7 @@ import {
   getActivePluginStoreOperations,
   getInstalledPluginStorePackages,
   getPluginStoreAssets,
+  getPluginStoreInstallPlan,
   getPluginStoreOperation,
   getPluginStoreSources,
   installPluginStoreAsset,
@@ -66,11 +65,13 @@ const actionLoading = reactive({});
 const operation = ref(null);
 const confirmDialogVisible = ref(false);
 const confirmBusy = ref(false);
+const pendingInstallPlan = ref(null);
 const startingAssetId = ref(null);
 let pollTimer = null;
 let pollInFlight = false;
 let pollFailures = 0;
-let suppressedConfirmId = null;
+let validationPollTimer = null;
+let validationPollInFlight = false;
 const finishedOperationIds = new Set();
 
 const filteredAssets = computed(() => {
@@ -84,6 +85,12 @@ const filteredAssets = computed(() => {
       row.releaseName,
       row.releaseTag,
       row.assetName,
+      row.pluginId,
+      row.pluginVersion,
+      row.pluginName,
+      row.pluginClass,
+      row.gameCode,
+      row.sha256,
       selectedSource.value?.name,
       selectedSource.value?.repoUrl,
     ]
@@ -101,9 +108,6 @@ const pagedAssets = computed(() => {
 });
 const operationActive = computed(
   () => !!operation.value && !isTerminal(operation.value.status),
-);
-const waitOperation = computed(() =>
-  operation.value?.status === "WAITING_CONFIRMATION" ? operation.value : null,
 );
 
 watch([keyword, prereleaseFilter, pageSize], () => {
@@ -153,21 +157,43 @@ function shortSha(sha) {
 
 function sourceStatusText(source) {
   if (!source.enabled) return "已禁用";
-  if (source.lastError) return "刷新失败";
-  return source.lastSuccessAt ? "已加载" : "尚无缓存";
+  if (source.validationStatus === "VALIDATING") {
+    return source.validationTotal > 0
+      ? `校验中 ${source.validationDone}/${source.validationTotal}`
+      : "校验中";
+  }
+  if (source.validationStatus === "FAILED") return "校验失败";
+  if (source.validationStatus === "CANCELLED") return "校验已取消";
+  if (source.validationStatus === "READY" && source.lastSuccessAt)
+    return "已校验";
+  return source.lastSuccessAt ? "已校验（旧配置）" : "未校验";
 }
 
 function sourceStatusType(source) {
   if (!source.enabled) return "info";
-  if (source.lastError) return "danger";
-  return source.lastSuccessAt ? "success" : "warning";
+  if (source.validationStatus === "VALIDATING") return "warning";
+  if (source.validationStatus === "FAILED") return "danger";
+  if (source.validationStatus === "CANCELLED") return "info";
+  return source.validationStatus === "READY" ? "success" : "info";
+}
+
+function validationAlertTitle(source) {
+  if (source.validationStatus === "CANCELLED") {
+    return `${source.validationMessage || "目录校验已取消"}。${
+      source.lastSuccessAt ? "当前仍显示上次有效目录。" : "尚未形成有效目录。"
+    }`;
+  }
+  return `最近一次目录校验失败：${source.lastError}。${
+    source.lastSuccessAt
+      ? "当前仍显示上次有效目录。"
+      : "尚未形成有效目录，可重试刷新。"
+  }`;
 }
 
 function operationStatusLabel(status) {
   return (
     {
       PREPARING: "下载校验中",
-      WAITING_CONFIRMATION: "等待确认替换",
       APPLYING: "正在应用",
       COMPLETED: "已完成",
       FAILED: "失败",
@@ -180,14 +206,12 @@ function operationStatusType(status) {
   if (status === "COMPLETED") return "success";
   if (status === "FAILED") return "danger";
   if (status === "CANCELLED") return "info";
-  if (status === "WAITING_CONFIRMATION") return "warning";
   return "info";
 }
 
 function operationProgressStatus(status) {
   if (status === "FAILED") return "exception";
   if (status === "COMPLETED") return "success";
-  if (status === "WAITING_CONFIRMATION") return "warning";
   return undefined;
 }
 
@@ -195,8 +219,8 @@ function isRowOperation(assetId) {
   return operation.value?.assetId === assetId;
 }
 
-async function fetchSources() {
-  sourcesLoading.value = true;
+async function fetchSources({ silent = false } = {}) {
+  if (!silent) sourcesLoading.value = true;
   try {
     const list = await getPluginStoreSources();
     sources.value = Array.isArray(list) ? list : [];
@@ -207,10 +231,10 @@ async function fetchSources() {
     selectedSourceId.value = chosen?.id || null;
     return chosen;
   } catch (error) {
-    ElMessage.error(error.message || "加载插件源列表失败");
+    if (!silent) ElMessage.error(error.message || "加载插件源列表失败");
     return null;
   } finally {
-    sourcesLoading.value = false;
+    if (!silent) sourcesLoading.value = false;
   }
 }
 
@@ -294,6 +318,7 @@ async function saveSource() {
   }
   sourceSaving.value = true;
   try {
+    const wasEditing = !!editingSource.value;
     let saved;
     if (editingSource.value) {
       saved = await updatePluginStoreSource(editingSource.value.id, {
@@ -302,17 +327,16 @@ async function saveSource() {
         token: sourceForm.clearToken ? null : sourceForm.token || null,
         clearToken: sourceForm.clearToken,
       });
-      ElMessage.success("插件源已更新并加载目录");
     } else {
       saved = await createPluginStoreSource({
         name: sourceForm.name,
         repoUrl,
         token: sourceForm.token || null,
       });
-      ElMessage.success("插件源已添加并加载目录");
     }
     sourceDialogVisible.value = false;
-    await fetchSources();
+    await fetchSources({ silent: true });
+    const current = sources.value.find((s) => s.id === saved?.id) || saved;
     if (saved?.id) {
       selectedSourceId.value = saved.id;
       page.value = 1;
@@ -320,6 +344,20 @@ async function saveSource() {
     } else if (selectedSourceId.value) {
       await loadAssets(selectedSourceId.value);
     }
+    if (current?.validationStatus === "VALIDATING") {
+      ElMessage.info(
+        wasEditing
+          ? "插件源已更新，正在重新校验目录"
+          : "插件源已添加，正在校验目录",
+      );
+    } else if (current?.validationStatus === "FAILED") {
+      ElMessage.warning(
+        current.lastError || "插件源已保存，但目录校验未能启动",
+      );
+    } else {
+      ElMessage.success(wasEditing ? "插件源已更新" : "插件源已添加");
+    }
+    syncValidationPolling();
   } catch (error) {
     ElMessage.error(error.message || "保存插件源失败，请检查地址、令牌和网络");
   } finally {
@@ -334,13 +372,18 @@ async function refreshSource(source) {
     const updated = await refreshPluginStoreSource(source.id);
     const index = sources.value.findIndex((s) => s.id === updated.id);
     if (index >= 0) sources.value.splice(index, 1, updated);
-    if (selectedSourceId.value === source.id) {
-      await loadAssets(source.id);
+    if (updated.validationStatus === "VALIDATING") {
+      ElMessage.info("已提交目录校验任务，正在检查平台插件包");
+      syncValidationPolling();
+    } else if (updated.validationStatus === "FAILED") {
+      ElMessage.error(updated.lastError || "目录校验任务提交失败");
+    } else {
+      ElMessage.success("目录校验请求已完成");
     }
-    ElMessage.success(`目录已刷新：${updated.cachedAssetCount} 个 JAR 资产`);
   } catch (error) {
-    await fetchSources();
-    ElMessage.error(error.message || "刷新失败，已保留上次成功快照");
+    await fetchSources({ silent: true });
+    syncValidationPolling();
+    ElMessage.error(error.message || "刷新失败，已保留上次有效目录");
   } finally {
     actionLoading[`refresh-${source.id}`] = false;
   }
@@ -374,6 +417,7 @@ async function toggleSource(source) {
       ElMessage.success("插件源已启用");
     }
     await fetchSources();
+    syncValidationPolling();
     if (selectedSourceId.value) {
       await loadAssets(selectedSourceId.value);
     } else {
@@ -407,6 +451,7 @@ async function removeSource(source) {
     await deletePluginStoreSource(source.id);
     ElMessage.success("插件源已删除");
     await fetchSources();
+    syncValidationPolling();
     if (selectedSourceId.value) {
       await loadAssets(selectedSourceId.value);
     } else {
@@ -433,15 +478,9 @@ function stopOperationPolling() {
   pollFailures = 0;
 }
 
-function startOperationPolling(op, { suppressConfirm = false } = {}) {
+function startOperationPolling(op) {
   stopOperationPolling();
   operation.value = op;
-  suppressedConfirmId = suppressConfirm ? op.id : null;
-  if (op.status === "WAITING_CONFIRMATION" && suppressedConfirmId !== op.id) {
-    confirmDialogVisible.value = true;
-    confirmBusy.value = false;
-    return;
-  }
   if (isTerminal(op.status)) {
     finishOperation(op);
     return;
@@ -452,17 +491,6 @@ function startOperationPolling(op, { suppressConfirm = false } = {}) {
 
 function applyOperationUpdate(latest) {
   operation.value = latest;
-  if (latest.status === "WAITING_CONFIRMATION") {
-    if (suppressedConfirmId !== latest.id) {
-      clearPollTimer();
-      confirmDialogVisible.value = true;
-      confirmBusy.value = false;
-    }
-    return;
-  }
-  if (suppressedConfirmId === latest.id) {
-    suppressedConfirmId = null;
-  }
   if (isTerminal(latest.status)) {
     stopOperationPolling();
     finishOperation(latest);
@@ -499,54 +527,59 @@ async function finishOperation(op) {
   } else {
     ElMessage.error(op.error || op.message || "操作失败");
   }
-  await Promise.all([fetchInstalled(), fetchSources()]);
+  await Promise.all([fetchInstalled(), fetchSources({ silent: true })]);
   if (selectedSourceId.value) {
     await loadAssets(selectedSourceId.value);
   }
+  syncValidationPolling();
 }
 
 async function installAsset(asset) {
   if (!isAdmin.value || operationActive.value || startingAssetId.value) return;
   startingAssetId.value = asset.id;
   try {
-    const op = await installPluginStoreAsset(asset.id);
-    ElMessage.info("已提交安装任务，正在下载并校验 JAR");
-    startOperationPolling(op);
+    const plan = await getPluginStoreInstallPlan(asset.id);
+    if (plan.action === "REPLACES") {
+      pendingInstallPlan.value = plan;
+      confirmDialogVisible.value = true;
+      return;
+    }
+    await submitInstall(asset.id, plan.fingerprint, false);
   } catch (error) {
-    ElMessage.error(error.message || "提交安装任务失败");
+    ElMessage.error(error.message || "获取安装计划或提交安装任务失败");
   } finally {
     startingAssetId.value = null;
   }
 }
 
+async function submitInstall(assetId, fingerprint, confirmReplace) {
+  const op = await installPluginStoreAsset(assetId, {
+    confirmReplace,
+    confirmationFingerprint: fingerprint,
+  });
+  ElMessage.info("已提交安装任务，正在下载并复核平台插件包");
+  startOperationPolling(op);
+}
+
 async function confirmReplace() {
-  const op = operation.value;
-  if (!op || confirmBusy.value) return;
+  const plan = pendingInstallPlan.value;
+  if (!plan || confirmBusy.value) return;
   confirmBusy.value = true;
   try {
-    const latest = await confirmPluginStoreOperation(op.id);
+    await submitInstall(plan.asset.id, plan.fingerprint, true);
     confirmDialogVisible.value = false;
-    startOperationPolling(latest, { suppressConfirm: true });
+    pendingInstallPlan.value = null;
   } catch (error) {
-    ElMessage.error(error.message || "确认替换失败");
+    ElMessage.error(error.message || "确认替换失败，请刷新商店后重试");
   } finally {
     confirmBusy.value = false;
   }
 }
 
-async function cancelReplace() {
-  const op = operation.value;
-  if (!op || confirmBusy.value) return;
-  confirmBusy.value = true;
-  try {
-    const latest = await cancelPluginStoreOperation(op.id);
-    confirmDialogVisible.value = false;
-    startOperationPolling(latest, { suppressConfirm: true });
-  } catch (error) {
-    ElMessage.error(error.message || "取消替换失败");
-  } finally {
-    confirmBusy.value = false;
-  }
+function cancelReplace() {
+  if (confirmBusy.value) return;
+  confirmDialogVisible.value = false;
+  pendingInstallPlan.value = null;
 }
 
 async function uninstallPackage(row) {
@@ -579,13 +612,72 @@ function openTask() {
   }
 }
 
+function stopValidationPolling() {
+  if (validationPollTimer) {
+    clearInterval(validationPollTimer);
+    validationPollTimer = null;
+  }
+  validationPollInFlight = false;
+}
+
+function startValidationPolling() {
+  stopValidationPolling();
+  validationPollTimer = setInterval(pollValidationSources, 1000);
+}
+
+function syncValidationPolling() {
+  if (sources.value.some((s) => s.validationStatus === "VALIDATING")) {
+    if (!validationPollTimer) startValidationPolling();
+  } else {
+    stopValidationPolling();
+  }
+}
+
+async function pollValidationSources() {
+  if (validationPollInFlight) return;
+  validationPollInFlight = true;
+  const before = new Map(
+    sources.value.map((source) => [source.id, source.validationStatus]),
+  );
+  const selectedBefore = selectedSourceId.value;
+  try {
+    const fetched = await fetchSources({ silent: true });
+    if (fetched === null) return;
+    let selectedNeedsReload = selectedBefore !== selectedSourceId.value;
+    for (const [id, oldStatus] of before.entries()) {
+      if (oldStatus !== "VALIDATING") continue;
+      const next = sources.value.find((source) => source.id === id);
+      if (!next || next.validationStatus === "VALIDATING") continue;
+      if (id === selectedSourceId.value) selectedNeedsReload = true;
+      if (next.validationStatus === "READY") {
+        ElMessage.success(
+          `「${next.name}」目录校验完成：有效 ${next.cachedAssetCount} 个，已过滤 ${next.filteredCount} 个`,
+        );
+      } else if (next.validationStatus === "CANCELLED") {
+        ElMessage.warning(
+          next.validationMessage || `「${next.name}」目录校验已取消`,
+        );
+      } else {
+        ElMessage.error(
+          next.lastError || `「${next.name}」目录校验失败，已保留上次有效目录`,
+        );
+      }
+    }
+    if (selectedNeedsReload && selectedSourceId.value) {
+      await loadAssets(selectedSourceId.value);
+    }
+    syncValidationPolling();
+  } finally {
+    validationPollInFlight = false;
+  }
+}
+
 async function restoreActiveOperations() {
   if (!isAdmin.value) return;
   try {
     const list = await getActivePluginStoreOperations();
     if (!Array.isArray(list) || !list.length) return;
-    const waiting = list.find((op) => op.status === "WAITING_CONFIRMATION");
-    startOperationPolling(waiting || list[0]);
+    startOperationPolling(list[0]);
   } catch {
     // 操作恢复只是体验优化，失败不阻断目录浏览
   }
@@ -599,11 +691,13 @@ onMounted(async () => {
       ? loadAssets(selectedSourceId.value)
       : Promise.resolve(),
   ]);
+  syncValidationPolling();
   await restoreActiveOperations();
 });
 
 onBeforeUnmount(() => {
   stopOperationPolling();
+  stopValidationPolling();
 });
 </script>
 
@@ -686,7 +780,8 @@ onBeforeUnmount(() => {
                 >
                   {{ sourceStatusText(source) }}
                 </el-tag>
-                <span>{{ source.cachedAssetCount }} 个资产</span>
+                <span>有效 {{ source.cachedAssetCount }}</span>
+                <span>已过滤 {{ source.filteredCount }}</span>
                 <span
                   v-if="source.truncated"
                   class="truncate-note"
@@ -694,12 +789,49 @@ onBeforeUnmount(() => {
                 >
                   仅最近 100 个 Release
                 </span>
+                <span
+                  v-if="source.validationTruncated"
+                  class="truncate-note"
+                  title="本轮最多检查最近 100 个候选 JAR，其余不计入已过滤"
+                >
+                  校验已截断
+                </span>
               </div>
+              <el-progress
+                v-if="source.validationStatus === 'VALIDATING'"
+                :percentage="source.validationProgress || 0"
+                :stroke-width="5"
+                class="source-progress"
+              />
+              <details
+                v-if="source.filteredGroups?.length"
+                class="filtered-details"
+                @click.stop
+              >
+                <summary>查看已过滤 JAR 原因</summary>
+                <div
+                  v-for="group in source.filteredGroups"
+                  :key="group.reasonCode"
+                  class="filtered-group"
+                >
+                  <strong
+                    >{{ group.reasonMessage }}（{{ group.count }}）</strong
+                  >
+                  <code
+                    v-for="name in group.assetNames"
+                    :key="name"
+                    class="filtered-name"
+                    >{{ name }}</code
+                  >
+                </div>
+              </details>
               <div class="source-time">
                 上次成功：{{ formatDate(source.lastSuccessAt) }}
               </div>
               <div
-                v-if="source.lastError"
+                v-if="
+                  source.lastError && source.validationStatus !== 'CANCELLED'
+                "
                 class="source-error"
                 :title="source.lastError"
               >
@@ -712,7 +844,9 @@ onBeforeUnmount(() => {
                 size="small"
                 link
                 :loading="actionLoading[`refresh-${source.id}`]"
-                :disabled="!source.enabled"
+                :disabled="
+                  !source.enabled || source.validationStatus === 'VALIDATING'
+                "
                 @click="refreshSource(source)"
               >
                 <el-icon><Refresh /></el-icon>
@@ -748,19 +882,20 @@ onBeforeUnmount(() => {
           <div class="catalog-toolbar">
             <div class="catalog-title">
               <div class="catalog-title-row">
-                <h2>{{ selectedSource.name }} 的可用资产</h2>
+                <h2>{{ selectedSource.name }} 的有效插件包</h2>
                 <el-tag size="small" effect="plain">{{
                   providerLabel(selectedSource.provider)
                 }}</el-tag>
               </div>
               <span class="panel-subtitle">
                 {{ selectedSource.repoUrl }} ·
-                {{ providerLabel(selectedSource.provider) }} Release JAR
+                仅显示通过平台插件包静态规范校验的 Release JAR
               </span>
             </div>
             <el-button
               v-if="isAdmin"
               :loading="actionLoading[`refresh-${selectedSource.id}`]"
+              :disabled="selectedSource.validationStatus === 'VALIDATING'"
               @click="refreshSource(selectedSource)"
             >
               <el-icon><Refresh /></el-icon>
@@ -772,7 +907,7 @@ onBeforeUnmount(() => {
             <el-input
               v-model="keyword"
               clearable
-              placeholder="搜索仓库、Release tag 或 JAR 文件名"
+              placeholder="搜索插件 ID、名称、gameCode、Release tag 或 JAR 文件名"
               class="keyword-input"
             >
               <template #prefix
@@ -795,11 +930,34 @@ onBeforeUnmount(() => {
             class="store-alert"
           />
           <el-alert
-            v-if="selectedSource.lastError"
-            type="warning"
+            v-if="selectedSource.validationTruncated"
+            type="info"
             :closable="false"
             show-icon
-            :title="`最近一次刷新失败：${selectedSource.lastError}。当前仍显示上次成功加载的目录。`"
+            title="本轮校验已截断：最多检查最近 100 个候选 JAR，未检查资产不计入已过滤。"
+            class="store-alert"
+          />
+          <el-alert
+            v-if="selectedSource.validationStatus === 'VALIDATING'"
+            type="info"
+            :closable="false"
+            show-icon
+            :title="`正在校验目录：已检查 ${selectedSource.validationDone}/${selectedSource.validationTotal} 个候选 JAR。${selectedSource.lastSuccessAt ? '当前仍显示上次有效目录。' : ''}`"
+            class="store-alert"
+          />
+          <el-alert
+            v-if="
+              selectedSource.lastError &&
+              selectedSource.validationStatus !== 'VALIDATING'
+            "
+            :type="
+              selectedSource.validationStatus === 'CANCELLED'
+                ? 'info'
+                : 'warning'
+            "
+            :closable="false"
+            show-icon
+            :title="validationAlertTitle(selectedSource)"
             class="store-alert"
           />
 
@@ -855,13 +1013,11 @@ onBeforeUnmount(() => {
             row-key="id"
             empty-text=" "
           >
-            <el-table-column label="Release" min-width="240">
+            <el-table-column label="平台插件包" min-width="270">
               <template #default="{ row }">
                 <div class="release-cell">
                   <div class="release-title">
-                    <span class="release-name">{{
-                      row.releaseName || row.releaseTag
-                    }}</span>
+                    <strong class="plugin-id">{{ row.pluginId }}</strong>
                     <el-tag
                       v-if="row.prerelease"
                       size="small"
@@ -870,6 +1026,30 @@ onBeforeUnmount(() => {
                       >预发布</el-tag
                     >
                   </div>
+                  <span class="plugin-name">{{ row.pluginName || "—" }}</span>
+                  <div class="release-meta">
+                    <el-tag
+                      v-if="row.gameCode"
+                      size="small"
+                      type="success"
+                      effect="plain"
+                      >{{ row.gameCode }}</el-tag
+                    >
+                    <span v-else>gameCode 由扩展运行时提供</span>
+                    <span>{{ row.hasUi ? "含前端 UI" : "纯后端插件" }}</span>
+                  </div>
+                </div>
+              </template>
+            </el-table-column>
+            <el-table-column label="版本 / Release" min-width="230">
+              <template #default="{ row }">
+                <div class="release-cell">
+                  <div class="release-title">
+                    <code>{{ row.pluginVersion }}</code>
+                    <span class="release-name">{{
+                      row.releaseName || row.releaseTag
+                    }}</span>
+                  </div>
                   <div class="release-meta">
                     <code>{{ row.releaseTag }}</code>
                     <span>{{ formatDate(row.publishedAt) }}</span>
@@ -877,15 +1057,16 @@ onBeforeUnmount(() => {
                 </div>
               </template>
             </el-table-column>
-            <el-table-column label="JAR 资产" min-width="260">
+            <el-table-column label="JAR 资产 / 摘要" min-width="260">
               <template #default="{ row }">
                 <div class="asset-cell">
                   <span class="asset-name" :title="row.assetName">{{
                     row.assetName
                   }}</span>
-                  <span class="asset-size">{{
-                    formatSize(row.sizeBytes)
-                  }}</span>
+                  <span class="asset-size">
+                    {{ formatSize(row.sizeBytes) }} ·
+                    <code :title="row.sha256">{{ shortSha(row.sha256) }}</code>
+                  </span>
                 </div>
               </template>
             </el-table-column>
@@ -952,12 +1133,71 @@ onBeforeUnmount(() => {
                     >重试</el-button
                   >
                 </template>
+                <template
+                  v-else-if="
+                    selectedSource.validationStatus === 'VALIDATING' &&
+                    !assets.length
+                  "
+                >
+                  <el-icon :size="28" class="is-loading"><Loading /></el-icon>
+                  <strong>正在下载并校验平台插件包</strong>
+                  <p>
+                    已检查 {{ selectedSource.validationDone }}/{{
+                      selectedSource.validationTotal
+                    }}
+                    个候选 JAR。只有通过规范校验的有效资产才会出现在列表。
+                  </p>
+                  <el-progress
+                    :percentage="selectedSource.validationProgress || 0"
+                    :stroke-width="6"
+                    class="empty-progress"
+                  />
+                </template>
+                <template
+                  v-else-if="
+                    selectedSource.validationStatus === 'FAILED' &&
+                    !assets.length
+                  "
+                >
+                  <el-icon :size="28"><WarningFilled /></el-icon>
+                  <strong>目录校验失败，尚无有效目录</strong>
+                  <p>{{ selectedSource.lastError || "请稍后重试刷新" }}</p>
+                  <el-button
+                    v-if="isAdmin"
+                    size="small"
+                    type="primary"
+                    @click="refreshSource(selectedSource)"
+                    >重试校验</el-button
+                  >
+                </template>
+                <template
+                  v-else-if="
+                    selectedSource.validationStatus === 'CANCELLED' &&
+                    !assets.length
+                  "
+                >
+                  <el-icon :size="28"><WarningFilled /></el-icon>
+                  <strong>目录校验已取消</strong>
+                  <p>
+                    {{
+                      selectedSource.validationMessage ||
+                      "尚未形成有效目录，可稍后刷新。"
+                    }}
+                  </p>
+                  <el-button
+                    v-if="isAdmin"
+                    size="small"
+                    @click="refreshSource(selectedSource)"
+                    >重新校验</el-button
+                  >
+                </template>
                 <template v-else-if="!assetsLoading && !assets.length">
                   <el-icon :size="28"><Box /></el-icon>
-                  <strong>这个源暂时没有可安装的 JAR</strong>
+                  <strong>这个源没有符合平台插件包规范的有效资产</strong>
                   <p>
-                    最近 100 个已发布 Release 中没有符合条件的 JAR
-                    资产，可以稍后刷新目录。
+                    最近 100 个已发布 Release 的候选 JAR 已检查完成，其中
+                    {{ selectedSource.filteredCount }}
+                    个被过滤；可展开左侧来源查看原因。
                   </p>
                 </template>
                 <template v-else-if="!assetsLoading">
@@ -971,8 +1211,8 @@ onBeforeUnmount(() => {
 
           <div v-if="total > 0" class="table-footer">
             <span
-              >共 {{ total }} 条资产 · 安装前会读取 JAR 内真实插件 ID
-              与版本</span
+              >共 {{ total }} 条有效资产 ·
+              每条均已通过平台插件包静态规范校验，安装时重新下载复核</span
             >
             <el-pagination
               v-model:current-page="page"
@@ -1001,8 +1241,8 @@ onBeforeUnmount(() => {
               添加第一个源
             </el-button>
             <p class="empty-note">
-              添加源后，平台只读取 Release 元数据并按需加载目录；安装 JAR
-              前还会进行真实描述符与依赖校验。
+              添加源后，平台在后台下载候选 JAR
+              并按平台插件包静态规范校验；只有有效资产会进入列表。
             </p>
           </el-empty>
         </div>
@@ -1166,7 +1406,7 @@ onBeforeUnmount(() => {
           >取消</el-button
         >
         <el-button type="primary" :loading="sourceSaving" @click="saveSource">
-          {{ editingSource ? "保存并验证" : "添加并加载目录" }}
+          {{ editingSource ? "保存并重新校验" : "添加并开始校验" }}
         </el-button>
       </template>
     </el-dialog>
@@ -1176,36 +1416,34 @@ onBeforeUnmount(() => {
       title="确认替换现有插件"
       width="620px"
       :close-on-click-modal="false"
-      :close-on-press-escape="!waitOperation"
-      :show-close="!waitOperation"
     >
-      <template v-if="waitOperation">
+      <template v-if="pendingInstallPlan">
         <el-alert
           type="warning"
           :closable="false"
           show-icon
-          title="候选 JAR 已下载并校验。确认后会先卸载现有插件，再替换并加载新版本。"
+          title="目录校验已确认候选是有效平台插件包。确认后才提交安装任务；任务会下载并复核内容与当前状态，再替换并加载。"
         />
         <div class="replace-grid">
           <div class="replace-card">
             <span class="replace-label">现有插件</span>
-            <strong>{{ waitOperation.existing?.pluginId }}</strong>
+            <strong>{{ pendingInstallPlan.existing?.pluginId }}</strong>
             <dl>
               <dt>版本</dt>
-              <dd>{{ waitOperation.existing?.version || "未知" }}</dd>
+              <dd>{{ pendingInstallPlan.existing?.version || "未知" }}</dd>
               <dt>类型</dt>
               <dd>
                 <el-tag
                   size="small"
                   :type="
-                    waitOperation.existing?.sourceKind === 'LOCAL'
+                    pendingInstallPlan.existing?.sourceKind === 'LOCAL'
                       ? 'warning'
                       : 'info'
                   "
                   effect="plain"
                 >
                   {{
-                    waitOperation.existing?.sourceKind === "LOCAL"
+                    pendingInstallPlan.existing?.sourceKind === "LOCAL"
                       ? "本地安装插件"
                       : "商店包"
                   }}
@@ -1214,21 +1452,21 @@ onBeforeUnmount(() => {
               <dt>来源</dt>
               <dd>
                 {{
-                  waitOperation.existing?.sourceKind === "LOCAL"
+                  pendingInstallPlan.existing?.sourceKind === "LOCAL"
                     ? "手动部署，不在商店台账"
-                    : waitOperation.existing?.sourceName
+                    : pendingInstallPlan.existing?.sourceName
                 }}
               </dd>
-              <dt v-if="waitOperation.existing?.sourceKind === 'STORE'">
+              <dt v-if="pendingInstallPlan.existing?.sourceKind === 'STORE'">
                 仓库 / Release
               </dt>
-              <dd v-if="waitOperation.existing?.sourceKind === 'STORE'">
-                {{ waitOperation.existing?.repoUrl }} @
-                {{ waitOperation.existing?.releaseTag || "—" }}
+              <dd v-if="pendingInstallPlan.existing?.sourceKind === 'STORE'">
+                {{ pendingInstallPlan.existing?.repoUrl }} @
+                {{ pendingInstallPlan.existing?.releaseTag || "—" }}
               </dd>
               <dt>文件</dt>
               <dd>
-                <code>{{ waitOperation.existing?.jarName }}</code>
+                <code>{{ pendingInstallPlan.existing?.jarName }}</code>
               </dd>
             </dl>
           </div>
@@ -1237,43 +1475,38 @@ onBeforeUnmount(() => {
           </div>
           <div class="replace-card is-candidate">
             <span class="replace-label">候选版本</span>
-            <strong>{{ waitOperation.candidate?.pluginId }}</strong>
+            <strong>{{ pendingInstallPlan.asset?.pluginId }}</strong>
             <dl>
               <dt>版本</dt>
               <dd>
-                <code>{{ waitOperation.candidate?.version }}</code>
+                <code>{{ pendingInstallPlan.asset?.pluginVersion }}</code>
               </dd>
               <dt>名称</dt>
-              <dd>{{ waitOperation.candidate?.pluginName || "—" }}</dd>
+              <dd>{{ pendingInstallPlan.asset?.pluginName || "—" }}</dd>
               <dt>来源</dt>
               <dd>{{ selectedSource?.name || "所选商店源" }}</dd>
               <dt>摘要</dt>
               <dd>
-                <code>{{ shortSha(waitOperation.candidate?.sha256) }}</code>
+                <code>{{ shortSha(pendingInstallPlan.asset?.sha256) }}</code>
               </dd>
             </dl>
           </div>
         </div>
         <p
-          v-if="waitOperation.existing?.sourceKind === 'LOCAL'"
+          v-if="pendingInstallPlan.existing?.sourceKind === 'LOCAL'"
           class="takeover-note"
         >
           确认后将替换本地版本，并把该插件纳入商店管理；后续版本切换与包级卸载由商店台账追踪。
         </p>
         <p class="replace-footnote">
-          点“确认替换”前不会修改运行时或活动插件目录。等待确认超时或取消时不会做任何更改；若确认前现有状态变化，操作会中止并要求重新确认。
+          点“确认替换”前不会创建安装任务，也不会修改运行时或活动插件目录。任务执行时若发现内容摘要或现有插件状态与计划不一致，会中止且不做替换，要求刷新商店后重新确认。
         </p>
       </template>
       <template #footer>
-        <el-button
-          v-if="waitOperation"
-          :loading="confirmBusy"
-          @click="cancelReplace"
+        <el-button :disabled="confirmBusy" @click="cancelReplace"
           >取消替换</el-button
         >
-        <el-button v-else @click="confirmDialogVisible = false">关闭</el-button>
         <el-button
-          v-if="waitOperation"
           type="warning"
           :loading="confirmBusy"
           @click="confirmReplace"
@@ -1423,6 +1656,46 @@ onBeforeUnmount(() => {
   font-size: 12px;
 }
 
+.source-progress {
+  margin-top: 8px;
+}
+
+.filtered-details {
+  width: 100%;
+  margin-top: 8px;
+  color: var(--platform-text-muted, var(--el-text-color-secondary));
+  font-size: 12px;
+}
+
+.filtered-details summary {
+  cursor: pointer;
+  color: var(--el-color-warning);
+  user-select: none;
+}
+
+.filtered-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin-top: 8px;
+  padding: 8px;
+  background: var(--platform-surface-1, var(--el-fill-color-light));
+  border: 1px solid var(--platform-line, var(--el-border-color));
+  border-radius: 5px;
+}
+
+.filtered-group strong {
+  color: var(--platform-text-regular, var(--el-text-color-regular));
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.filtered-name {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
 .source-error {
   display: -webkit-box;
   margin-top: 6px;
@@ -1539,6 +1812,16 @@ onBeforeUnmount(() => {
   font-weight: 600;
 }
 
+.plugin-id {
+  color: var(--platform-text-primary, var(--el-text-color-primary));
+  font-size: 14px;
+}
+
+.plugin-name {
+  color: var(--platform-text-regular, var(--el-text-color-regular));
+  font-size: 12px;
+}
+
 .release-meta {
   display: flex;
   align-items: center;
@@ -1596,6 +1879,11 @@ code {
   margin: 0;
   font-size: 12px;
   line-height: 1.6;
+}
+
+.empty-progress {
+  width: min(360px, 100%);
+  margin-top: 4px;
 }
 
 .table-footer {
