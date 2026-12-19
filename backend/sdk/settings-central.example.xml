@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copy to %USERPROFILE%\.m2\settings.xml (or ~/.m2/settings.xml) and replace
+  the placeholders with a Sonatype Central Portal User Token. Never commit
+  the filled-in file.
+-->
+<settings xmlns="http://maven.apache.org/SETTINGS/1.2.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.2.0 https://maven.apache.org/xsd/settings-1.2.0.xsd">
+    <servers>
+        <server>
+            <id>central</id>
+            <username>YOUR_CENTRAL_PORTAL_TOKEN_USERNAME</username>
+            <password>YOUR_CENTRAL_PORTAL_TOKEN_PASSWORD</password>
+        </server>
+    </servers>
+</settings>

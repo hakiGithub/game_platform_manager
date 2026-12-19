@@ -65,9 +65,11 @@ mvn -B -f backend/pom.xml -pl core -am test
 前置条件（首次或换机时配置一次）：
 
 1. 在 [Central Portal](https://central.sonatype.com) 验证命名空间 `io.github.hakigithub`（GitHub 账号 `hakiGithub` 归属）并创建 User Token。
-2. 在本机 `~/.m2/settings.xml` 配置 server id `central`（username 为 token key，password 为 token secret）。
+2. 将 [settings-central.example.xml](settings-central.example.xml) 复制为 `%USERPROFILE%\.m2\settings.xml`（Git Bash：`~/.m2/settings.xml`），填写 server id `central`（username 为 token key，password 为 token secret）。Maven 默认只读取该路径；可用 `mvn -X validate` 的 `Reading user settings from ...` 确认生效路径。
 3. 准备 GPG 私钥（推荐将公钥发布到 `keys.openpgp.org`）；口令通过环境变量 `MAVEN_GPG_PASSPHRASE` 提供，或使用 gpg-agent。
 4. 确认版本为正式版（不能是 `SNAPSHOT`）。
+
+Git Bash（`gpg` 已在 PATH）：
 
 ```bash
 # 完整发布（签名、上传、自动发布、等待 Central 校验通过）
@@ -75,6 +77,14 @@ MAVEN_GPG_PASSPHRASE='***' mvn -B -f backend/sdk/pom.xml -Prelease clean deploy
 
 # 仅本地验证签名/源码/文档产物，不上传
 MAVEN_GPG_PASSPHRASE='***' mvn -B -f backend/sdk/pom.xml -Prelease clean verify
+```
+
+Windows PowerShell（Maven 进程默认 PATH 不含 Git 自带 gpg，需显式指定）：
+
+```powershell
+$env:MAVEN_GPG_PASSPHRASE = '***'
+mvn -B -f backend/sdk/pom.xml -Prelease clean deploy `
+  '-Dgpg.executable=C:\Program Files\Git\usr\bin\gpg.exe'
 ```
 
 可选指定签名密钥：`-Dgpg.keyname=<KEY_ID>`。切勿把 token、私钥或口令写入仓库。
