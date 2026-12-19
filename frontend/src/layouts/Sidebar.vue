@@ -68,6 +68,11 @@ const staticExtensionMenuItems = [
     title: "插件扩展",
     children: [{ index: "/extensions/plugins/list", title: "插件列表" }],
   },
+  {
+    index: "/extensions/store",
+    icon: "ShoppingBag",
+    title: "插件商店",
+  },
 ];
 
 const systemMenuItems = computed(() => [

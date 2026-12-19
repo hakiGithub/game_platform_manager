@@ -45,6 +45,7 @@
 | [0034](0034-pty-session-and-frame-protocol.md) | 终端会话（PTY）与 WebSocket 帧协议的单一实现 | Accepted | 2026-11-09 |
 | [0035](0035-deploy-config-assembly.md) | 部署配置的唯一装配点 | Accepted | 2026-11-09 |
 | [0036](0036-instance-file-transport.md) | 实例文件传输接缝（路由与执行分离） | Accepted | 2026-11-09 |
+| [0038](0038-platform-plugin-store.md) | 平台插件商店中心——多源 Release JAR 目录与受管安装 | Accepted | 2026-12-20 |
 
 ## 术语表
 
