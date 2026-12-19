@@ -154,7 +154,7 @@ public class MyGamePlugin extends Plugin {
 
 ### 6.1 独立仓库构建（可选路径，v3.6.0）
 
-插件应放在平台仓库之外的独立仓库，用无 parent 的独立 pom 构建（可参考平台仓库 `backend/plugin-template/pom.xml` 或独立仓库 `../plugin-l4d2/pom.xml`）。SDK 已发布到 Maven Central：`io.github.hakigithub:game-platform-plugin:1.0.0`（`provided`，传递包含 `game-platform-api`），也可导入 `io.github.hakigithub:game-platform-sdk-bom:1.0.0`。除上表规则外，额外要求（**四个坑详见 `gotchas.md` §15**）：
+插件应放在平台仓库之外的独立仓库，用无 parent 的独立 pom 构建（可参考平台仓库 `backend/plugin-template/pom.xml` 或独立仓库 `../plugin-l4d2/pom.xml`）。SDK 的 Maven Central 发布坐标为 `io.github.hakigithub:game-platform-plugin:1.0.0`（`provided`，传递包含 `game-platform-api`），也可导入 `io.github.hakigithub:game-platform-sdk-bom:1.0.0`；发布后可直接解析，未发布时按下方本地安装。除上表规则外，额外要求（**四个坑详见 `gotchas.md` §15**）：
 
 1. 优先从 Maven Central 解析 SDK；本地开发/尚未发布版本可用 `mvn -f backend/sdk/pom.xml install -DskipTests` 安装到本地仓库；
 2. maven-compiler-plugin 必须加 `<parameters>true</parameters>`（否则子容器注入宿主服务报双候选 bean 二义性）；

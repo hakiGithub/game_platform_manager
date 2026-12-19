@@ -154,7 +154,7 @@ public class MyGamePlugin extends Plugin {
 
 ### 6.1 独立仓库构建（可选路径，v3.6.0）
 
-插件应放在平台仓库之外的独立仓库，用无 parent 的独立 pom（参考 `examples/plugin-mygame/pom.xml`、`backend/plugin-template/pom.xml` 或 `../plugin-l4d2/pom.xml`）。SDK 已发布到 Maven Central：
+插件应放在平台仓库之外的独立仓库，用无 parent 的独立 pom（参考 `examples/plugin-mygame/pom.xml`、`backend/plugin-template/pom.xml` 或 `../plugin-l4d2/pom.xml`）。SDK 的 Maven Central 发布坐标为（发布后可直接解析，未发布时按下方本地安装）：
 
 ```xml
 <dependency>

@@ -219,7 +219,7 @@ GamePlatform 是一个面向游戏服务器运维的轻量级管理后台。平�
 
 `plugin-l4d2` 已拆分为独立仓库 [hakiGithub/plugin-l4d2](https://github.com/hakiGithub/plugin-l4d2)，本地默认位于主仓库同级 `../plugin-l4d2/`，是完整双端参考实现（core / frontend 两件套），含 20 项菜单、爬虫、RCON、地图、SourceMod 插件管理等完整能力。开发新插件时对照其 `L4D2Extension`、`L4D2Plugin`、`plugin.properties`、`extension/` 资源类、`frontend/src/router/index.ts`。完整剖析见 [reference/walkthrough-l4d2.md](reference/walkthrough-l4d2.md)。
 
-> 外部插件项目可直接依赖 Maven Central 的 `io.github.hakigithub:game-platform-plugin:1.0.0`（详见 [backend/sdk/README.md](../../backend/sdk/README.md)）；以 `examples/plugin-mygame/` 或独立仓库 `plugin-l4d2` 为起点，按需参考 [reference/](reference/) 扩展能力。
+> 外部插件项目的 Maven Central 依赖坐标为 `io.github.hakigithub:game-platform-plugin:1.0.0`（发布后直接解析；详见 [backend/sdk/README.md](../../backend/sdk/README.md)）；以 `examples/plugin-mygame/` 或独立仓库 `plugin-l4d2` 为起点，按需参考 [reference/](reference/) 扩展能力。
 
 ---
 

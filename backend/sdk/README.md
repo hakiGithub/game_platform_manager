@@ -1,6 +1,6 @@
 # GamePlatform Plugin SDK
 
-面向第三方/独立仓库插件的公开 Maven SDK，发布坐标：
+面向第三方/独立仓库插件的公开 Maven SDK，Central 发布坐标：
 
 ```xml
 <dependency>
