@@ -82,4 +82,72 @@ describe("cloud API", () => {
       });
     });
   });
+
+  describe("OpenList 聚合实例 API", () => {
+    it("lists aggregators without sending credentials", async () => {
+      request.mockResolvedValue([{ id: "agg-1", name: "local-openlist", type: "openlist" }]);
+
+      const rows = await cloudApi.listCloudAggregators();
+
+      expect(request).toHaveBeenCalledWith({ url: "/cloud/aggregators", method: "get" });
+      expect(rows[0].name).toBe("local-openlist");
+    });
+
+    it("creates and updates aggregator connection", async () => {
+      request.mockResolvedValue({ id: "agg-1" });
+      const payload = {
+        name: "local-openlist",
+        type: "openlist",
+        baseUrl: "http://127.0.0.1:5244",
+        username: "admin",
+        password: "secret",
+      };
+
+      await cloudApi.createCloudAggregator(payload);
+      expect(request).toHaveBeenCalledWith({
+        url: "/cloud/aggregators",
+        method: "post",
+        data: payload,
+      });
+
+      await cloudApi.updateCloudAggregatorConnection("agg-1", {
+        baseUrl: "http://127.0.0.1:5245",
+        username: "admin",
+        password: "new-secret",
+      });
+      expect(request).toHaveBeenLastCalledWith({
+        url: "/cloud/aggregators/agg-1/connection",
+        method: "put",
+        data: {
+          baseUrl: "http://127.0.0.1:5245",
+          username: "admin",
+          password: "new-secret",
+        },
+      });
+    });
+
+    it("syncs with dryRun/mountPrefix query and updates sync cron", async () => {
+      request.mockResolvedValue({ scanned: 1, results: [] });
+
+      await cloudApi.syncCloudAggregator("agg-1", { dryRun: true, mountPrefix: "/cloud" });
+      expect(request).toHaveBeenCalledWith({
+        url: "/cloud/aggregators/agg-1/sync",
+        method: "post",
+        params: { dryRun: true, mountPrefix: "/cloud" },
+      });
+
+      await cloudApi.updateCloudAggregatorSyncCron("agg-1", "*/30 * * * *");
+      expect(request).toHaveBeenLastCalledWith({
+        url: "/cloud/aggregators/agg-1/sync-cron",
+        method: "put",
+        data: { syncCron: "*/30 * * * *" },
+      });
+
+      await cloudApi.deleteCloudAggregator("agg-1");
+      expect(request).toHaveBeenLastCalledWith({
+        url: "/cloud/aggregators/agg-1",
+        method: "delete",
+      });
+    });
+  });
 });

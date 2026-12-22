@@ -194,7 +194,7 @@ public interface FileTransferProgressCallback {
 
 ## 9. CloudDriveService
 
-云盘传输是 ADR-0024 宿主能力。账号在主应用管理，按 `accountName` 寻址；路径是账号隐式挂载点内的相对路径。SDK 只提供传输能力，业务编排归插件。
+云盘原语是 ADR-0024 宿主能力。账号在主应用管理，按 `accountName` 寻址；路径是账号挂载点内的相对路径（OpenList 同步账号沿用其 `mountPath`，插件无需感知差异）。SDK 只提供云盘原语，业务编排归插件。
 
 ```java
 public interface CloudDriveService {
@@ -203,14 +203,38 @@ public interface CloudDriveService {
     long download(String accountName, String path, OutputStream target);
     List<String> transfer(String accountName, String shareUrl, String passcode,
                           String targetPath, Duration timeout);
+    List<String> transfer(String accountName, String shareUrl, String passcode,
+                          String targetPath, CloudTransferOptions options, Duration timeout);
+    CloudSharePreview previewShare(String accountName, String shareUrl, String passcode,
+                                   int maxItems, int maxDepth);
+    CloudMkdirResult mkdir(String accountName, String path);
+    CloudRenameResult rename(String accountName, String path, String newName);
+    CloudMoveResult move(String accountName, String path, String targetDirPath);
+    void remove(String accountName, String path);
 
     record CloudFileInfo(String name, String path, boolean directory,
                          long size, Long modifiedAtMillis) {}
     record CloudLink(String url, Map<String, String> headers, Long expiresAtMillis) {}
+    record CloudMkdirResult(String path, String name, boolean created) {}
+    record CloudRenameResult(String fromPath, String toPath) {}
+    record CloudMoveResult(String fromPath, String toPath) {}
+    record CloudTransferOptions(String rulePattern, String ruleReplace,
+                                List<String> includePaths, List<String> includeDirectories,
+                                Integer maxFiles, Long maxBytes) {}
+    record CloudShareItem(String path, String name, boolean directory, long size, String md5) {}
+    record CloudSharePreview(List<CloudShareItem> items, int fileCount, int directoryCount,
+                             long totalBytes, boolean itemLimitReached,
+                             boolean depthLimitReached, boolean countsComplete) {}
 }
 ```
 
 自定义 HTTP 客户端访问直链时，必须连同 `CloudLink.headers` 一起发送。`transfer` 阻塞到终态；超时或转存失败抛 `BusinessException`，返回值为转存产物路径。超时后云端任务可能仍在执行，是否重试由业务判断。
+
+- **共享配置**：`CloudTransferOptions` 的 `rulePattern`/`ruleReplace` 是过滤/重命名规则（`\1` 反向引用方言）；`includePaths`/`includeDirectories` 是分享内绝对路径，目录选择会展开；`maxFiles`/`maxBytes` 为上限。全部为空（或 options=null）等价旧整分享转存。超出选择上限或零命中由 SDK 拒绝转存并抛 `BusinessException`。
+- **只读分享预览**：`previewShare` 仅遍历 `openShare/listShare`，不提交转存、不创建目录、不改文件。`path` 是分享内绝对路径；`totalBytes` 只统计已返回文件。`itemLimitReached`/`depthLimitReached` 表示达到上限，此时 `countsComplete=false`，计数不是完整总量。
+- **文件整理**：`mkdir` 逐级幂等创建（不能是挂载根）；`rename` 只改同目录叶子名、目标名已存在拒绝；`move` 只换目录名字不变、目标目录须已存在且必须同挂载（不支持跨挂载/成环）；`remove` 目录整树递归（去向由网盘决定，多为回收站）。返回路径均换算回账号内相对路径。
+- **能力差异**：支持面由 Provider 决定（例如移动云盘 139 支持分享转存与全部文件整理；阿里云盘/迅雷不支持删除；OpenList 移动按底层驱动）。Provider 未实现时统一抛 `BusinessException`，插件应按业务降级。同步/转存目标可以是账号挂载内子目录，不存在时由转存引擎创建。
+- **账号来源**：云盘账号页可管理来自 OpenList 聚合同步的只读账号（`source=OPENLIST_SYNC`）；凭证/起始目录由聚合侧维护，插件照常按 `accountName` 调用。
 
 ## 10. HostToolingService
 

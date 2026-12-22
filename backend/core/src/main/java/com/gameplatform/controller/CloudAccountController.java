@@ -146,6 +146,11 @@ public class CloudAccountController {
         vo.put("remark", res.getSpec().getRemark());
         vo.put("status", res.getStatus());
         vo.put("mountPath", accountService.mountPath(res));
+        vo.put("rootPath", res.getSpec().getRootPath());
+        vo.put("rootLabel", res.getSpec().getRootLabel());
+        vo.put("source", res.getSpec().getSource() == null
+                ? CloudAccountService.SOURCE_MANUAL : res.getSpec().getSource());
+        vo.put("sourceId", res.getSpec().getSourceId());
         vo.put("createTime", res.getMetadata() == null ? null : res.getMetadata().getCreationTimestamp());
         return vo;
     }

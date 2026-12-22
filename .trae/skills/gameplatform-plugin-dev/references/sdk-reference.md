@@ -283,6 +283,14 @@ CloudLink link(String accountName, String path);
 long download(String accountName, String path, OutputStream target);
 List<String> transfer(String accountName, String shareUrl, String passcode,
                       String targetPath, Duration timeout);
+List<String> transfer(String accountName, String shareUrl, String passcode,
+                      String targetPath, CloudTransferOptions options, Duration timeout);
+CloudSharePreview previewShare(String accountName, String shareUrl, String passcode,
+                               int maxItems, int maxDepth);
+CloudMkdirResult mkdir(String accountName, String path);
+CloudRenameResult rename(String accountName, String path, String newName);
+CloudMoveResult move(String accountName, String path, String targetDirPath);
+void remove(String accountName, String path);
 
 record CloudFileInfo(String name, String path, boolean directory,
                      long size, Long modifiedAtMillis) {}
