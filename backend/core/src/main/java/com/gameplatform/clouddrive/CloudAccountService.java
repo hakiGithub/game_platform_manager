@@ -6,7 +6,10 @@ import com.gameplatform.clouddrive.extension.CloudAccountSpec;
 import com.gameplatform.common.exception.BusinessException;
 import com.gameplatform.plugin.extension.ExtensionClient;
 import com.gameplatform.util.AesUtil;
+import com.haki.clouddrive.core.account.OpenListSyncService.SyncReport;
+import com.haki.clouddrive.core.account.OpenListSyncService.SyncResult;
 import com.haki.clouddrive.core.domain.CloudAccount;
+import com.haki.clouddrive.core.domain.HealthStatus;
 import com.haki.clouddrive.core.domain.Mount;
 import com.haki.clouddrive.core.model.CloudObject;
 import com.haki.clouddrive.core.model.DirectoryRef;
@@ -42,6 +45,8 @@ public class CloudAccountService {
 
     public static final String STATUS_HEALTHY = "HEALTHY";
     public static final String STATUS_UNHEALTHY = "UNHEALTHY";
+    public static final String SOURCE_MANUAL = "MANUAL";
+    public static final String SOURCE_OPENLIST_SYNC = "OPENLIST_SYNC";
 
     private final ExtensionClient hostExtensionClient;
     private final CloudDriveClient client;
@@ -54,6 +59,22 @@ public class CloudAccountService {
         int ok = 0;
         for (CloudAccountResource res : accounts) {
             try {
+                CloudAccount sdk = sdkAccountOf(res.getName()).orElse(null);
+                boolean synced = isSynced(res) || (sdk != null && sdk.syncedFromAggregator());
+                if (synced) {
+                    // 聚合同步账号的凭证与挂载均由 SDK/OpenList 维护：只做状态回写与展示信息对齐，
+                    // 绝不再调用 replaceSettings（SDK 会按 aggregator-managed 拒绝）
+                    if (sdk == null) {
+                        throw new IllegalStateException("SDK 中缺少该同步账号副本，请重新同步");
+                    }
+                    alignSyncedMirror(res, sdk);
+                    if (sdk.health() == HealthStatus.HEALTHY) {
+                        ok++;
+                    } else {
+                        log.warn("[CloudDrive] 同步账号 [{}] 当前不可用: {}", res.getName(), sdk.healthReason());
+                    }
+                    continue;
+                }
                 syncToEngine(res);
                 hostExtensionClient.updateStatus(CloudAccountResource.class, res.getName(), STATUS_HEALTHY);
                 ok++;
@@ -66,7 +87,152 @@ public class CloudAccountService {
                 }
             }
         }
+        mirrorMissingSyncedAccounts();
         log.info("[CloudDrive] 启动同步完成：{}/{} 个账号可用", ok, accounts.size());
+    }
+
+    /** SDK 中已有、扩展表缺失的同步账号（如上次同步后镜像落库失败）补建只读镜像。 */
+    private void mirrorMissingSyncedAccounts() {
+        for (CloudAccount sdk : client.listAccounts()) {
+            if (!sdk.syncedFromAggregator() || get(sdk.name()).isPresent()) {
+                continue;
+            }
+            try {
+                CloudAccountResource res = new CloudAccountResource();
+                res.setName(sdk.name());
+                CloudAccountSpec spec = new CloudAccountSpec();
+                spec.setProviderType(sdk.providerType());
+                spec.setDisplayName(sdk.name());
+                res.setSpec(spec);
+                alignSyncedMirror(res, sdk, true);
+                hostExtensionClient.create(res);
+                log.info("[CloudDrive] 已补建聚合同步账号镜像 [{}]（{}）", sdk.name(), sdk.providerType());
+            } catch (Exception e) {
+                log.warn("[CloudDrive] 补建聚合同步账号镜像 [{}] 失败: {}", sdk.name(), e.getMessage());
+            }
+        }
+    }
+
+    private void alignSyncedMirror(CloudAccountResource res, CloudAccount sdk) {
+        alignSyncedMirror(res, sdk, false);
+    }
+
+    private void alignSyncedMirror(CloudAccountResource res, CloudAccount sdk, boolean created) {
+        Mount mount = client.listMounts().stream()
+                .filter(m -> sdk.id().equals(m.accountId()))
+                .findFirst()
+                .orElse(null);
+        CloudAccountSpec spec = res.getSpec();
+        boolean changed = created;
+        if (!SOURCE_OPENLIST_SYNC.equals(spec.getSource())) {
+            spec.setSource(SOURCE_OPENLIST_SYNC);
+            changed = true;
+        }
+        if (!java.util.Objects.equals(spec.getSourceId(), sdk.sourceId())) {
+            spec.setSourceId(sdk.sourceId());
+            changed = true;
+        }
+        if (!sdk.providerType().equals(spec.getProviderType())) {
+            spec.setProviderType(sdk.providerType());
+            changed = true;
+        }
+        if (spec.getDisplayName() == null || spec.getDisplayName().isBlank()) {
+            spec.setDisplayName(sdk.name());
+            changed = true;
+        }
+        // 同步账号凭证由 OpenList/SDK 维护，平台扩展表不保留副本
+        if (!"OpenList 同步".equals(spec.getCredentialHint())) {
+            spec.setCredentialHint("OpenList 同步");
+            changed = true;
+        }
+        if (spec.getSettingsCipher() != null && !spec.getSettingsCipher().isEmpty()) {
+            spec.setSettingsCipher("");
+            changed = true;
+        }
+        if (mount != null) {
+            if (!java.util.Objects.equals(spec.getMountPath(), mount.mountPath())) {
+                spec.setMountPath(mount.mountPath());
+                changed = true;
+            }
+            if (!java.util.Objects.equals(spec.getRootPath(), mount.rootPath())) {
+                spec.setRootPath(mount.rootPath());
+                changed = true;
+            }
+            if (!java.util.Objects.equals(spec.getRootLabel(), mount.rootLabel())) {
+                spec.setRootLabel(mount.rootLabel());
+                changed = true;
+            }
+        }
+        String status = sdk.health() == HealthStatus.HEALTHY ? STATUS_HEALTHY : STATUS_UNHEALTHY;
+        if (!status.equals(res.getStatus())) {
+            res.setStatus(status);
+            changed = true;
+        }
+        if (changed && !created) {
+            hostExtensionClient.update(res);
+        }
+    }
+
+    /**
+     * 把一次 OpenList 同步的结果镜像到扩展表（展示、来源标识、实际挂载路径）。
+     * 凭证仍只由 SDK/OpenList 持有；镜像行不可重贴凭证或修改起始目录。
+     */
+    public void mirrorSyncReport(SyncReport report, String aggregatorId, boolean dryRun) {
+        if (dryRun || report == null || report.results() == null) {
+            return;
+        }
+        for (SyncResult r : report.results()) {
+            if (r == null || r.accountName() == null || r.accountName().isBlank()) {
+                continue;
+            }
+            try {
+                boolean failed = "failed".equals(r.action());
+                CloudAccountResource existing = get(r.accountName()).orElse(null);
+                if (existing == null) {
+                    if (failed || r.providerType() == null) {
+                        continue;
+                    }
+                    CloudAccountResource res = new CloudAccountResource();
+                    res.setName(r.accountName());
+                    CloudAccountSpec spec = new CloudAccountSpec();
+                    spec.setProviderType(r.providerType());
+                    spec.setDisplayName(r.accountName());
+                    res.setSpec(spec);
+                    applySyncResult(res, r, aggregatorId);
+                    hostExtensionClient.create(res);
+                } else {
+                    CloudAccountSpec spec = existing.getSpec();
+                    if (failed) {
+                        if (isSynced(existing)) {
+                            hostExtensionClient.updateStatus(CloudAccountResource.class,
+                                    existing.getName(), STATUS_UNHEALTHY);
+                        }
+                        continue;
+                    }
+                    spec.setProviderType(r.providerType());
+                    applySyncResult(existing, r, aggregatorId);
+                    hostExtensionClient.update(existing);
+                }
+            } catch (Exception e) {
+                log.warn("[CloudDrive] 同步账号 [{}] 镜像落库失败（SDK 侧已生效）: {}",
+                        r.accountName(), e.getMessage());
+            }
+        }
+    }
+
+    private void applySyncResult(CloudAccountResource res, SyncResult r, String aggregatorId) {
+        CloudAccountSpec spec = res.getSpec();
+        spec.setSource(SOURCE_OPENLIST_SYNC);
+        spec.setSourceId(aggregatorId);
+        spec.setSettingsCipher("");
+        spec.setCredentialHint("OpenList 同步");
+        spec.setRootPath(r.rootPath() == null || r.rootPath().isBlank() ? "/" : r.rootPath());
+        spec.setRootLabel(r.rootLabel());
+        spec.setMountPath(r.mountPath());
+        if (spec.getDisplayName() == null || spec.getDisplayName().isBlank()) {
+            spec.setDisplayName(r.accountName());
+        }
+        res.setStatus(STATUS_HEALTHY.equals(r.health()) ? STATUS_HEALTHY : STATUS_UNHEALTHY);
     }
 
     public List<CloudAccountResource> listAll() {
@@ -95,6 +261,7 @@ public class CloudAccountService {
 
         CloudAccountSpec spec = new CloudAccountSpec();
         spec.setProviderType(providerType);
+        spec.setSource(SOURCE_MANUAL);
         spec.setDisplayName(displayName == null || displayName.isBlank() ? name : displayName);
         spec.setSettingsCipher(AesUtil.encrypt(settingsJson));
         spec.setRootPath("/");
@@ -123,6 +290,10 @@ public class CloudAccountService {
     /** 重贴凭证（凭证过期后的唯一修复路径）；起始目录等未填字段自动保留旧值 */
     public CloudAccountResource replaceCredential(String name, String settingsJson) {
         CloudAccountResource res = require(name);
+        if (isSynced(res)) {
+            throw new BusinessException("账号由 OpenList 同步维护，凭证不可在本平台修改；"
+                    + "请在 OpenList 侧更新后重新同步");
+        }
         settingsJson = mergeMissingRootFields(res, settingsJson);
         ProviderSettings settings = parseSettings(res.getSpec().getProviderType(), settingsJson);
 
@@ -146,11 +317,13 @@ public class CloudAccountService {
 
     public void delete(String name) {
         CloudAccountResource res = require(name);
-        client.listMounts().stream()
-                .filter(m -> m.mountPath().equals(mountPath(res)))
-                .findFirst()
-                .ifPresent(m -> client.deleteMount(m.id()));
-        sdkAccountOf(name).ifPresent(acc -> client.removeAccount(acc.id()));
+        String accountId = sdkAccountOf(name).map(CloudAccount::id).orElse(null);
+        if (accountId != null) {
+            client.listMounts().stream()
+                    .filter(m -> accountId.equals(m.accountId()))
+                    .forEach(m -> client.deleteMount(m.id()));
+            client.removeAccount(accountId);
+        }
         hostExtensionClient.delete(CloudAccountResource.class, name);
     }
 
@@ -165,7 +338,7 @@ public class CloudAccountService {
         CloudAccountResource res = require(name);
         CloudAccount sdk;
         try {
-            sdk = ensureSdkAccount(res);
+            sdk = sdkAccountFor(res);
         } catch (Exception e) {
             hostExtensionClient.updateStatus(CloudAccountResource.class, name, STATUS_UNHEALTHY);
             throw new BusinessException("账号接入失败: " + e.getMessage());
@@ -188,7 +361,7 @@ public class CloudAccountService {
         CloudAccountResource res = require(name);
         CloudAccount sdk;
         try {
-            sdk = ensureSdkAccount(res);
+            sdk = sdkAccountFor(res);
         } catch (Exception e) {
             throw new BusinessException("账号接入失败: " + e.getMessage());
         }
@@ -201,6 +374,10 @@ public class CloudAccountService {
 
     /** 账号默认挂载点（ADR-0024：/{providerType}/{name}，宿主隐式派生） */
     public String mountPath(CloudAccountResource res) {
+        String explicit = res.getSpec().getMountPath();
+        if (explicit != null && !explicit.isBlank()) {
+            return explicit;
+        }
         return "/" + res.getSpec().getProviderType() + "/" + res.getName();
     }
 
@@ -213,7 +390,7 @@ public class CloudAccountService {
         CloudAccountResource res = require(name);
         CloudAccount sdk;
         try {
-            sdk = ensureSdkAccount(res);
+            sdk = sdkAccountFor(res);
         } catch (Exception e) {
             throw new BusinessException("账号接入失败: " + e.getMessage());
         }
@@ -253,6 +430,10 @@ public class CloudAccountService {
         }
         String rootPath = normalizePath(value);
         CloudAccountResource res = require(name);
+        if (isSynced(res)) {
+            throw new BusinessException("账号由 OpenList 同步维护，起始目录跟随聚合侧存储根文件夹，"
+                    + "不可在本平台修改；请在 OpenList 侧调整后重新同步");
+        }
         String providerType = res.getSpec().getProviderType();
         String rootField = rootFieldName(providerType);
         requireMountRootSemantics(providerType, rootField, rootPath);
@@ -406,7 +587,8 @@ public class CloudAccountService {
      * 避免生成 {@code /<id>/...} 这类错误寻址。
      */
     private static void requireMountRootSemantics(String providerType, String rootField, String rootPath) {
-        if ("rootFolderId".equals(rootField) && !"cloud189".equals(providerType) && !"/".equals(rootPath)) {
+        boolean idRootSupported = "cloud189".equals(providerType) || "yun139".equals(providerType);
+        if ("rootFolderId".equals(rootField) && !idRootSupported && !"/".equals(rootPath)) {
             throw new BusinessException("当前 SDK 尚不支持该网盘用文件夹 ID 作为起始目录；"
                     + "请保持整盘根目录，或等待 SDK mount root 契约修复（见 ticket 07）");
         }
@@ -420,7 +602,13 @@ public class CloudAccountService {
     }
 
     private static String rootFolderIdSentinel(String providerType) {
-        return "cloud189".equals(providerType) ? "-11" : "";
+        if ("cloud189".equals(providerType)) {
+            return "-11";
+        }
+        if ("yun139".equals(providerType)) {
+            return "/";
+        }
+        return "";
     }
 
     private static String normalizeMountRoot(String rootPath) {
@@ -451,6 +639,21 @@ public class CloudAccountService {
         CloudAccount acc = existing.get();
         client.replaceSettings(acc.id(), settings);
         return client.getAccount(acc.id()).orElseThrow();
+    }
+
+    /** 人工账号需 ensureSdkAccount 写入最新配置；同步账号只使用 SDK 中由聚合侧维护的副本。 */
+    private CloudAccount sdkAccountFor(CloudAccountResource res) throws Exception {
+        if (isSynced(res)) {
+            return sdkAccountOf(res.getName())
+                    .orElseThrow(() -> new IllegalStateException(
+                            "同步账号在 SDK 中不存在，请到 OpenList 聚合页重新同步: " + res.getName()));
+        }
+        return ensureSdkAccount(res);
+    }
+
+    private static boolean isSynced(CloudAccountResource res) {
+        return res != null && res.getSpec() != null
+                && SOURCE_OPENLIST_SYNC.equals(res.getSpec().getSource());
     }
 
     private Optional<CloudAccount> sdkAccountOf(String name) {

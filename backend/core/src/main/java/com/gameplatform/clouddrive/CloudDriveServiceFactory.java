@@ -44,6 +44,38 @@ public class CloudDriveServiceFactory {
                                          String targetPath, Duration timeout) {
                 return executor.transfer(accountName, shareUrl, passcode, targetPath, timeout, pluginId);
             }
+
+            @Override
+            public List<String> transfer(String accountName, String shareUrl, String passcode,
+                                         String targetPath, CloudTransferOptions options, Duration timeout) {
+                return executor.transfer(accountName, shareUrl, passcode, targetPath, options, timeout, pluginId);
+            }
+
+            @Override
+            public CloudSharePreview previewShare(String accountName, String shareUrl, String passcode,
+                                                  int maxItems, int maxDepth) {
+                return executor.previewShare(accountName, shareUrl, passcode, maxItems, maxDepth, pluginId);
+            }
+
+            @Override
+            public CloudMkdirResult mkdir(String accountName, String path) {
+                return executor.mkdir(accountName, path, pluginId);
+            }
+
+            @Override
+            public CloudRenameResult rename(String accountName, String path, String newName) {
+                return executor.rename(accountName, path, newName, pluginId);
+            }
+
+            @Override
+            public CloudMoveResult move(String accountName, String path, String targetDirPath) {
+                return executor.move(accountName, path, targetDirPath, pluginId);
+            }
+
+            @Override
+            public void remove(String accountName, String path) {
+                executor.remove(accountName, path, pluginId);
+            }
         };
     }
 }

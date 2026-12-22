@@ -30,4 +30,10 @@ public class CloudDriveProperties {
 
     /** 健康探针周期（毫秒），<=0 关闭 SDK 定时探针 */
     private long probeIntervalMillis = 1_800_000L;
+
+    /**
+     * OpenList 聚合定时同步的宿主扫描周期（毫秒），<=0 关闭定时同步调度。
+     * SDK 只保存 syncCron 纯数据，触发由宿主负责。
+     */
+    private long aggregatorSyncCheckMillis = 30_000L;
 }

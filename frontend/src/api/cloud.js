@@ -57,3 +57,44 @@ export function listAccountFolders(name, path = '/') {
 export function setAccountRootDir(name, value) {
   return request({ url: `/cloud/accounts/${name}/root-dir`, method: 'post', data: { value } })
 }
+
+// ===== OpenList 聚合实例（clp-sdk Aggregator / OpenListSync） =====
+
+/** 聚合实例列表（不回显管理凭证） */
+export function listCloudAggregators() {
+  return request({ url: '/cloud/aggregators', method: 'get' })
+}
+
+/** 新增聚合实例（OpenList 管理地址与账号密码只进不出） */
+export function createCloudAggregator(data) {
+  return request({ url: '/cloud/aggregators', method: 'post', data })
+}
+
+/** 更新聚合连接（地址/管理账号密码） */
+export function updateCloudAggregatorConnection(id, data) {
+  return request({ url: `/cloud/aggregators/${id}/connection`, method: 'put', data })
+}
+
+/** 设置定时同步周期（5/6 字段 cron；空 = 关闭） */
+export function updateCloudAggregatorSyncCron(id, syncCron) {
+  return request({ url: `/cloud/aggregators/${id}/sync-cron`, method: 'put', data: { syncCron } })
+}
+
+/** 删除聚合实例（仍被 openlist 账号引用时后端拒绝） */
+export function deleteCloudAggregator(id) {
+  return request({ url: `/cloud/aggregators/${id}`, method: 'delete' })
+}
+
+/** 从 OpenList 同步存储为直连账号与挂载（dryRun 只预览） */
+export function syncCloudAggregator(id, { dryRun = false, mountPrefix } = {}) {
+  return request({
+    url: `/cloud/aggregators/${id}/sync`,
+    method: 'post',
+    params: { dryRun, ...(mountPrefix ? { mountPrefix } : {}) },
+  })
+}
+
+/** 可同步的 OpenList 驱动 → Provider 映射（UI 提示用） */
+export function listCloudAggregatorDrivers() {
+  return request({ url: '/cloud/aggregators/syncable-drivers', method: 'get' })
+}

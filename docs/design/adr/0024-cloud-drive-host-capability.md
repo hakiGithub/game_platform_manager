@@ -17,7 +17,7 @@ L4D2 地图中心需要"一键转存后下载"能力：从网盘分享链接（�
 
 ## Decision
 
-1. **云盘传输层归主应用 core**：core 嵌入 `clp-sdk`（进程内一实例，`AutoCloseable` 生命周期随应用），依赖 clp-sdk 及全部 provider 模块（baidu/quark/aliyun/cloud189/xunlei/openlist）。plugin SDK 暴露 `CloudDriveService` 编程接口，形态复刻 RCON 的传输层/语义层切分（ADR-0016）：宿主只认"凭证 + 路径 + 操作"，不理解任何游戏/地图语义。不引入索引、搜索、订阅。
+1. **云盘传输层归主应用 core**：core 嵌入 `clp-sdk`（进程内一实例，`AutoCloseable` 生命周期随应用），依赖 clp-sdk 及全部 provider 模块（baidu/bdpan/quark/uc/aliyun/cloud189/xunlei/yun139/openlist）。plugin SDK 暴露 `CloudDriveService` 编程接口，形态复刻 RCON 的传输层/语义层切分（ADR-0016）：宿主只认"凭证 + 路径 + 操作"，不理解任何游戏/地图语义。不引入索引、搜索、订阅。
 
 2. **ExtensionClient 宿主化（保留命名空间 `platform`）**：core 以保留 pluginId `"platform"` 实例化 `ExtensionClientImpl`，云盘账号模型声明 `@ExtensionModel(strategy = SHARED, group = "platform", kind = "cloud_account")`，数据落主应用启动时自动创建的既有 `extensions` 共享表——**不新增任何表**。插件绑定的 pluginId 不同于 `platform`，按 group_name 过滤天然互相不可见，隔离双向成立。ADR-0002 的"core 不含插件表"不受影响：`extensions` 是宿主共享表，插件专属表规则不变。`platform` 保留名记入本 ADR 为约定，真实插件不得取该 ID。
 
@@ -27,7 +27,7 @@ L4D2 地图中心需要"一键转存后下载"能力：从网盘分享链接（�
 
 5. **同步转存契约**：`transfer(account, shareUrl, targetPath, timeout)` 阻塞至完成并返回转存后的目标路径，供业务方（如 l4d2 地图中心的转存后下载编排）直接续接下载；默认超时 10 分钟、做成服务参数。clp-sdk 0.1.0 没有公开的 Job 取消 API，因此超时语义是**抛错并返回 jobId，底层作业可能继续执行**，不承诺远端取消；后续取消能力见独立票据。任务状态机、重试、进度展示一律由业务方实现（主应用任务中心扩展点照旧归插件 `TaskHandler`）。
 
-6. **构建前置**：clp-sdk 0.1.0 未发布公共仓库，构建前需 `cd cloud_list_platform && mvn -pl clp-sdk -am install`；该步骤写入构建脚本说明。
+6. **构建前置**：clp-sdk 及 Provider 0.1.0 未发布公共仓库，构建前需在 `cloud_list_platform` 执行 `mvn -DskipTests install` 安装全模块（含按需追加的 `clp-provider-aliyun`/`xunlei`/`yun139`）；该步骤写入构建脚本说明。
 
 ## 增补（2026-09-15）：起始目录下拉选择
 
@@ -51,3 +51,34 @@ L4D2 地图中心需要"一键转存后下载"能力：从网盘分享链接（�
 - **独立部署 clp-web + REST 对接**：被否——个人运维场景多跑一个 :9090 进程过重，凭证/Job 状态还要跨进程对账。
 - **引入 clp-storage-jdbc 索引**：被否——建索引表违反"不新增表"，当前无跨盘搜索需求。
 - **使用 SDK 异步 TransferJob 体系**：被否——主应用已有任务中心语义，插件重启/热部署会取消任务，异步 Job 双轨增加状态对账负担；同步等待 + 超时抛错 + 业务方自编排更简单。clp-sdk 当前不支持撤销底层 Job，这是已记录的能力边界。
+
+## 增补（2026-12-21）：跟随 clp-sdk 升级同步依赖与能力面
+
+clp 上游已补齐移动云盘 139、文件整理、分享预览/选择、OpenList 聚合与同步等能力；主应用
+重新安装上游 `0.1.0` 制品并同步适配（坐标不变，行为面扩张）：
+
+- **Provider 依赖**：显式追加 `clp-provider-yun139`（`yun139` 个人云，含分享转存、直链、配额与
+  mkdir/rename/move/remove）。`clp-sdk` 继续传递带入 baidu/quark/openlist 与 openlist 传递的
+  cloud189；主应用 classpath 经 ServiceLoader 发现全部 9 个 ProviderType。
+- **起始目录**：ID 型 Provider 中 `yun139` 与 `cloud189` 一样支持子目录起始目录：按路径逐级
+  解析为文件夹 ID 后交给 `createMount`；`aliyun`/`xunlei` 仍 fail closed（其 `RootedSettings`
+  尚不还原裸目录 ID）。`yun139` 的整盘哨兵为 `/`。
+- **CloudDriveService 扩展**（插件按 `accountName` + 挂载内相对路径调用，自动带调用方审计）：
+  - 文件整理：`mkdir`（幂等逐级创建）、`rename`（同目录改名、拒绝覆盖）、`move`（同挂载跨目录、
+    目标目录须已存在）、`remove`（目录递归，挂载根拒绝）。返回路径均换回挂载内相对路径。
+  - 分享预览：`previewShare(accountName, shareUrl, passcode, maxItems, maxDepth)` 只读遍历
+    `openShare/listShare`，返回条目与计数及 `itemLimitReached`/`depthLimitReached`/`countsComplete`；
+    不提交转存、不写任何目录。
+  - 选择转存：`transfer(..., CloudTransferOptions, timeout)` 透传 `TransferRule`（过滤/重命名）
+    与 `TransferSelection`（includePaths/includeDirectories/maxFiles/maxBytes）；为 null 或空等价旧整分享转存。
+  - 能力缺失仍抛 `BusinessException`（上游 `NotImplementedProviderException` 语义），由插件降级。
+- **OpenList 聚合管理（仅管理员 `/api/cloud/aggregators`）**：聚合实例 CRUD/连接更新/同步周期/
+  删除保护与 `POST /{id}/sync`（支持 dryRun/挂载前缀）；响应永不回显管理凭证。
+- **OpenList 同步账号镜像**：同步结果在既有 `extensions` 表建只读镜像（`spec.source=OPENLIST_SYNC`、
+  `sourceId`、实际 `mountPath`、`rootPath/rootLabel`；不存凭证）。这类账号重贴凭证/应用起始目录
+  被拒（凭证与挂载根跟随 OpenList，重新同步覆盖）；`verify/quota/list` 直接使用 SDK 副本，启动对账
+  不再对同步账号调用 `replaceSettings`（会被上游以 aggregator-managed 拒绝）。
+- **定时同步**：`Aggregator.syncCron` 是纯数据；宿主 `CloudAggregatorSyncScheduler` 独立守护线程
+  按 `aggregator-sync-check-ms`（默认 30s；<=0 关闭）扫描到期聚合，成功后回写 `lastSyncedAt`。
+  cron 同时接受 5 字段（分/时/日/月/周）与 6 字段（含秒）；脏值在保存时 400。
+- **仍不引入**：索引/搜索/订阅（`clp-storage-jdbc` 不进入依赖闭包）、跨挂载移动、文件上传。

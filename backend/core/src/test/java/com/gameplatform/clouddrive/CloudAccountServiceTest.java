@@ -6,6 +6,9 @@ import com.gameplatform.clouddrive.extension.CloudAccountSpec;
 import com.gameplatform.common.exception.BusinessException;
 import com.gameplatform.plugin.extension.ExtensionClient;
 import com.gameplatform.util.AesUtil;
+import com.haki.clouddrive.core.account.OpenListSyncService.SyncReport;
+import com.haki.clouddrive.core.account.OpenListSyncService.SyncResult;
+import com.haki.clouddrive.core.domain.AccountSource;
 import com.haki.clouddrive.core.domain.CloudAccount;
 import com.haki.clouddrive.core.domain.Mount;
 import com.haki.clouddrive.core.error.CredentialInvalidException;
@@ -379,5 +382,135 @@ class CloudAccountServiceTest {
         verify(client, never()).createMount(anyString(), anyString(), anyString());
         verify(hostExtensionClient, never()).update(any());
         verify(hostExtensionClient, never()).updateStatus(any(), anyString(), anyString());
+    }
+
+    @Test
+    void yun139SubdirResolvesFolderIdAndAppliesRootPath() throws Exception {
+        CloudAccountResource res = resource("mobile-main", "yun139",
+                "{\"authorization\":\"token\",\"rootFolderId\":\"/\"}");
+        when(hostExtensionClient.get(CloudAccountResource.class, "mobile-main"))
+                .thenReturn(Optional.of(res));
+        when(client.settingsClass("yun139")).thenReturn(
+                (Class) com.haki.clouddrive.provider.yun139.Yun139Settings.class);
+        when(client.listAccounts()).thenReturn(List.of(sdkAccount("a1", "mobile-main")));
+        when(client.replaceSettings(eq("a1"), any())).thenReturn(sdkAccount("a1", "mobile-main"));
+        when(client.getAccount("a1")).thenReturn(Optional.of(sdkAccount("a1", "mobile-main")));
+        when(client.describeProvider("yun139")).thenReturn(Optional.of(
+                new com.haki.clouddrive.core.provider.ProviderDescriptor("移动云盘 139",
+                        java.util.Set.of("yun139"),
+                        com.haki.clouddrive.core.provider.SettingsSchema.of(
+                                com.haki.clouddrive.provider.yun139.Yun139Settings.class))));
+        when(client.listAccountFolders("a1", "/")).thenReturn(List.of(
+                com.haki.clouddrive.core.model.CloudObject.directory("fid-maps", "maps", "/maps")));
+        when(client.listMounts()).thenReturn(List.of());
+
+        service.applyRootDir("mobile-main", "/maps");
+
+        assertThat(res.getSpec().getRootPath()).isEqualTo("/maps");
+        // ID 型 Provider 不把路径写进 settings；仍保持根哨兵
+        assertThat(AesUtil.decrypt(res.getSpec().getSettingsCipher())).contains("\"rootFolderId\":\"/\"");
+        verify(client).createMount("a1", "/yun139/mobile-main", "fid-maps");
+        verify(hostExtensionClient).updateStatus(CloudAccountResource.class, "mobile-main",
+                CloudAccountService.STATUS_HEALTHY);
+    }
+
+    @Test
+    void syncedAccountRejectsManualCredentialAndRootDirEdits() throws Exception {
+        CloudAccountResource res = resource("quark_media", "quark", null);
+        res.getSpec().setSource(CloudAccountService.SOURCE_OPENLIST_SYNC);
+        res.getSpec().setSourceId("agg-1");
+        when(hostExtensionClient.get(CloudAccountResource.class, "quark_media"))
+                .thenReturn(Optional.of(res));
+
+        assertThatThrownBy(() -> service.replaceCredential("quark_media", "{}"))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("OpenList 同步维护");
+        assertThatThrownBy(() -> service.applyRootDir("quark_media", "/maps"))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("OpenList 同步维护");
+        verify(client, never()).replaceSettings(anyString(), any());
+        verify(client, never()).createMount(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void verifySyncedAccountUsesSdkCopyWithoutReplacingSettings() throws Exception {
+        CloudAccountResource res = resource("quark_media", "quark", null);
+        res.getSpec().setSource(CloudAccountService.SOURCE_OPENLIST_SYNC);
+        res.getSpec().setSourceId("agg-1");
+        when(hostExtensionClient.get(CloudAccountResource.class, "quark_media"))
+                .thenReturn(Optional.of(res));
+        when(client.listAccounts()).thenReturn(List.of(sdkAccount("a1", "quark_media")));
+        when(client.verifyAccount("a1")).thenReturn(sdkAccount("a1", "quark_media"));
+
+        service.verify("quark_media");
+
+        verify(client, never()).replaceSettings(anyString(), any());
+        verify(hostExtensionClient).updateStatus(CloudAccountResource.class, "quark_media",
+                CloudAccountService.STATUS_HEALTHY);
+    }
+
+    @Test
+    void mirrorSyncReportPersistsReadOnlyMirrorWithActualMountPath() {
+        when(hostExtensionClient.get(CloudAccountResource.class, "quark_media"))
+                .thenReturn(Optional.empty());
+        SyncResult created = new SyncResult("/quark_media", "Quark", "work", "quark",
+                "quark_media", "/quark_media", "created", null, "a1", "HEALTHY", null,
+                "已创建挂载", "/media", "/media");
+        SyncReport report = new SyncReport(1, 1, 0, 0, 0, List.of(created));
+
+        service.mirrorSyncReport(report, "agg-1", false);
+
+        ArgumentCaptor<CloudAccountResource> captor = ArgumentCaptor.forClass(CloudAccountResource.class);
+        verify(hostExtensionClient).create(captor.capture());
+        CloudAccountResource mirrored = captor.getValue();
+        assertThat(mirrored.getName()).isEqualTo("quark_media");
+        assertThat(mirrored.getSpec().getProviderType()).isEqualTo("quark");
+        assertThat(mirrored.getSpec().getSource()).isEqualTo(CloudAccountService.SOURCE_OPENLIST_SYNC);
+        assertThat(mirrored.getSpec().getSourceId()).isEqualTo("agg-1");
+        assertThat(mirrored.getSpec().getMountPath()).isEqualTo("/quark_media");
+        assertThat(mirrored.getSpec().getRootPath()).isEqualTo("/media");
+        assertThat(mirrored.getSpec().getRootLabel()).isEqualTo("/media");
+        assertThat(mirrored.getSpec().getSettingsCipher()).isEmpty();
+        assertThat(mirrored.getStatus()).isEqualTo(CloudAccountService.STATUS_HEALTHY);
+        // 同步镜像沿用 OpenList 的 mount_path，而不是默认 /quark/quark_media
+        assertThat(service.mountPath(mirrored)).isEqualTo("/quark_media");
+    }
+
+    @Test
+    void mirrorSyncReportDryRunDoesNotWrite() {
+        SyncResult created = new SyncResult("/quark_media", "Quark", "work", "quark",
+                "quark_media", "/quark_media", "created", null, "a1", "HEALTHY", null,
+                "已创建挂载", "/", "/");
+        service.mirrorSyncReport(new SyncReport(1, 1, 0, 0, 0, List.of(created)), "agg-1", true);
+        verify(hostExtensionClient, never()).create(any());
+        verify(hostExtensionClient, never()).update(any());
+    }
+
+    @Test
+    void startupForSyncedAccountNeverReplacesCredentialAndFollowsSdkMount() throws Exception {
+        CloudAccountResource res = resource("quark_media", "quark", null);
+        res.getSpec().setSource(CloudAccountService.SOURCE_OPENLIST_SYNC);
+        res.getSpec().setSourceId("agg-1");
+        res.getSpec().setMountPath("/old_path");
+        res.setStatus(CloudAccountService.STATUS_UNHEALTHY);
+        CloudAccount sdk = new CloudAccount("a1", "quark_media", "quark", "sdk-cipher",
+                com.haki.clouddrive.core.domain.HealthStatus.HEALTHY, null, Instant.now(),
+                Instant.now(), Instant.now(), AccountSource.OPENLIST_SYNC, "agg-1");
+        Mount mount = new Mount("m1", "a1", "/quark_media", "/media", "/media", true, null, Instant.now());
+        when(hostExtensionClient.listAll(CloudAccountResource.class)).thenReturn(List.of(res));
+        when(hostExtensionClient.get(CloudAccountResource.class, "quark_media"))
+                .thenReturn(Optional.of(res));
+        when(client.listAccounts()).thenReturn(List.of(sdk));
+        when(client.listMounts()).thenReturn(List.of(mount));
+
+        service.syncOnStartup();
+
+        verify(client, never()).replaceSettings(anyString(), any());
+        verify(hostExtensionClient, never()).create(any());
+        verify(hostExtensionClient).update(res);
+        assertThat(res.getStatus()).isEqualTo(CloudAccountService.STATUS_HEALTHY);
+        assertThat(res.getSpec().getMountPath()).isEqualTo("/quark_media");
+        assertThat(res.getSpec().getRootPath()).isEqualTo("/media");
+        assertThat(res.getSpec().getRootLabel()).isEqualTo("/media");
     }
 }
