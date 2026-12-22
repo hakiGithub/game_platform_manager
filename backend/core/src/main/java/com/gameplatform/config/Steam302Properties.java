@@ -38,4 +38,12 @@ public class Steam302Properties {
 
     /** 安装任务中等待证书生成的超时（秒） */
     private long certWaitTimeoutSeconds = 90;
+
+    /**
+     * 安装收尾探测到 docker pull 不信任代理证书时，是否自动重启 dockerd 使其重载 CA。
+     *
+     * <p>默认关闭：重启 dockerd 会连带重启主机上所有容器（按其 restart policy 拉回），
+     * 影响面超出单个安装任务。关闭时安装任务以明确错误结束并给出可照做的手动指引。</p>
+     */
+    private boolean restartDockerOnCertMismatch = false;
 }

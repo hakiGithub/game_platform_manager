@@ -52,7 +52,7 @@ test.describe.serial("Steam302 GitHub 专项", () => {
     const lanIp = getWslLanIp();
     if (!lanIp) {
       throw new Error(
-        "[CHECK][FAIL] 无法获取 WSL eth0 IP; remediation: 确认 wsl.exe 可执行并能访问默认发行版",
+        "[CHECK][FAIL] 无法获取 WSL eth0 IP; remediation: 确认在 WSL 内或 Windows 侧（wsl.exe 可用）运行，或把 E2E_TEST_HOST_ADDRESS 设为 WSL eth0 IP",
       );
     }
 
@@ -103,6 +103,9 @@ test.describe.serial("Steam302 GitHub 专项", () => {
   });
 
   test.afterAll(async () => {
+    // 恢复 containerShare 会让平台停/启 Steam302（写 hosts + 重启容器），
+    // 单次就要 30-60s，钩子默认 30s 必超时——显式放宽。
+    test.setTimeout(3 * 60_000);
     if (api && hostId && originalShare !== null) {
       await api
         .put(`/api/hosts/${hostId}/steam302/container-share`, {
