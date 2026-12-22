@@ -1,6 +1,6 @@
 <script setup>
-import { ref, reactive, computed, onMounted } from "vue";
-import { useRouter } from "vue-router";
+import { ref, reactive, computed, onMounted, watch } from "vue";
+import { useRouter, useRoute } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
 import {
   getInstanceList,
@@ -12,10 +12,12 @@ import {
 } from "@/api/instance";
 import { getHostList } from "@/api/host";
 import DeployProgress from "@/components/DeployProgress.vue";
+import RefreshControl from "@/components/RefreshControl.vue";
 import { statusType, statusIcon, statusColor, ACTIVE_STATUSES } from "@/utils/instanceStatus";
-import { usePolling } from "@/composables/usePolling";
+import { useRefreshPolicy } from "@/composables/useRefreshPolicy";
 
 const router = useRouter();
+const route = useRoute();
 
 // 加载状态
 const loading = ref(false);
@@ -124,7 +126,8 @@ const deleteTarget = ref(null);
 // 获取主机列表
 async function fetchHostOptions() {
   try {
-    const data = await getHostList({ pageSize: 100 });
+    // 主机下拉需要全量主机：后端分页契约是 current/size，传 pageSize 会被忽略而降级为 10 条
+    const data = await getHostList({ current: 1, size: 100 });
     hostOptions.value = (data.records || []).map((h) => ({
       id: h.id,
       name: h.name,
@@ -140,8 +143,9 @@ async function fetchData() {
   try {
     const data = await getInstanceList({
       ...searchForm,
-      page: pagination.current,
-      pageSize: pagination.pageSize,
+      // 后端分页契约为 PageQueryDTO{current,size}，传 page/pageSize 会被静默忽略
+      current: pagination.current,
+      size: pagination.pageSize,
     });
     tableData.value = data.records || [];
     pagination.total = data.total || 0;
@@ -153,14 +157,26 @@ async function fetchData() {
   }
 }
 
-// 列表自动刷新（存在活跃过渡态时）—— 门控交给 usePolling 的 enabled，
-// 自停后由用户动作 / 状态刷新让门控翻真即可恢复（原先只在 onMounted 武装一次，
-// 自停后再无恢复路径）。
-// 有意不取 refresh：本视图多处直接调 fetchData() 做「用户动作后立即刷新」，
-// 而 refresh 在途时会 no-op，语义不等价。
-usePolling(fetchData, {
-  intervalMs: 5000,
+// 列表自动刷新：交给 useRefreshPolicy 统一管理（可配置间隔 + 页面隐藏时停表）。
+// 门控保留原有语义 —— 只有在存在活跃过渡态实例时才轮询，避免空转。
+const {
+  intervalMs: refreshIntervalMs,
+  options: refreshOptions,
+  setInterval: setRefreshInterval,
+  manualRefresh: refreshNow,
+  isPolling,
+  isDefaultInterval,
+  lastRefreshedAt,
+} = useRefreshPolicy(fetchData, {
+  defaultMs: 5000,
   enabled: () => tableData.value.some((row) => ACTIVE_STATUSES.includes(row.status)),
+});
+
+const autoRefreshSummary = computed(() => {
+  if (!refreshIntervalMs.value) return "自动刷新已关闭";
+  return isPolling.value
+    ? `有过渡中实例，每 ${refreshIntervalMs.value / 1000} 秒同步`
+    : "无过渡中实例，暂停轮询";
 });
 
 // 搜索
@@ -385,7 +401,26 @@ function formatRefreshTime() {
   });
 }
 
+// 顶栏全局搜索（Header.vue）以 ?keyword= 跳转到本页，必须回填到搜索表单，
+// 否则用户回车后看到的是全量列表 —— 提示存在但行为不生效。
+function applyRouteKeyword() {
+  const keyword = route.query.keyword;
+  if (typeof keyword === "string" && keyword && keyword !== searchForm.keyword) {
+    searchForm.keyword = keyword;
+    pagination.current = 1;
+  }
+}
+
+watch(
+  () => route.query.keyword,
+  () => {
+    applyRouteKeyword();
+    fetchData();
+  },
+);
+
 onMounted(() => {
+  applyRouteKeyword();
   fetchHostOptions();
   fetchData();
 });
@@ -476,13 +511,18 @@ onMounted(() => {
         <div>
           <span class="section-kicker">MANAGED SERVICES</span>
           <h2>实例列表</h2>
-          <p>{{ pagination.total }} 个实例 · 活跃实例每 5 秒同步</p>
+          <p>{{ pagination.total }} 个实例 · {{ autoRefreshSummary }}</p>
         </div>
         <div class="fleet-actions">
-          <el-button @click="fetchData">
-            <el-icon><Refresh /></el-icon>
-            刷新
-          </el-button>
+          <RefreshControl
+            :interval-ms="refreshIntervalMs"
+            :options="refreshOptions"
+            :is-polling="isPolling"
+            :is-default-interval="isDefaultInterval"
+            :last-refreshed-at="lastRefreshedAt"
+            :on-refresh="refreshNow"
+            @update:interval-ms="setRefreshInterval"
+          />
           <el-button type="primary" @click="handleDeploy">
             <el-icon><Plus /></el-icon>
             新建实例
@@ -624,6 +664,11 @@ onMounted(() => {
             deleteTarget?.instanceName
           }}」吗？
         </p>
+        <p class="confirm-scope">
+          <el-icon><Monitor /></el-icon>
+          所属主机：{{ deleteTarget?.hostName || deleteTarget?.hostIp || "未知" }}
+          <span v-if="deleteTarget?.hostIp && deleteTarget?.hostName">（{{ deleteTarget.hostIp }}）</span>
+        </p>
         <template v-if="deleteTargetIsAdopted">
           <p class="confirm-desc">
             该实例由容器认领而来，删除默认只移除平台记录，不影响运行中的容器。
@@ -758,6 +803,18 @@ onMounted(() => {
     font-size: var(--platform-font-size-base);
     color: var(--el-text-color-primary);
     margin-bottom: 8px;
+  }
+
+  .confirm-scope {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 12px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: var(--platform-font-size-sm);
+    color: var(--el-text-color-regular);
+    background: var(--el-fill-color-light);
   }
 
   .confirm-desc {

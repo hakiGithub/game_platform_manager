@@ -3,6 +3,7 @@ import { computed, ref, onMounted, onBeforeUnmount } from "vue";
 import { useAppStore } from "@/stores/app";
 import Sidebar from "./Sidebar.vue";
 import Header from "./Header.vue";
+import CommandPalette from "@/components/CommandPalette.vue";
 
 const appStore = useAppStore();
 
@@ -59,6 +60,9 @@ onBeforeUnmount(() => {
         </RouterView>
       </el-main>
     </el-container>
+
+    <!-- 全局命令面板：Ctrl/Cmd+K 唤起，提供「导航 + 执行」的最短路径 -->
+    <CommandPalette />
   </el-container>
 </template>
 

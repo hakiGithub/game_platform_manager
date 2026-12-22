@@ -6,13 +6,33 @@ import {
   updateSystemSettings,
   changePassword,
 } from "@/api/system";
+import { useRoute } from "vue-router";
+import { useTheme } from "@/composables/useTheme";
 
 // 加载状态
 const loading = ref(false);
 const saving = ref(false);
 
-// 当前Tab
-const activeTab = ref("platform");
+// 当前Tab（支持 /system/configuration?tab=appearance 直达）
+const route = useRoute();
+const VALID_TABS = ["platform", "ssh", "docker", "password", "appearance"];
+const activeTab = ref(
+  VALID_TABS.includes(route.query.tab) ? route.query.tab : "platform"
+);
+
+// 外观（ADR-0037）
+const {
+  theme,
+  density,
+  radius,
+  themes,
+  densities,
+  radii,
+  setTheme,
+  setDensity,
+  setRadius,
+  reset: resetAppearance,
+} = useTheme();
 
 // 平台配置
 const platformForm = reactive({
@@ -478,6 +498,67 @@ onMounted(() => {
             </el-form>
           </div>
         </el-tab-pane>
+
+        <!-- 外观 -->
+        <el-tab-pane label="外观" name="appearance">
+          <div class="settings-section settings-section--appearance">
+            <div class="settings-section__header">
+              <div>
+                <span class="settings-section__kicker">APPEARANCE / 05</span>
+                <h2>外观</h2>
+                <p>选择主题预设，并调整密度与边角。设置保存在本机浏览器，随账号不漫游。</p>
+              </div>
+              <span class="settings-section__state">ADR-0037</span>
+            </div>
+
+            <el-form label-width="120px">
+              <el-form-item label="主题">
+                <div class="theme-options">
+                  <button
+                    v-for="item in themes"
+                    :key="item.value"
+                    type="button"
+                    class="theme-option"
+                    :class="{ 'is-active': theme === item.value }"
+                    :data-preview="item.value"
+                    @click="setTheme(item.value)"
+                  >
+                    <span class="theme-option__swatches">
+                      <span class="sw sw--surface"></span>
+                      <span class="sw sw--cyan"></span>
+                      <span class="sw sw--green"></span>
+                      <span class="sw sw--amber"></span>
+                    </span>
+                    <span class="theme-option__label">{{ item.label }}</span>
+                    <span class="theme-option__hint">{{ item.hint }}</span>
+                    <span v-if="theme === item.value" class="theme-option__check">✓ 使用中</span>
+                  </button>
+                </div>
+              </el-form-item>
+
+              <el-form-item label="密度">
+                <el-radio-group :model-value="density" @update:model-value="setDensity">
+                  <el-radio-button v-for="d in densities" :key="d.value" :value="d.value">
+                    {{ d.label }}
+                  </el-radio-button>
+                </el-radio-group>
+                <span class="form-tip">紧凑模式压缩留白，不改变信息层级与操作路径。</span>
+              </el-form-item>
+
+              <el-form-item label="边角">
+                <el-radio-group :model-value="radius" @update:model-value="setRadius">
+                  <el-radio-button v-for="r in radii" :key="r.value" :value="r.value">
+                    {{ r.label }}
+                  </el-radio-button>
+                </el-radio-group>
+              </el-form-item>
+
+              <el-form-item>
+                <el-button @click="resetAppearance">恢复默认外观</el-button>
+              </el-form-item>
+            </el-form>
+          </div>
+        </el-tab-pane>
       </el-tabs>
     </el-card>
   </div>
@@ -787,6 +868,100 @@ onMounted(() => {
 
   .settings-section__header {
     flex-direction: column;
+  }
+}
+
+/* ---- 外观：主题预设选择 ---- */
+.theme-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--platform-spacing-md);
+  width: 100%;
+}
+
+.theme-option {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  color: var(--platform-text-regular);
+  background: var(--platform-surface-2);
+  border: 1px solid var(--platform-line);
+  border-radius: var(--platform-card-radius);
+  transition:
+    border-color var(--platform-transition-duration-fast),
+    background-color var(--platform-transition-duration-fast);
+
+  &:hover {
+    background: var(--platform-surface-3);
+    border-color: var(--platform-cyan);
+  }
+
+  &.is-active {
+    border-color: var(--platform-cyan);
+    box-shadow: inset 0 0 0 1px var(--platform-cyan);
+  }
+}
+
+/* 预览色块用各主题的真实取值，不跟随当前主题 —— 否则三个卡片会长得一样 */
+.theme-option__swatches {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.sw {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--platform-tag-radius);
+  border: 1px solid var(--platform-line);
+}
+
+[data-preview='dark'] {
+  .sw--surface { background: #10202d; }
+  .sw--cyan { background: #27b5f3; }
+  .sw--green { background: #52cf82; }
+  .sw--amber { background: #f2b84b; }
+}
+
+[data-preview='light'] {
+  .sw--surface { background: #f7f9fb; }
+  .sw--cyan { background: #19739b; }
+  .sw--green { background: #30794c; }
+  .sw--amber { background: #87662a; }
+}
+
+[data-preview='contrast'] {
+  .sw--surface { background: #08090a; }
+  .sw--cyan { background: #4dd0ff; }
+  .sw--green { background: #5ee08f; }
+  .sw--amber { background: #ffc85c; }
+}
+
+.theme-option__label {
+  font-size: var(--platform-font-size-sm);
+  font-weight: var(--platform-font-weight-bold);
+  color: var(--platform-text-primary);
+}
+
+.theme-option__hint {
+  font-size: var(--platform-font-size-xs);
+  color: var(--platform-text-secondary);
+}
+
+.theme-option__check {
+  margin-top: 2px;
+  font-size: var(--platform-font-size-xs);
+  font-weight: var(--platform-font-weight-bold);
+  color: var(--platform-cyan);
+}
+
+@media screen and (max-width: 1280px) {
+  .theme-options {
+    grid-template-columns: 1fr;
   }
 }
 </style>

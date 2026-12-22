@@ -2,11 +2,15 @@
 
 | 字段 | 值 |
 |------|----|
-| 状态 | Accepted |
+| 状态 | Superseded by [ADR-0037](0037-multi-theme-token-contract.md)（第 1、2 条） |
 | 日期 | 2026-08-16 |
 | 决策者 | User (grill-with-docs session) |
 | 关联 | [ADR-0002](0002-main-app-plugin-scope-isolation.md)（范围隔离）、[ADR-0003](0003-deprecate-plugin-l4d2-standalone.md)（废弃 standalone） |
 | Supersedes | 无 |
+
+> **2026-12-02 追记**：本 ADR 的**技术前提被证伪**。文中「Wujie 隔离：微前端（shadow DOM）下宿主的 CSS 变量不会穿透进子应用」不成立——CSS 自定义属性是继承属性，继承不受 shadow 边界阻断，且 `wujie@1.0.29` 中不存在任何 `all: initial` / `contain:` 隔离。副本之所以生效，是因为 Wujie 把 `:root` 改写为 `:host`（`node_modules/wujie/esm/shadow.js:21-22`），该改写使插件副本**反而覆盖**宿主 token，导致改宿主主题时插件页静默不变。
+>
+> 第 1 条（暗色单主题）、第 2 条（token 复制而非共享）已被 [ADR-0037](0037-multi-theme-token-contract.md) supersede；第 3 条（`terminalTheme.js` 等工具复制）继续有效。详见 ADR-0037「关键实测」一节。
 
 ## 背景（Context）
 

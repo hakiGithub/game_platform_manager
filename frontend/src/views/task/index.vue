@@ -11,7 +11,8 @@ import {
   deleteTask,
 } from "@/api/task";
 import SchedulePanel from "./SchedulePanel.vue";
-import { usePolling } from "@/composables/usePolling";
+import RefreshControl from "@/components/RefreshControl.vue";
+import { useRefreshPolicy } from "@/composables/useRefreshPolicy";
 
 const router = useRouter();
 
@@ -70,6 +71,67 @@ const typeOptions = computed(() => {
 const pendingTaskCount = computed(() => taskStats.value.statusCounts?.PENDING || 0);
 const runningTaskCount = computed(() => taskStats.value.statusCounts?.RUNNING || 0);
 const failedTaskCount = computed(() => taskStats.value.statusCounts?.FAILED || 0);
+
+// 失败聚合：按错误首行归一化分桶，让「同一个错误反复失败 19 次」一眼可见，
+// 而不是在 40 行表格里逐条读。顶层 errorMessage 缺失时回落到 progressMessage。
+const failureGroups = computed(() => {
+  const buckets = new Map();
+  for (const row of taskList.value) {
+    if (row.status !== "FAILED") continue;
+    const raw = (row.errorMessage || row.progressMessage || "未记录错误信息").trim();
+    const key = raw.split("\n")[0].slice(0, 120);
+    if (!buckets.has(key)) {
+      buckets.set(key, { key, count: 0, rows: [], taskTypes: new Set() });
+    }
+    const bucket = buckets.get(key);
+    bucket.count += 1;
+    bucket.rows.push(row);
+    bucket.taskTypes.add(row.taskTypeName || row.taskType);
+  }
+  return [...buckets.values()]
+    .map((bucket) => ({ ...bucket, taskTypes: [...bucket.taskTypes] }))
+    .sort((a, b) => b.count - a.count);
+});
+
+// 批量重试：一次确认后逐个提交，逐条报告成功/失败，最后刷新列表
+const batchRetrying = ref(false);
+const batchRetryResult = ref(null);
+
+async function handleBatchRetry(group) {
+  const targets = group.rows.filter((row) => row.retryable);
+  if (!targets.length) {
+    ElMessage.warning("该错误分组下的任务都已不可重试");
+    return;
+  }
+  try {
+    await ElMessageBox.confirm(
+      `将重试 ${targets.length} 个「${group.key}」失败任务，基于各自原参数创建新任务。`,
+      "批量重试",
+      { type: "warning", confirmButtonText: "开始重试" },
+    );
+  } catch {
+    return;
+  }
+  batchRetrying.value = true;
+  let ok = 0;
+  const failed = [];
+  for (const row of targets) {
+    try {
+      await retryTask(row.id);
+      ok += 1;
+    } catch (error) {
+      failed.push({ id: row.id, reason: error?.message || "重试失败" });
+    }
+  }
+  batchRetrying.value = false;
+  batchRetryResult.value = { ok, failed, group: group.key };
+  if (failed.length) {
+    ElMessage.warning(`已提交 ${ok} 个，${failed.length} 个失败，详见失败详情`);
+  } else {
+    ElMessage.success(`已提交 ${ok} 个重试任务`);
+  }
+  await fetchTaskList();
+}
 const completedTaskCount = computed(() => taskStats.value.statusCounts?.COMPLETED || 0);
 
 // ==================== 数据加载 ====================
@@ -124,9 +186,18 @@ function hasUnfinishedTasks() {
 
 // ==================== 自动刷新 ====================
 
-// 仅当存在未完成任务时轮询（enabled 是唯一真值源，起停自动跟随）
-usePolling(fetchTaskList, {
-  intervalMs: 5000,
+// 仅当存在未完成任务时轮询（enabled 是唯一真值源，起停自动跟随）。
+// 间隔可配置：原先写死 5 秒，用户在长任务页面无法降低刷新开销。
+const {
+  intervalMs: refreshIntervalMs,
+  options: refreshOptions,
+  setInterval: setRefreshInterval,
+  manualRefresh: refreshNow,
+  isPolling,
+  isDefaultInterval,
+  lastRefreshedAt,
+} = useRefreshPolicy(fetchTaskList, {
+  defaultMs: 5000,
   enabled: hasUnfinishedTasks,
 });
 
@@ -320,10 +391,15 @@ onMounted(() => {
             <small>上次同步 {{ syncPending ? "尚未完成" : lastRefreshAt }}</small>
           </div>
         </div>
-        <el-button @click="fetchTaskList">
-          <el-icon><Refresh /></el-icon>
-          刷新队列
-        </el-button>
+        <RefreshControl
+          :interval-ms="refreshIntervalMs"
+          :options="refreshOptions"
+          :is-polling="isPolling"
+            :is-default-interval="isDefaultInterval"
+          :last-refreshed-at="lastRefreshedAt"
+          :on-refresh="refreshNow"
+          @update:interval-ms="setRefreshInterval"
+        />
       </div>
     </section>
 
@@ -356,6 +432,50 @@ onMounted(() => {
         <span>已完成</span>
         <strong>{{ completedTaskCount }}</strong>
       </div>
+    </section>
+
+    <!-- 失败聚合：同一错误聚成一组，可整组批量重试 -->
+    <section v-if="failureGroups.length" class="failure-panel" aria-label="失败聚合">
+      <div class="panel-heading">
+        <div>
+          <span class="section-kicker">FAILURE CLUSTER</span>
+          <h2>
+            失败聚合
+            <el-tag type="danger" size="small" effect="plain">{{ failedTaskCount }}</el-tag>
+          </h2>
+          <p class="failure-hint">
+            当前结果集中有 {{ failureGroups.length }} 类错误。
+            <template v-if="batchRetryResult && batchRetryResult.failed.length">
+              上次批量重试：成功 {{ batchRetryResult.ok }}，失败 {{ batchRetryResult.failed.length }}。
+            </template>
+          </p>
+        </div>
+        <el-button
+          size="small"
+          :disabled="!query.status"
+          @click="query.status = 'FAILED'"
+        >
+          只看失败
+        </el-button>
+      </div>
+      <ul class="failure-list">
+        <li v-for="group in failureGroups.slice(0, 5)" :key="group.key">
+          <div class="failure-body">
+            <span class="failure-count">×{{ group.count }}</span>
+            <span class="failure-message" :title="group.key">{{ group.key }}</span>
+            <small class="failure-types">{{ group.taskTypes.join("、") }}</small>
+          </div>
+          <el-button
+            size="small"
+            type="warning"
+            plain
+            :loading="batchRetrying"
+            @click="handleBatchRetry(group)"
+          >
+            批量重试 {{ group.rows.filter((r) => r.retryable).length }} 个
+          </el-button>
+        </li>
+      </ul>
     </section>
 
     <section class="task-filter-panel" aria-label="任务筛选">
@@ -532,7 +652,7 @@ onMounted(() => {
               取消
             </el-button>
             <el-button
-              v-if="row.retryable && isTerminal(row.status)"
+              v-if="row.retryable && row.status === 'FAILED'"
               link
               type="primary"
               size="small"

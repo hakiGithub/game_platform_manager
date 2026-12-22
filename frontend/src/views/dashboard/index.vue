@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
 import { useRouter } from "vue-router";
 import { getHostList, getHostResources } from "@/api/host";
@@ -9,6 +9,8 @@ import {
   startInstance,
   stopInstance,
 } from "@/api/instance";
+import RefreshControl from "@/components/RefreshControl.vue";
+import { useRefreshPolicy } from "@/composables/useRefreshPolicy";
 import { statusType } from "@/utils/instanceStatus";
 
 const router = useRouter();
@@ -61,7 +63,31 @@ const instanceStatusData = ref({ running: 0, stopped: 0, error: 0 });
 const instanceList = ref([]);
 const loading = ref(false);
 const lastRefreshAt = ref("等待首次刷新");
-let refreshTimer = null;
+// 数据健康度：ok=采集正常 / empty=没有可采集对象 / failed=采集失败
+const dataHealth = ref("ok");
+const dataHealthDetail = ref("");
+
+const healthBadge = computed(() => {
+  if (dataHealth.value === "failed") {
+    return {
+      tone: "is-failed",
+      title: "数据采集失败",
+      footer: "采集失败",
+      hint: dataHealthDetail.value
+        ? `${dataHealthDetail.value} 拉取失败，重试中`
+        : "请检查后端服务",
+    };
+  }
+  if (dataHealth.value === "empty") {
+    return {
+      tone: "is-empty",
+      title: "控制面正常 · 暂无数据",
+      footer: "控制面正常 · 暂无纳管",
+      hint: "还没有纳管主机或部署实例",
+    };
+  }
+  return { tone: "is-ok", title: "控制面正常", footer: "已连接", hint: "" };
+});
 
 const totalInstances = computed(
   () =>
@@ -86,11 +112,19 @@ const healthyRate = computed(() => {
 
 async function fetchDashboardData() {
   loading.value = true;
+  let hostsOk = false;
+  let instancesOk = false;
   try {
-    const [hosts, instances] = await Promise.all([
-      getHostList({ size: 100 }).catch(() => ({ records: [], total: 0 })),
-      getInstanceList({ size: 100 }).catch(() => ({ records: [], total: 0 })),
+    // 分别记录两个请求的成功与否：原先统一 catch 成空数组，
+    // 导致「接口挂了」与「确实一台主机都没纳管」在界面上长得一模一样
+    const [hostsRes, instancesRes] = await Promise.allSettled([
+      getHostList({ current: 1, size: 100 }),
+      getInstanceList({ current: 1, size: 100 }),
     ]);
+    hostsOk = hostsRes.status === "fulfilled";
+    instancesOk = instancesRes.status === "fulfilled";
+    const hosts = hostsOk ? hostsRes.value || {} : {};
+    const instances = instancesOk ? instancesRes.value || {} : {};
 
     const hostList = hosts.records || [];
     const onlineHosts = hostList.filter((host) => host.status === 1).length;
@@ -131,15 +165,27 @@ async function fetchDashboardData() {
     instanceList.value = instancesList.slice(0, 5);
 
     await fetchResourceTop5(hostList);
-    lastRefreshAt.value = new Date().toLocaleTimeString("zh-CN", {
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      hour12: false,
-    });
   } catch (error) {
     console.error("Failed to fetch dashboard data:", error);
+    hostsOk = false;
+    instancesOk = false;
   } finally {
+    // 三态：正常 / 无数据可采（请求成功但没有主机纳管）/ 采集失败
+    if (!hostsOk || !instancesOk) {
+      dataHealth.value = "failed";
+      dataHealthDetail.value = [
+        !hostsOk ? "主机清单" : "",
+        !instancesOk ? "实例清单" : "",
+      ]
+        .filter(Boolean)
+        .join("、");
+    } else if (!totalInstances.value && !statistics.value[0]?.value?.includes("/")) {
+      dataHealth.value = "empty";
+      dataHealthDetail.value = "";
+    } else {
+      dataHealth.value = "ok";
+      dataHealthDetail.value = "";
+    }
     loading.value = false;
   }
 }
@@ -243,26 +289,40 @@ async function handleRestart(row) {
 }
 
 function handleRefresh() {
-  fetchDashboardData();
+  refreshNow();
 }
 
-function startAutoRefresh() {
-  refreshTimer = setInterval(fetchDashboardData, 30000);
-}
+// 自动刷新交给全局刷新策略：间隔可配置、页面隐藏时停表。
+// 原先写死 setInterval 30 秒，用户既无法调大/调小，也看不到下次刷新时间。
+const {
+  intervalMs: refreshIntervalMs,
+  options: refreshOptions,
+  setInterval: setRefreshInterval,
+  manualRefresh: refreshNow,
+  isPolling,
+  isDefaultInterval,
+  lastRefreshedAt,
+} = useRefreshPolicy(fetchDashboardData, { defaultMs: 30000 });
 
-function stopAutoRefresh() {
-  if (refreshTimer) {
-    clearInterval(refreshTimer);
-    refreshTimer = null;
-  }
-}
-
-onMounted(() => {
-  fetchDashboardData();
-  startAutoRefresh();
+const refreshSummary = computed(() => {
+  if (!refreshIntervalMs.value) return "自动刷新已关闭";
+  return isPolling.value
+    ? `自动刷新 · 每 ${refreshIntervalMs.value / 1000} 秒`
+    : "自动刷新待命（页面未聚焦）";
 });
 
-onBeforeUnmount(stopAutoRefresh);
+// 「上次同步」文本统一由刷新策略的时间戳驱动，保证与刷新控件显示同一时刻
+watch(lastRefreshedAt, (value) => {
+  if (!value) return;
+  lastRefreshAt.value = new Date(value).toLocaleTimeString("zh-CN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  });
+});
+
+onMounted(fetchDashboardData);
 </script>
 
 <template>
@@ -274,17 +334,22 @@ onBeforeUnmount(stopAutoRefresh);
         <p>先看系统态势，再进入具体工作台。所有关键处置入口都从这里开始。</p>
       </div>
       <div class="hero-actions">
-        <div class="hero-status">
+        <div class="hero-status" :class="healthBadge.tone">
           <span class="live-pulse" aria-hidden="true"></span>
           <div>
-            <strong>控制面正常</strong>
-            <small>自动刷新 · 30 秒</small>
+            <strong>{{ healthBadge.title }}</strong>
+            <small>{{ healthBadge.hint || refreshSummary }}</small>
           </div>
         </div>
-        <el-button type="primary" :loading="loading" @click="handleRefresh">
-          <el-icon><Refresh /></el-icon>
-          刷新数据
-        </el-button>
+        <RefreshControl
+          :interval-ms="refreshIntervalMs"
+          :options="refreshOptions"
+          :is-polling="isPolling"
+            :is-default-interval="isDefaultInterval"
+          :last-refreshed-at="lastRefreshedAt"
+          :on-refresh="refreshNow"
+          @update:interval-ms="setRefreshInterval"
+        />
       </div>
     </section>
 
@@ -343,7 +408,7 @@ onBeforeUnmount(stopAutoRefresh);
             </div>
             <div class="header-actions">
               <span class="header-context">Top {{ Math.min(resourceTop5.length, 5) }}</span>
-              <el-button link size="small" :loading="loading" @click="handleRefresh">
+              <el-button link size="small" :loading="loading" @click="refreshNow">
                 <el-icon><Refresh /></el-icon>刷新
               </el-button>
             </div>
@@ -487,8 +552,11 @@ onBeforeUnmount(stopAutoRefresh);
     </section>
 
     <div class="dashboard-footer">
-      <span><i class="live-pulse" aria-hidden="true"></i> 数据状态：已连接</span>
-      <span>实例遥测每 30 秒更新 · 最后同步 {{ lastRefreshAt }}</span>
+      <span :class="`footer-health ${healthBadge.tone}`">
+        <i class="live-pulse" aria-hidden="true"></i>
+        数据状态：{{ healthBadge.footer }}
+      </span>
+      <span>实例遥测{{ refreshIntervalMs ? `每 ${refreshIntervalMs / 1000} 秒更新` : "已停止自动更新" }} · 最后同步 {{ lastRefreshAt }}</span>
     </div>
   </div>
 </template>
@@ -588,6 +656,51 @@ onBeforeUnmount(stopAutoRefresh);
     margin-top: 3px;
     color: var(--platform-text-muted);
     font-size: 11px;
+  }
+
+  // 三态：采集失败变红、无数据变灰，不再一律绿灯
+  &.is-failed {
+    .live-pulse {
+      background: var(--platform-red);
+      box-shadow: 0 0 0 3px rgba(245, 108, 108, 0.16);
+    }
+
+    strong {
+      color: var(--platform-red);
+    }
+  }
+
+  &.is-empty {
+    .live-pulse {
+      background: var(--platform-text-muted);
+      box-shadow: 0 0 0 3px rgba(144, 147, 153, 0.16);
+    }
+
+    strong {
+      color: var(--platform-text-regular);
+    }
+  }
+}
+
+.footer-health {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  &.is-failed {
+    color: var(--platform-red);
+
+    .live-pulse {
+      background: var(--platform-red);
+      box-shadow: 0 0 0 3px rgba(245, 108, 108, 0.16);
+    }
+  }
+
+  &.is-empty {
+    .live-pulse {
+      background: var(--platform-text-muted);
+      box-shadow: 0 0 0 3px rgba(144, 147, 153, 0.16);
+    }
   }
 }
 

@@ -496,6 +496,21 @@ function handleDetail(row) {
   router.push(`/resources/hosts/detail/${row.id}`);
 }
 
+// 更多操作（列表行次级动作收进下拉，主操作只留 详情/终端/测试连接）
+function handleHostCommand(command, row) {
+  switch (command) {
+    case "hosts":
+      handleRefreshHosts(row);
+      break;
+    case "edit":
+      handleEdit(row);
+      break;
+    case "delete":
+      handleDelete(row);
+      break;
+  }
+}
+
 // 测试连接（表格行）
 async function handleTest(row) {
   try {
@@ -813,7 +828,7 @@ onMounted(() => {
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="300" fixed="right">
+        <el-table-column label="操作" width="230" fixed="right">
           <template #default="{ row }">
             <div class="host-actions">
               <el-button link size="small" @click="handleDetail(row)"
@@ -823,6 +838,7 @@ onMounted(() => {
                 link
                 size="small"
                 :disabled="row.status !== 1"
+                :title="row.status !== 1 ? '主机离线，无法打开终端' : '打开 Web 终端'"
                 @click="handleTerminal(row)"
               >
                 <el-icon><Monitor /></el-icon>
@@ -831,24 +847,24 @@ onMounted(() => {
               <el-button link size="small" @click="handleTest(row)"
                 >测试连接</el-button
               >
-              <el-button
-                link
-                size="small"
-                class="hosts-action"
-                :disabled="row.status !== 1"
-                @click="handleRefreshHosts(row)"
-                >hosts</el-button
-              >
-              <el-button link size="small" @click="handleEdit(row)"
-                >编辑</el-button
-              >
-              <el-button
-                link
-                size="small"
-                type="danger"
-                @click="handleDelete(row)"
-                >删除</el-button
-              >
+              <el-dropdown trigger="click" @command="(cmd) => handleHostCommand(cmd, row)">
+                <el-button link size="small">
+                  更多<el-icon class="el-icon--right"><ArrowDown /></el-icon>
+                </el-button>
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item
+                      command="hosts"
+                      :disabled="row.status !== 1"
+                      >刷新 hosts</el-dropdown-item
+                    >
+                    <el-dropdown-item command="edit">编辑</el-dropdown-item>
+                    <el-dropdown-item command="delete" divided
+                      >删除主机</el-dropdown-item
+                    >
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
             </div>
           </template>
         </el-table-column>

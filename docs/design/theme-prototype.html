@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark" data-density="comfortable" data-radius="rounded">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>主题原型 · GamePlatform</title>
+<style>
+/* ==========================================================================
+   主题原型 —— 验证 ADR-0037 的三套主题 × 密度 × 边角
+   仅用原生 CSS，不依赖构建，双击即可看。
+   ========================================================================== */
+
+/* ---------- 主题层：唯一事实源 ---------- */
+:root,
+[data-theme="dark"] {
+  --surface-0: #0b1722;
+  --surface-1: #10202d;
+  --surface-2: #142735;
+  --surface-3: #1a3040;
+  --topbar: #0a1620;
+  --sidebar: #0b1a27;
+  --sidebar-active: #152f41;
+  --line: #263847;
+  --text-primary: #e7eef5;
+  --text-regular: #c1ceda;
+  --text-secondary: #8d9cac;
+  --text-muted: #68788a;
+  --cyan: #27b5f3;
+  --green: #52cf82;
+  --amber: #f2b84b;
+  --red: #f0646a;
+  --hover: rgba(39, 181, 243, 0.08);
+  --error-row: rgba(240, 100, 106, 0.09);
+  --card-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+  --card-shadow-hover: 0 10px 28px rgba(0, 0, 0, 0.22);
+  --font-family: 'Inter', 'PingFang SC', 'Microsoft YaHei', -apple-system, sans-serif;
+  --shadow-on: 1;
+}
+
+[data-theme="light"] {
+  --surface-0: #ffffff;
+  --surface-1: #f7f9fb;
+  --surface-2: #eef2f6;
+  --surface-3: #e4eaf0;
+  --topbar: #ffffff;
+  --sidebar: #f4f7fa;
+  --sidebar-active: #e3edf5;
+  --line: #d5dde5;
+  --text-primary: #1c2530;
+  --text-regular: #3c4a57;
+  --text-secondary: #5d6d7d;
+  --text-muted: #6f7f8d;
+  --cyan: #19739b;
+  --green: #30794c;
+  --amber: #87662a;
+  --red: #b24a4e;
+  --hover: rgba(25, 115, 155, 0.07);
+  --error-row: rgba(178, 74, 78, 0.08);
+  --card-shadow: 0 1px 3px rgba(16, 32, 45, 0.08), 0 1px 2px rgba(16, 32, 45, 0.04);
+  --card-shadow-hover: 0 4px 12px rgba(16, 32, 45, 0.12);
+  --font-family: 'Inter', 'PingFang SC', 'Microsoft YaHei', -apple-system, sans-serif;
+  --shadow-on: 1;
+}
+
+[data-theme="contrast"] {
+  --surface-0: #000000;
+  --surface-1: #08090a;
+  --surface-2: #101214;
+  --surface-3: #181a1d;
+  --topbar: #000000;
+  --sidebar: #000000;
+  --sidebar-active: #1c1f23;
+  --line: #3a3f45;
+  --text-primary: #f5f7fa;
+  --text-regular: #d8dee4;
+  --text-secondary: #a8b3bd;
+  --text-muted: #8b96a0;
+  --cyan: #4dd0ff;
+  --green: #5ee08f;
+  --amber: #ffc85c;
+  --red: #ff7b80;
+  --hover: rgba(77, 208, 255, 0.1);
+  --error-row: rgba(255, 123, 128, 0.12);
+  --card-shadow: none;
+  --card-shadow-hover: none;
+  --font-family: 'SF Mono', 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace;
+  --shadow-on: 0;
+}
+
+/* ---------- 密度旋钮 ---------- */
+:root,
+[data-density="comfortable"] {
+  --card-padding: 20px;
+  --cell-padding: 11px 14px;
+  --gap: 16px;
+  --row-gap: 10px;
+}
+[data-density="compact"] {
+  --card-padding: 14px;
+  --cell-padding: 6px 10px;
+  --gap: 10px;
+  --row-gap: 6px;
+}
+
+/* ---------- 边角旋钮 ---------- */
+:root,
+[data-radius="rounded"] {
+  --radius-card: 8px;
+  --radius-btn: 5px;
+  --radius-tag: 4px;
+}
+[data-radius="crisp"] {
+  --radius-card: 2px;
+  --radius-btn: 2px;
+  --radius-tag: 2px;
+}
+
+/* ---------- 基础 ---------- */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: var(--font-family);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-primary);
+  background: var(--surface-0);
+  transition: background-color .2s, color .2s;
+  min-width: 900px;
+}
+
+/* ---------- 控制条 ---------- */
+.controls {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; align-items: center; gap: 24px; flex-wrap: wrap;
+  padding: 14px 24px;
+  background: var(--topbar);
+  border-bottom: 1px solid var(--line);
+}
+.controls__group { display: flex; align-items: center; gap: 8px; }
+.controls__label {
+  font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--text-muted); margin-right: 4px;
+}
+.seg { display: flex; border: 1px solid var(--line); border-radius: var(--radius-btn); overflow: hidden; }
+.seg button {
+  font: inherit; font-size: 12px; padding: 5px 12px; cursor: pointer;
+  background: transparent; color: var(--text-regular);
+  border: 0; border-right: 1px solid var(--line);
+  transition: background .15s, color .15s;
+}
+.seg button:last-child { border-right: 0; }
+.seg button:hover { background: var(--hover); color: var(--text-primary); }
+.seg button[aria-pressed="true"] { background: var(--cyan); color: var(--surface-0); font-weight: 600; }
+.controls__hint { margin-left: auto; font-size: 12px; color: var(--text-muted); }
+
+/* ---------- 布局 ---------- */
+.shell { display: grid; grid-template-columns: 200px 1fr; min-height: calc(100vh - 61px); }
+.sidebar {
+  background: var(--sidebar);
+  border-right: 1px solid var(--line);
+  padding: 16px 10px;
+}
+.sidebar__kicker {
+  font-size: 10px; letter-spacing: .1em; text-transform: uppercase;
+  color: var(--text-muted); padding: 0 10px; margin-bottom: 12px;
+}
+.nav-item {
+  display: flex; align-items: center; gap: 9px;
+  padding: 8px 10px; border-radius: var(--radius-btn);
+  color: var(--text-regular); font-size: 13px; cursor: pointer;
+  text-decoration: none; background: none; border: 0; width: 100%;
+  font-family: inherit; text-align: left;
+}
+.nav-item:hover { background: var(--hover); color: var(--text-primary); }
+.nav-item[aria-current="page"] { background: var(--sidebar-active); color: var(--text-primary); font-weight: 600; }
+.nav-item__dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .5; flex: none; }
+
+.main { padding: 20px 24px 40px; overflow: hidden; }
+
+/* ---------- 页头 ---------- */
+.page-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 18px; }
+.page-head h1 { font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
+.page-head__kicker {
+  font-size: 11px; letter-spacing: .09em; text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* ---------- 指标卡 ---------- */
+.metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--gap); margin-bottom: var(--gap); }
+.card {
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: var(--card-padding);
+  box-shadow: var(--card-shadow);
+  transition: box-shadow .18s, border-color .18s;
+}
+.card:hover { box-shadow: var(--card-shadow-hover); }
+.metric__label {
+  font-size: 11px; letter-spacing: .07em; text-transform: uppercase;
+  color: var(--text-muted); margin-bottom: 8px;
+}
+.metric__value { font-size: 26px; font-weight: 600; line-height: 1.1; letter-spacing: -.02em; }
+.metric__sub { font-size: 12px; color: var(--text-secondary); margin-top: 6px; }
+.metric--ok .metric__value { color: var(--green); }
+.metric--warn .metric__value { color: var(--amber); }
+.metric--bad .metric__value { color: var(--red); }
+.metric--brand .metric__value { color: var(--cyan); }
+
+/* ---------- 表格 ---------- */
+.panel {
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--card-shadow);
+  overflow: hidden;
+  margin-bottom: var(--gap);
+}
+.panel__head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: var(--card-padding); border-bottom: 1px solid var(--line);
+}
+.panel__title { font-size: 14px; font-weight: 600; }
+.panel__meta { font-size: 12px; color: var(--text-muted); }
+table { width: 100%; border-collapse: collapse; }
+th {
+  text-align: left; font-size: 11px; font-weight: 600; letter-spacing: .07em;
+  text-transform: uppercase; color: var(--text-muted);
+  padding: var(--cell-padding); border-bottom: 1px solid var(--line);
+  background: var(--surface-2);
+}
+td {
+  padding: var(--cell-padding); font-size: 13px;
+  border-bottom: 1px solid var(--line); color: var(--text-regular);
+}
+tbody tr:last-child td { border-bottom: 0; }
+tbody tr:hover td { background: var(--hover); }
+tbody tr.is-error td { background: var(--error-row); }
+td strong { color: var(--text-primary); font-weight: 500; }
+.mono { font-family: 'SF Mono', Consolas, monospace; font-size: 12px; }
+
+/* ---------- 徽标 ---------- */
+.tag {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 11px; font-weight: 600; padding: 2px 8px;
+  border-radius: var(--radius-tag); white-space: nowrap;
+  border: 1px solid currentColor;
+}
+.tag__dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.tag--run { color: var(--green); background: color-mix(in srgb, var(--green) 12%, transparent); }
+.tag--stop { color: var(--text-secondary); background: var(--surface-3); }
+.tag--err { color: var(--red); background: color-mix(in srgb, var(--red) 12%, transparent); }
+.tag--dep { color: var(--amber); background: color-mix(in srgb, var(--amber) 12%, transparent); }
+.tag--run .tag__dot { animation: pulse 2s ease-in-out infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.35} }
+
+/* ---------- 按钮 ---------- */
+.btn {
+  font: inherit; font-size: 12px; font-weight: 500;
+  padding: 5px 12px; border-radius: var(--radius-btn); cursor: pointer;
+  border: 1px solid var(--line); background: var(--surface-2);
+  color: var(--text-regular); transition: background .15s, border-color .15s, color .15s;
+}
+.btn:hover { background: var(--surface-3); color: var(--text-primary); }
+.btn--primary { background: var(--cyan); border-color: var(--cyan); color: var(--surface-0); font-weight: 600; }
+.btn--primary:hover { filter: brightness(1.08); background: var(--cyan); color: var(--surface-0); }
+.btn--danger { color: var(--red); border-color: var(--red); background: transparent; }
+.btn--danger:hover { background: var(--error-row); color: var(--red); }
+.btn-row { display: flex; gap: 6px; }
+
+/* ---------- 进度条 ---------- */
+.bar { height: 5px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+.bar__fill { height: 100%; border-radius: 3px; }
+
+/* ---------- 高对比主题的降阴影替代 ---------- */
+[data-theme="contrast"] .card,
+[data-theme="contrast"] .panel { box-shadow: none; border-color: var(--line); }
+[data-theme="contrast"] .card:hover,
+[data-theme="contrast"] .panel:hover { border-color: var(--text-muted); }
+
+/* ---------- 注释块 ---------- */
+.note {
+  margin-top: var(--gap); font-size: 12px; color: var(--text-secondary);
+  border-left: 2px solid var(--line); padding-left: 12px; line-height: 1.7;
+}
+.note code { font-family: 'SF Mono', Consolas, monospace; color: var(--cyan); }
+</style>
+</head>
+<body>
+
+<div class="controls">
+  <div class="controls__group">
+    <span class="controls__label">主题</span>
+    <div class="seg" role="group" aria-label="主题">
+      <button data-set="theme" data-val="dark" aria-pressed="true">Night Operations</button>
+      <button data-set="theme" data-val="light" aria-pressed="false">Daylight</button>
+      <button data-set="theme" data-val="contrast" aria-pressed="false">Graphite</button>
+    </div>
+  </div>
+  <div class="controls__group">
+    <span class="controls__label">密度</span>
+    <div class="seg" role="group" aria-label="密度">
+      <button data-set="density" data-val="comfortable" aria-pressed="true">舒适</button>
+      <button data-set="density" data-val="compact" aria-pressed="false">紧凑</button>
+    </div>
+  </div>
+  <div class="controls__group">
+    <span class="controls__label">边角</span>
+    <div class="seg" role="group" aria-label="边角">
+      <button data-set="radius" data-val="rounded" aria-pressed="true">圆润</button>
+      <button data-set="radius" data-val="crisp" aria-pressed="false">利落</button>
+    </div>
+  </div>
+  <span class="controls__hint">实际取值：<code id="state-out">dark / comfortable / rounded</code></span>
+</div>
+
+<div class="shell">
+  <aside class="sidebar">
+    <div class="sidebar__kicker">Navigation</div>
+    <button class="nav-item" aria-current="page"><span class="nav-item__dot"></span>运行总览</button>
+    <button class="nav-item"><span class="nav-item__dot"></span>主机资源</button>
+    <button class="nav-item"><span class="nav-item__dot"></span>实例服务</button>
+    <button class="nav-item"><span class="nav-item__dot"></span>容器资源</button>
+    <button class="nav-item"><span class="nav-item__dot"></span>任务中心</button>
+    <button class="nav-item"><span class="nav-item__dot"></span>插件扩展</button>
+    <button class="nav-item"><span class="nav-item__dot"></span>系统配置</button>
+  </aside>
+
+  <main class="main">
+    <div class="page-head">
+      <span class="page-head__kicker">Workspace / Overview</span>
+      <h1>运行总览</h1>
+    </div>
+
+    <section class="metrics">
+      <div class="card metric--brand">
+        <div class="metric__label">主机</div>
+        <div class="metric__value">6</div>
+        <div class="metric__sub">在线 5 · 离线 1</div>
+      </div>
+      <div class="card metric--ok">
+        <div class="metric__label">运行实例</div>
+        <div class="metric__value">11</div>
+        <div class="metric__sub">共 14 个实例</div>
+      </div>
+      <div class="card metric--warn">
+        <div class="metric__label">部署中</div>
+        <div class="metric__value">2</div>
+        <div class="metric__sub">队列等待 0</div>
+      </div>
+      <div class="card metric--bad">
+        <div class="metric__label">异常</div>
+        <div class="metric__value">1</div>
+        <div class="metric__sub">需人工介入</div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel__head">
+        <span class="panel__title">实例运行状态</span>
+        <span class="panel__meta">自动刷新 30s</span>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>实例</th><th>游戏</th><th>主机</th><th>人数</th><th>状态</th><th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>l4d2-coop-01</strong></td>
+            <td>Left 4 Dead 2</td>
+            <td class="mono">10.0.0.21</td>
+            <td>4 / 8</td>
+            <td><span class="tag tag--run"><span class="tag__dot"></span>运行中</span></td>
+            <td><div class="btn-row">
+              <button class="btn">控制台</button><button class="btn btn--danger">停止</button>
+            </div></td>
+          </tr>
+          <tr>
+            <td><strong>dst-cave-02</strong></td>
+            <td>Don't Starve Together</td>
+            <td class="mono">10.0.0.22</td>
+            <td>3 / 16</td>
+            <td><span class="tag tag--run"><span class="tag__dot"></span>运行中</span></td>
+            <td><div class="btn-row">
+              <button class="btn">控制台</button><button class="btn btn--danger">停止</button>
+            </div></td>
+          </tr>
+          <tr>
+            <td><strong>sdtd-alpha</strong></td>
+            <td>7 Days to Die</td>
+            <td class="mono">10.0.0.23</td>
+            <td>—</td>
+            <td><span class="tag tag--dep"><span class="tag__dot"></span>部署中</span></td>
+            <td><div class="btn-row"><button class="btn" disabled>等待中</button></div></td>
+          </tr>
+          <tr class="is-error">
+            <td><strong>dnf-tw-01</strong></td>
+            <td>DNF 台服</td>
+            <td class="mono">10.0.0.24</td>
+            <td>—</td>
+            <td><span class="tag tag--err"><span class="tag__dot"></span>异常</span></td>
+            <td><div class="btn-row">
+              <button class="btn btn--primary">诊断</button><button class="btn btn--danger">卸载</button>
+            </div></td>
+          </tr>
+          <tr>
+            <td><strong>l4d2-versus</strong></td>
+            <td>Left 4 Dead 2</td>
+            <td class="mono">10.0.0.21</td>
+            <td>0 / 8</td>
+            <td><span class="tag tag--stop"><span class="tag__dot"></span>已停止</span></td>
+            <td><div class="btn-row">
+              <button class="btn btn--primary">启动</button><button class="btn">详情</button>
+            </div></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="metrics" style="grid-template-columns: 1fr 1fr;">
+      <div class="card">
+        <div class="metric__label">主机资源占用</div>
+        <div style="display:flex;flex-direction:column;gap:10px;margin-top:12px;">
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-secondary);margin-bottom:4px;">
+              <span class="mono">server-01</span><span>CPU 78%</span>
+            </div>
+            <div class="bar"><div class="bar__fill" style="width:78%;background:var(--amber);"></div></div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-secondary);margin-bottom:4px;">
+              <span class="mono">server-02</span><span>内存 92%</span>
+            </div>
+            <div class="bar"><div class="bar__fill" style="width:92%;background:var(--red);"></div></div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-secondary);margin-bottom:4px;">
+              <span class="mono">server-03</span><span>磁盘 34%</span>
+            </div>
+            <div class="bar"><div class="bar__fill" style="width:34%;background:var(--cyan);"></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="metric__label">风格差异说明</div>
+        <div class="note" style="margin-top:10px;border-left-color:var(--cyan);">
+          三套主题<strong style="color:var(--text-primary)">锁定色相、只调明度</strong>，状态色语义不变。<br>
+          <code>contrast</code> 的差异化不是"更深"，而是<strong style="color:var(--text-primary)">等宽字体 + 近纯黑 + 去掉阴影改用 1px 边框分层</strong>。<br>
+          密度与边角只压缩留白、改变形状，<strong style="color:var(--text-primary)">不动信息层级与操作路径</strong>。
+        </div>
+      </div>
+    </section>
+
+    <p class="note">
+      这个原型只验证 <code>ADR-0037</code> 的视觉契约：三套主题的色板、两档密度、两档边角能否在真实组件上组合生效。
+      它不代表最终页面实现——真实落地时这些取值会成为 <code>styles/tokens.css</code> 里的 <code>[data-theme]</code> 变量层。
+    </p>
+  </main>
+</div>
+
+<script>
+const root = document.documentElement;
+const out = document.getElementById('state-out');
+const state = { theme: 'dark', density: 'comfortable', radius: 'rounded' };
+
+const THEME_NAMES = { dark: 'Night Operations', light: 'Daylight', contrast: 'Graphite' };
+const DENSITY_NAMES = { comfortable: '舒适', compact: '紧凑' };
+const RADIUS_NAMES = { rounded: '圆润', crisp: '利落' };
+
+function apply() {
+  root.setAttribute('data-theme', state.theme);
+  root.setAttribute('data-density', state.density);
+  root.setAttribute('data-radius', state.radius);
+  out.textContent = `${state.theme} / ${state.density} / ${state.radius}`;
+  document.title = `${THEME_NAMES[state.theme]} · 主题原型`;
+  document.querySelectorAll('.seg button').forEach(b => {
+    b.setAttribute('aria-pressed', String(b.dataset.val === state[b.dataset.set]));
+  });
+}
+
+document.querySelectorAll('.seg button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    state[btn.dataset.set] = btn.dataset.val;
+    apply();
+    report();
+  });
+});
+
+/* 报告当前主题下关键元素的对比度，便于人工核对 AA */
+function ratio(fg, bg) {
+  const lum = h => {
+    const c = [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16) / 255)
+      .map(v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  };
+  const [l1, l2] = [lum(fg), lum(bg)].sort((a, b) => b - a);
+  return (l1 + 0.05) / (l2 + 0.05);
+}
+const hex = v => {
+  const m = v.match(/\d+/g);
+  if (!m) return '#000000';
+  return '#' + m.slice(0, 3).map(n => (+n).toString(16).padStart(2, '0')).join('');
+};
+function report() {
+  const cs = getComputedStyle(root);
+  const get = n => cs.getPropertyValue(n).trim();
+  const bg = hex(get('--surface-0'));
+  const rows = [
+    ['主色', get('--cyan')],
+    ['成功', get('--green')],
+    ['警告', get('--amber')],
+    ['危险', get('--red')],
+    ['正文', get('--text-primary')],
+  ].map(([k, v]) => {
+    const c = ratio(hex(v), bg);
+    return `${k} ${c.toFixed(2)}${c >= 4.5 ? '✓' : '✗'}`;
+  });
+  console.log(`[${THEME_NAMES[state.theme]}] vs ${bg} ::`, rows.join('  '));
+}
+
+const saved = JSON.parse(localStorage.getItem('theme-prototype') || 'null');
+if (saved) Object.assign(state, saved);
+document.querySelectorAll('.seg button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    localStorage.setItem('theme-prototype', JSON.stringify(state));
+  });
+});
+apply();
+report();
+</script>
+</body>
+</html>

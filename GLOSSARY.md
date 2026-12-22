@@ -110,6 +110,26 @@ AUTO 模式的分流依据：优先经 RCON 重启还是优先命令重启。插
 
 ---
 
+## 运行资源预算领域
+
+### 服务内存预算（Service Memory Budget）
+平台部署态全部自启服务的计费常驻内存硬上限，包含后端、静态前端入口及平台自身拉起的辅助进程；不包含浏览器、被管游戏实例和本地开发工具。当前总预算为 256 MiB，日常稳态目标不超过约 220 MiB，以留出波动余量。
+_Avoid_: JVM 堆上限、`-Xmx` 达标、把工作集瞬时低点当作预算
+
+### 流畅基线（Responsiveness Baseline）
+日常运维负载画像及在该负载下约定的冷启动、请求延迟、GC 停顿与持续运行验收线；大文件上传、下载和解压只要求内存有界，不按同一延迟线验收。
+_Avoid_: 空载不卡、瞬时工作集低、仅看平均值
+
+### 本地开发内存预算（Local Development Memory Budget）
+Windows 本地开发态下，后端、Vite 和 esbuild 在交互使用期间的工作集软目标，当前为 384 MiB，不包含浏览器，也不是容器硬上限。
+_Avoid_: 把生产服务内存预算直接套到开发工具、为压低数字牺牲热更新
+
+### 插件内存账本（Plugin Memory Ledger）
+把核心主应用的常驻内存与各游戏插件的增量分开计量的账目。首验组为核心主应用加 `plugin-l4d2`，其余插件分别记录增量；零插件样本不能代表带插件验收。
+_Avoid_: 用空载代替带插件验收、默认四个插件全开也不超预算
+
+---
+
 ## UI 页面术语（对齐 docs/design/ui-design-spec.md）
 
 ### 页面标准命名
@@ -129,6 +149,22 @@ AUTO 模式的分流依据：优先经 RCON 重启还是优先命令重启。插
 
 ### YAML 导入（Metadata Import）
 游戏元数据支持上传 YAML 文件零代码新增游戏（后端 `/games/import`，上传前自动校验格式）。
+
+---
+
+## UI 主题领域（ADR-0037）
+
+### 主题（Theme）
+平台视觉风格的一套完整取值：表面色阶、文字色、语义色、间距、字体、形状。以 CSS 变量表达，运行时切换。**主题不是亮暗模式** —— "亮/暗"只是主题预设的取值属性，不是概念本身。
+
+### 主题预设（Theme Preset）
+一组具名的主题取值，由 `<html data-theme>` 标识。当前三套：`dark`（Night Operations）、`light`（Daylight）、`contrast`（Graphite）。预设之间锁定色相关系，只调明度——状态色的色相不随主题漂移。
+
+### 风格旋钮（Style Knob）
+可独立调节的视觉维度，与主题预设正交。共六个：色板、密度、边角、边框、字体、动效强度。其中只有**色板（即主题）、密度、边角**暴露给用户；其余由预设整体决定。旋钮的存在是为了避免"每加一种风格就要新增一整套主题"。
+
+### 密度（Density）
+风格旋钮之一，控制同一布局的信息疏密：卡片内距、表格单元格内距、表单项间距。取值 `舒适（comfortable）` / `紧凑（compact）`。密度不改变信息层级与元素顺序，只压缩留白——因此它不影响任何页面的结构与交互路径。
 
 ---
 
@@ -227,7 +263,7 @@ CI 门禁自动执行的无主机 E2E 子集：登录认证、路由守卫、全
 ## 云盘能力领域（ADR-0024）
 
 ### 云盘传输层（Cloud Drive Transport Layer）
-主应用嵌入 clp-sdk 提供的通用网盘能力：多 Provider（baidu/quark/aliyun/cloud189/xunlei/openlist）凭证执行、列目录、直链解析（url 与 headers 连带）、流式下载、同步转存。只认"凭证 + 路径 + 操作"，不理解任何游戏/地图语义。语义层（哪些地图、转存到哪、下载到主机何处）归插件。
+主应用嵌入 clp-sdk 提供的通用网盘能力：多 Provider（baidu/bdpan/quark/uc/aliyun/cloud189/xunlei/yun139/openlist）凭证执行、列目录、直链解析（url 与 headers 连带）、流式下载、同步转存、分享只读预览与选择转存、文件整理（mkdir/rename/move/remove）；OpenList 聚合实例与同步账号由宿主管理（同步账号在扩展表只存只读镜像）。只认"凭证 + 路径 + 操作"，不理解任何游戏/地图语义。语义层（哪些地图、转存到哪、下载到主机何处）归插件。
 
 ### 云盘账号（Cloud Account）
 平台级网盘凭证资产：providerType + 加密凭证（Cookie/token），落既有 `extensions` 共享表（`group="platform"`、`kind="cloud_account"`），管理员经主前端"云盘账号"页（`/system/accounts`）管理。凭证任何接口不回显明文。
@@ -242,7 +278,7 @@ core 以保留 pluginId `"platform"` 使用 ExtensionClient；插件绑定的 pl
 `transfer(account, shareUrl, targetPath, timeout)` 阻塞契约：完成返回目标路径，超时尽力取消底层 Job（不留"调用方以为失败、网盘侧却成功"的脏状态）。任务状态机/重试/进度归业务方（插件 TaskHandler），SDK 异步 TransferJob 体系不使用。
 
 ### clp-sdk
-本地姊妹项目 cloud_list_platform 的进程内 SDK（`com.haki.clouddrive:clp-sdk`），零 Spring、OkHttp/Jackson。索引/搜索/订阅能力被本平台明确排除（会引入索引表）。
+本地姊妹项目 cloud_list_platform 的进程内 SDK（`com.haki.clouddrive:clp-sdk`），零 Spring、OkHttp/Jackson。主应用同时显式依赖 `clp-provider-aliyun`/`cloud189`/`xunlei`/`yun139`/`openlist`（其余由 clp-sdk 传递带入）。索引/搜索/订阅能力被本平台明确排除（会引入索引表）。
 
 ---
 
@@ -287,3 +323,46 @@ platform-tools 镜像（unrar/p7zip/bsdtar 预装）+ `docker run --rm` 临时�
 
 ### 传输错误（Transport Error）
 WebSocket 底层断链。正常断开（EOF、通道关闭、connection reset）记 debug，异常才记 warn——这条判定同样只有一份。
+
+---
+
+## Agent 并行开发流程领域
+
+### 主干（Trunk）
+仓库的稳定主线，是同步与晋级的基线。具体仓库的主干分支名以该仓库为准（当前仓库是 `main`），不假定所有仓库同名。
+
+### 集成分支（Integration Branch，`dev`）
+每个仓库唯一的共享集成分支。它只接受已通过 UT 门禁的候选提交，始终保持绿色；它不是任何 agent 的日常编辑分支，也不与其它仓库共享引用。
+
+### 工作分支（Work Branch，`dev_<票号>`）
+一张票在一个仓库内的工作分支。写者只在对应的工作树里编辑它，负责合入最新 `dev` 并验证候选提交；未通过 UT 门禁前不进入集成分支。
+
+### 写者（Writer）
+对一张票在一个仓库内的工作分支拥有写权限的唯一 agent。同一工作分支同一时刻只有一个写者。
+
+### UT 门禁（UT Gate）
+合入集成分支前必须通过的单元测试门槛：被改仓库的全量 UT 全绿，且自动跳过的用例被显式记录、不算通过。依赖真实主机、Docker、固定端口或浏览器的 E2E 不属于 UT 门禁。
+
+### 先验证、后合入（Validate-then-Integrate）
+写者先在自己的工作分支合入最新 `dev` 形成候选提交并通过门禁，再由对 `dev` 有唯一写权限的集成员把 `dev` 快进到该已验证提交；不在共享 `dev` 上直接试跑未验证改动。
+
+### 候选提交（Candidate）
+工作分支合入最新 `dev` 后、提交给集成员验收的那一个提交。候选提交以不可变 SHA 标识；分支或基线再变化，原凭证即失效。
+
+### 集成员（Integrator）
+每个仓库唯一被指派来写 `dev` 的执行者。它在自己独占的集成工作树中工作，对候选提交重跑门禁并签发凭证，把 `dev` 快进到通过验收的提交，并执行晋级。写者不直接写 `dev`。
+
+### 门禁凭证（Gate Receipt）
+集成员对精确候选提交重跑门禁后签发的记录，是 `dev` 前移的唯一依据。它绑定仓库、票号、候选 SHA、合入时的 `dev` 与主干基线、执行的命令及通过/失败/跳过结果；任一项变化即失效。
+
+### 晋级（Promotion）
+由集成员或发布负责人显式执行的发布动作：把集成分支当前已验证的提交提升到主干并推送，不是每次合入的自动结果。
+
+### 受影响 E2E 范围（Affected E2E Scope）
+一张票在申请合入 `dev` 前声明的、其改动可能影响到的 E2E 分组与流程集合。由集成员确认；无法确定时应从宽取全量，而不是默认取空。
+
+### E2E 门禁（E2E Gate）
+合入 `dev` 前与 UT 门禁并列的必过门槛：无主机的固定冒烟集与受影响 E2E 范围必须在隔离的前后端栈上实际执行并通过；受影响范围内任何 SKIP 都不算通过，范围外的显式 SKIP 须经集成员确认并记入凭证。真实主机上的 E2E 是独占资源，同一主机同一时刻只允许一轮会修改实例或容器的用例。
+
+### 晋级门（Promotion Gate）
+`dev` 晋级主干前必须通过的全部检查：`dev` 当前 tip 的全量 UT、主仓库的全量回归集（须配置真实主机凭据，让主机类与 live 用例实际执行，不得以 SKIP 冒充通过）以及适用的主干 CI。

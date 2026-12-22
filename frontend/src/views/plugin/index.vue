@@ -41,7 +41,7 @@ const pluginStats = computed(() => {
     stopped: total - running - disabled,
     disabled,
     entryPoints: pluginList.value.reduce(
-      (sum, item) => sum + Number(item.menuCount || item.capabilityCount || 0),
+      (sum, item) => sum + (Number(item?.menuCount) || 0),
       0
     ),
   };
@@ -94,8 +94,28 @@ function getSupportedGames(row) {
   return codes.map((code) => ({ code, label: gameLabels[code] || code.toUpperCase() }));
 }
 
+// 入口数量来自后端 menuCount（= 扩展点 getMenus() 的声明数量）。
+// 0 是「插件未声明任何菜单」的真实值，用 0 展示；只有字段缺失（旧后端）才退化成 —。
 function getEntryPointCount(row) {
-  return Number(row.menuCount || row.capabilityCount || 0) || "—";
+  const count = row?.menuCount;
+  if (count === undefined || count === null) return "—";
+  return Number(count) || 0;
+}
+
+// 后端 dependencies 已改为字符串数组；兼容旧后端可能返回的 List.toString() 文本
+function getDependencies(row) {
+  const deps = row?.dependencies;
+  if (Array.isArray(deps)) return deps.filter((item) => item && String(item).trim());
+  if (typeof deps === "string") {
+    const trimmed = deps.trim();
+    if (!trimmed || trimmed === "[]") return [];
+    return trimmed
+      .replace(/^\[|\]$/g, "")
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean);
+  }
+  return [];
 }
 
 function getPluginStateClass(row) {
@@ -371,7 +391,10 @@ onMounted(fetchPluginList);
 
         <div class="plugin-path">
           <span><el-icon><FolderOpened /></el-icon>{{ row.pluginPath || "runtime/plugins" }}</span>
-          <span>{{ row.dependencies || "No external dependencies" }}</span>
+          <span v-if="getDependencies(row).length" class="plugin-deps">
+            <el-icon><Connection /></el-icon>{{ getDependencies(row).join("、") }}
+          </span>
+          <span v-else class="plugin-deps plugin-deps--empty">无外部依赖</span>
         </div>
 
         <div class="plugin-card__footer">
@@ -816,6 +839,7 @@ onMounted(fetchPluginList);
 
 .plugin-path span { display: inline-flex; min-width: 0; align-items: center; gap: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .plugin-path span:last-child { color: #6c8997; text-align: right; }
+.plugin-deps--empty { font-style: italic; opacity: 0.55; }
 
 .plugin-card__footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: auto; padding-top: 13px; border-top: 1px solid rgba(90, 128, 146, 0.16); }
 

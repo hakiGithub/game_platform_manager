@@ -19,11 +19,11 @@ body,
 
 html,
 body {
-  font-family: $--font-family;
-  font-size: $--platform-font-size-base;
-  line-height: $--platform-line-height-base;
-  color: $--color-text-primary;
-  background: $--bg-color-page;
+  font-family: var(--platform-font-family);
+  font-size: var(--platform-font-size-base);
+  line-height: var(--platform-line-height-base);
+  color: var(--platform-text-primary);
+  background: var(--platform-bg-page);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -33,12 +33,12 @@ body {
 }
 
 a {
-  color: $--color-primary;
+  color: var(--platform-cyan);
   text-decoration: none;
-  transition: color $--transition-duration-fast;
+  transition: color var(--platform-transition-duration-fast);
 
   &:hover {
-    color: $--color-primary-light-3;
+    color: color-mix(in srgb, var(--platform-cyan) 70%, var(--platform-surface-1));
   }
 }
 
@@ -69,12 +69,12 @@ img {
 }
 
 ::-webkit-scrollbar-track {
-  background: $--bg-color-page;
+  background: var(--platform-bg-page);
 }
 
 ::-webkit-scrollbar-thumb {
   background: #32485a;
-  border: 2px solid $--bg-color-page;
+  border: 2px solid var(--platform-bg-page);
   border-radius: 999px;
 
   &:hover {
@@ -86,11 +86,11 @@ img {
   .bar {
     z-index: 10000;
     height: 2px !important;
-    background: $--color-primary !important;
+    background: var(--platform-cyan) !important;
   }
 
   .peg {
-    box-shadow: 0 0 10px $--color-primary, 0 0 5px $--color-primary !important;
+    box-shadow: 0 0 10px var(--platform-cyan), 0 0 5px var(--platform-cyan) !important;
   }
 }
 
@@ -145,11 +145,11 @@ img {
 }
 
 .page-card {
-  margin-bottom: $--platform-spacing-md;
-  padding: $--platform-card-padding;
+  margin-bottom: var(--platform-spacing-md);
+  padding: var(--platform-card-padding);
   background: var(--platform-surface-1);
   border: 1px solid var(--platform-line);
-  border-radius: $--platform-card-radius;
+  border-radius: var(--platform-card-radius);
   box-shadow: none;
 }
 
@@ -157,14 +157,14 @@ img {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-bottom: $--platform-spacing-md;
-  margin-bottom: $--platform-spacing-md;
+  padding-bottom: var(--platform-spacing-md);
+  margin-bottom: var(--platform-spacing-md);
   border-bottom: 1px solid var(--platform-line);
 
   .title {
-    color: $--color-text-primary;
-    font-size: $--platform-font-size-md;
-    font-weight: $--platform-font-weight-bold;
+    color: var(--platform-text-primary);
+    font-size: var(--platform-font-size-md);
+    font-weight: var(--platform-font-weight-bold);
   }
 }
 
@@ -175,10 +175,10 @@ img {
 
 // ========== Element Plus dark adaptation ==========
 .el-card {
-  color: $--color-text-primary;
+  color: var(--platform-text-primary);
   background: var(--platform-surface-1);
   border: 1px solid var(--platform-line);
-  border-radius: $--platform-card-radius;
+  border-radius: var(--platform-card-radius);
   box-shadow: none;
 }
 
@@ -199,7 +199,7 @@ img {
   color: var(--platform-text-regular) !important;
   min-height: 32px;
   border-radius: 4px;
-  transition: background-color $--transition-duration-fast, border-color $--transition-duration-fast, color $--transition-duration-fast;
+  transition: background-color var(--platform-transition-duration-fast), border-color var(--platform-transition-duration-fast), color var(--platform-transition-duration-fast);
 
   &.el-button--primary {
     --el-button-bg-color: #126f9b;
@@ -266,7 +266,7 @@ img {
 .el-input-number,
 .el-date-editor.el-input__wrapper {
   --el-fill-color-blank: var(--platform-surface-0);
-  color: $--color-text-primary;
+  color: var(--platform-text-primary);
   background: var(--platform-surface-0) !important;
   border: 1px solid var(--platform-line);
   box-shadow: none !important;
@@ -281,10 +281,10 @@ img {
 .el-input__inner,
 .el-textarea__inner,
 .el-select__input {
-  color: $--color-text-primary;
+  color: var(--platform-text-primary);
 
   &::placeholder {
-    color: $--color-text-placeholder;
+    color: var(--platform-text-muted);
   }
 }
 
@@ -295,13 +295,13 @@ img {
 
 .el-input-group__append,
 .el-input-group__prepend {
-  color: $--color-text-secondary;
+  color: var(--platform-text-secondary);
   background: var(--platform-surface-2);
   border-color: var(--platform-line);
 }
 
 .el-table {
-  color: $--color-text-regular;
+  color: var(--platform-text-regular);
   background: transparent;
   --el-table-tr-bg-color: transparent;
   --el-table-bg-color: transparent;
@@ -312,10 +312,10 @@ img {
   --el-table-header-text-color: var(--el-text-color-secondary);
 
   th.el-table__cell {
-    color: $--color-text-secondary;
+    color: var(--platform-text-secondary);
     background: var(--platform-surface-2);
-    font-size: $--platform-font-size-xs;
-    font-weight: $--platform-font-weight-medium;
+    font-size: var(--platform-font-size-xs);
+    font-weight: var(--platform-font-weight-medium);
     letter-spacing: 0.02em;
   }
 
@@ -338,15 +338,15 @@ img {
 .el-descriptions {
   --el-descriptions-table-border: var(--platform-line);
   --el-descriptions-item-bordered-label-background: var(--platform-surface-2);
-  color: $--color-text-regular;
+  color: var(--platform-text-regular);
 
   .el-descriptions__label.el-descriptions__cell.is-bordered-label {
-    color: $--color-text-secondary;
+    color: var(--platform-text-secondary);
     background: var(--platform-surface-2);
   }
 
   .el-descriptions__content.el-descriptions__cell.is-bordered-content {
-    color: $--color-text-primary;
+    color: var(--platform-text-primary);
     background: var(--platform-surface-1);
   }
 }
@@ -360,15 +360,15 @@ img {
     border-bottom-color: var(--platform-line);
 
     .el-tabs__item {
-      color: $--color-text-secondary;
+      color: var(--platform-text-secondary);
       border-left-color: transparent;
 
       &:hover {
-        color: $--color-primary-light-3;
+        color: color-mix(in srgb, var(--platform-cyan) 70%, var(--platform-surface-1));
       }
 
       &.is-active {
-        color: $--color-primary;
+        color: var(--platform-cyan);
         background: var(--platform-surface-1);
         border-right-color: var(--platform-line);
         border-left-color: var(--platform-line);
@@ -378,7 +378,7 @@ img {
 }
 
 .el-tabs__item {
-  color: $--color-text-secondary;
+  color: var(--platform-text-secondary);
 
   &.is-active,
   &:hover {
@@ -401,7 +401,7 @@ img {
 .el-select-dropdown,
 .el-picker-panel,
 .el-cascader-panel {
-  color: $--color-text-primary;
+  color: var(--platform-text-primary);
   background: var(--platform-surface-2);
   border-color: var(--platform-line);
   box-shadow: var(--platform-dropdown-shadow);
@@ -414,30 +414,30 @@ img {
 
 .el-dialog__title,
 .el-message-box__title {
-  color: $--color-text-primary;
+  color: var(--platform-text-primary);
 }
 
 .el-dropdown-menu__item,
 .el-select-dropdown__item,
 .el-picker-panel__shortcut {
-  color: $--color-text-regular;
+  color: var(--platform-text-regular);
 
   &:hover,
   &.hover {
-    color: $--color-text-primary;
+    color: var(--platform-text-primary);
     background: var(--platform-bg-hover);
   }
 }
 
 .el-dropdown-menu__item.is-disabled,
 .el-select-dropdown__item.is-disabled {
-  color: $--color-text-disabled;
+  color: var(--platform-text-disabled);
 }
 
 .el-form-item__label,
 .el-checkbox__label,
 .el-radio__label {
-  color: $--color-text-regular;
+  color: var(--platform-text-regular);
 }
 
 .el-alert {
@@ -455,11 +455,11 @@ img {
 }
 
 .el-empty__description {
-  color: $--color-text-secondary;
+  color: var(--platform-text-secondary);
 }
 
 .el-loading-mask {
-  background-color: rgba(9, 21, 31, 0.78);
+  background-color: var(--platform-loading-mask);
 }
 
 .el-menu--popup,
@@ -492,25 +492,8 @@ button:focus,
   outline-offset: 2px;
 }
 
-// Element Plus ships its own :root tokens. Keep the semantic dark palette as
-// the final layer so legacy components inherit the Night Operations contrast.
-:root {
-  --el-text-color-primary: var(--platform-text-primary) !important;
-  --el-text-color-regular: var(--platform-text-regular) !important;
-  --el-text-color-secondary: var(--platform-text-secondary) !important;
-  --el-text-color-placeholder: var(--platform-text-muted) !important;
-  --el-text-color-disabled: #465666 !important;
-  --el-bg-color: var(--platform-surface-1) !important;
-  --el-bg-color-page: var(--platform-bg-page) !important;
-  --el-bg-color-overlay: var(--platform-surface-2) !important;
-  --el-fill-color-blank: var(--platform-surface-1) !important;
-  --el-fill-color: var(--platform-surface-2) !important;
-  --el-fill-color-light: #1d3040 !important;
-  --el-fill-color-lighter: #203545 !important;
-  --el-border-color: var(--platform-line) !important;
-  --el-border-color-light: #314656 !important;
-  --el-border-color-lighter: #223342 !important;
-}
+// Element Plus 的基线变量由 tokens.css 的 [data-theme] 层统一提供（ADR-0037）。
+// 这里不再用 :root !important 硬覆盖 —— 那会让暗色成为不可切换的全局常量。
 
 @media screen and (max-width: 1366px) {
   :root {

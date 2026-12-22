@@ -1,15 +1,64 @@
 <script setup>
-import { computed, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useRouter, useRoute } from "vue-router";
-import { ElMessageBox } from "element-plus";
+import { ElMessage, ElMessageBox } from "element-plus";
 import { useAppStore } from "@/stores/app";
 import { useUserStore } from "@/stores/user";
+import { useScopeStore } from "@/stores/scope";
+import { useTheme } from "@/composables/useTheme";
+import { getHostList } from "@/api/host";
 
 const router = useRouter();
 const route = useRoute();
 const appStore = useAppStore();
 const userStore = useUserStore();
+const scopeStore = useScopeStore();
 const searchQuery = ref("");
+const searchInputRef = ref(null);
+
+// ---- 当前节点选择器（对标 1Panel 常驻节点选择器）----
+const hostOptions = ref([]);
+const hostLoading = ref(false);
+
+async function loadHostOptions() {
+  hostLoading.value = true;
+  try {
+    // 后端分页契约 current/size
+    const data = await getHostList({ current: 1, size: 100 });
+    hostOptions.value = (data?.records || []).map((h) => ({
+      id: h.id,
+      name: h.name || h.hostName || h.ip || `主机 #${h.id}`,
+      status: h.status,
+    }));
+    // 已保存的节点若已被删除，则回落到「全部主机」，避免头部显示幽灵节点
+    if (scopeStore.hasActiveHost && !hostOptions.value.some((h) => h.id === scopeStore.activeHostId)) {
+      scopeStore.clearActiveHost();
+    }
+  } catch (error) {
+    hostOptions.value = [];
+  } finally {
+    hostLoading.value = false;
+  }
+}
+
+function handleScopeChange(hostId) {
+  if (hostId === "all" || hostId === "" || hostId === undefined) {
+    scopeStore.clearActiveHost();
+    ElMessage.success("已切换到「全部主机」");
+    return;
+  }
+  const host = hostOptions.value.find((h) => h.id === hostId);
+  if (host) {
+    scopeStore.setActiveHost(host);
+    ElMessage.success(`当前节点已切换为「${host.name}」`);
+  }
+}
+
+const scopeStatusText = computed(() => {
+  if (!scopeStore.hasActiveHost) return "未限定";
+  const host = hostOptions.value.find((h) => h.id === scopeStore.activeHostId);
+  return host?.status === 0 ? "离线" : "在线";
+});
 
 const username = computed(() => userStore.username || "管理员");
 
@@ -76,11 +125,43 @@ function toggleFullscreen() {
   }
 }
 
+// ---- 主题切换（ADR-0037）----
+const { theme, density, themes, setTheme, setDensity } = useTheme();
+
+const currentThemeLabel = computed(
+  () => themes.find((t) => t.value === theme.value)?.label || theme.value
+);
+
+function handleThemeCommand(command) {
+  if (typeof command === "string" && command.startsWith("theme:")) {
+    setTheme(command.slice("theme:".length));
+    return;
+  }
+  if (command === "toggle-density") {
+    setDensity(density.value === "compact" ? "comfortable" : "compact");
+    return;
+  }
+  if (command === "appearance") {
+    router.push({ path: "/system/configuration", query: { tab: "appearance" } });
+  }
+}
+
 function handleSearch() {
   const keyword = searchQuery.value.trim();
   if (!keyword) return;
   router.push({ path: "/services/instances/list", query: { keyword } });
 }
+
+// 命令面板由 MainLayout 全局挂载；这里通过自定义事件唤起，避免 Header 直接依赖组件实例
+function openPalette() {
+  window.dispatchEvent(new CustomEvent("open-command-palette"));
+}
+
+// Ctrl+K / ⌘K 由 CommandPalette 统一接管（它在 MainLayout 里全局挂载）。
+// 顶栏输入框只保留自身语义：聚焦它需要点击或用 Tab，提示改为「点此搜索实例」。
+onMounted(() => {
+  loadHostOptions();
+});
 
 function handleQuickAction(command) {
   router.push(command);
@@ -121,17 +202,64 @@ function handleQuickAction(command) {
     </div>
 
     <div class="header-center">
+      <!-- 当前节点：常驻可见，切换会改变后续操作的作用域 -->
+      <el-tooltip
+        placement="bottom"
+        content="切换当前节点后，列表与创建操作默认落在该主机；高危操作确认框会回显此节点"
+      >
+        <el-select
+          class="scope-selector"
+          size="small"
+          :model-value="scopeStore.hasActiveHost ? scopeStore.activeHostId : 'all'"
+          :loading="hostLoading"
+          filterable
+          :aria-label="`当前节点：${scopeStore.hasActiveHost ? scopeStore.label : '全部主机'}`"
+          @change="handleScopeChange"
+        >
+          <template #prefix><el-icon><Monitor /></el-icon></template>
+          <el-option label="全部主机" value="all">
+            <span class="scope-option">
+              <span class="scope-option__name">全部主机</span>
+              <span class="scope-option__hint">未限定作用域</span>
+            </span>
+          </el-option>
+          <el-option
+            v-for="host in hostOptions"
+            :key="host.id"
+            :label="host.name"
+            :value="host.id"
+          >
+            <span class="scope-option">
+              <span class="scope-option__name">{{ host.name }}</span>
+              <span
+                class="scope-option__hint"
+                :class="{ 'is-offline': host.status === 0 }"
+              >{{ host.status === 0 ? "离线" : "在线" }}</span>
+            </span>
+          </el-option>
+        </el-select>
+      </el-tooltip>
+
       <el-input
+        ref="searchInputRef"
         v-model="searchQuery"
         class="global-search"
         size="small"
         clearable
-        placeholder="搜索资源、实例或动作..."
+        placeholder="搜索实例名称…"
         @keyup.enter="handleSearch"
       >
         <template #prefix><el-icon><Search /></el-icon></template>
-        <template #suffix><span class="shortcut-hint">⌘ K</span></template>
+        <template #suffix><span class="shortcut-hint">实例</span></template>
       </el-input>
+
+      <el-tooltip placement="bottom" content="命令面板（Ctrl K）：跳转页面、打开实例或主机">
+        <button class="cmdk-trigger" type="button" aria-label="打开命令面板" @click="openPalette">
+          <el-icon :size="15"><Search /></el-icon>
+          <span>命令</span>
+          <kbd>Ctrl K</kbd>
+        </button>
+      </el-tooltip>
 
       <el-dropdown class="quick-actions" trigger="click" @command="handleQuickAction">
         <el-button type="primary" plain>
@@ -177,6 +305,47 @@ function handleQuickAction(command) {
           <el-icon :size="18"><FullScreen /></el-icon>
         </button>
       </el-tooltip>
+
+      <!-- 主题切换：明暗快捷切换（完整三套主题见 系统配置 → 外观） -->
+      <el-dropdown class="theme-switch" trigger="click" @command="handleThemeCommand">
+        <button
+          class="header-icon-button"
+          type="button"
+          aria-label="切换主题"
+          :title="`主题：${currentThemeLabel}`"
+        >
+          <el-icon :size="18">
+            <Sunny v-if="theme === 'light'" />
+            <Moon v-else-if="theme === 'dark'" />
+            <Monitor v-else />
+          </el-icon>
+        </button>
+        <template #dropdown>
+          <el-dropdown-menu>
+            <el-dropdown-item
+              v-for="item in themes"
+              :key="item.value"
+              :command="`theme:${item.value}`"
+            >
+              <el-icon>
+                <Sunny v-if="item.value === 'light'" />
+                <Moon v-else-if="item.value === 'dark'" />
+                <Monitor v-else />
+              </el-icon>
+              {{ item.label }}
+              <span v-if="theme === item.value" class="theme-check">✓</span>
+            </el-dropdown-item>
+            <el-dropdown-item divided command="toggle-density">
+              <el-icon><Operation /></el-icon>
+              密度：{{ density === 'compact' ? '紧凑' : '舒适' }}
+            </el-dropdown-item>
+            <el-dropdown-item command="appearance">
+              <el-icon><Setting /></el-icon>
+              更多外观设置…
+            </el-dropdown-item>
+          </el-dropdown-menu>
+        </template>
+      </el-dropdown>
 
       <!-- 用户信息 -->
       <el-dropdown trigger="click" @command="handleCommand">
@@ -352,19 +521,58 @@ function handleQuickAction(command) {
   min-width: 250px;
 }
 
+.scope-selector {
+  width: min(190px, 16vw);
+  flex-shrink: 0;
+
+  :deep(.el-select__wrapper) {
+    min-height: 36px;
+    background: var(--platform-surface-2);
+    border: 1px solid var(--platform-line);
+    border-radius: var(--platform-border-radius-base);
+    box-shadow: none;
+  }
+
+  :deep(.el-select__wrapper:hover),
+  :deep(.el-select__wrapper.is-focused) {
+    border-color: var(--platform-cyan);
+    box-shadow: 0 0 0 2px rgba(24, 175, 230, 0.08);
+  }
+
+  :deep(.el-select__prefix) {
+    color: var(--el-text-color-secondary);
+  }
+}
+
+.scope-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.scope-option__hint {
+  color: var(--el-text-color-disabled);
+  font-size: 12px;
+}
+
+.scope-option__hint.is-offline {
+  color: var(--el-color-danger);
+}
+
 .global-search {
   width: min(330px, 30vw);
 
   :deep(.el-input__wrapper) {
     min-height: 36px;
-    background: rgba(6, 20, 30, 0.74);
-    border: 1px solid rgba(75, 129, 149, 0.42);
-    border-radius: 7px;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.025);
+    background: var(--platform-surface-2);
+    border: 1px solid var(--platform-line);
+    border-radius: var(--platform-border-radius-base);
+    box-shadow: none;
 
     &:hover,
     &.is-focus {
-      border-color: rgba(24, 175, 230, 0.7);
+      border-color: var(--platform-cyan);
       box-shadow: 0 0 0 2px rgba(24, 175, 230, 0.08);
     }
   }
@@ -379,6 +587,36 @@ function handleQuickAction(command) {
   color: var(--el-text-color-disabled);
   font-family: var(--el-font-family-mono);
   font-size: 11px;
+}
+
+.cmdk-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+  height: 36px;
+  padding: 0 10px;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+  background: var(--platform-surface-2);
+  border: 1px solid var(--platform-line);
+  border-radius: var(--platform-border-radius-base);
+  cursor: pointer;
+  transition: border-color var(--transition-duration-fast);
+
+  kbd {
+    padding: 0 5px;
+    color: var(--el-text-color-disabled);
+    font-family: var(--el-font-family-mono);
+    font-size: 10px;
+    border: 1px solid rgba(75, 129, 149, 0.32);
+    border-radius: 4px;
+  }
+
+  &:hover {
+    color: var(--platform-cyan);
+    border-color: var(--platform-cyan);
+  }
 }
 
 .quick-actions {

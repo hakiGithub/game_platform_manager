@@ -73,6 +73,9 @@ export default defineConfig({
   css: {
     preprocessorOptions: {
       scss: {
+        // 只注入编译期 SCSS 变量（$ 变量），不再注入 :root token 声明。
+        // token 声明已迁到 src/styles/tokens.css 并由 main.js 单次引入（ADR-0037），
+        // 否则会被每个 SCSS 单元重复 emit（重构前实测 25 chunk / 89 份）。
         additionalData: `@import "@/styles/variables.scss";`
       }
     }

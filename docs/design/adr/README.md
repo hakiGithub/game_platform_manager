@@ -45,6 +45,7 @@
 | [0034](0034-pty-session-and-frame-protocol.md) | 终端会话（PTY）与 WebSocket 帧协议的单一实现 | Accepted | 2026-11-09 |
 | [0035](0035-deploy-config-assembly.md) | 部署配置的唯一装配点 | Accepted | 2026-11-09 |
 | [0036](0036-instance-file-transport.md) | 实例文件传输接缝（路由与执行分离） | Accepted | 2026-11-09 |
+| [0037](0037-multi-theme-token-contract.md) | 多主题与 token 契约（CSS 变量为唯一事实源，supersede ADR-0007 第1、2条） | Proposed | 2026-12-02 |
 
 ## 术语表
 

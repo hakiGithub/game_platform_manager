@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { usePolling } from "@/composables/usePolling";
 import { ElMessage } from "element-plus";
@@ -11,10 +11,35 @@ import {
 } from "@/api/host";
 import Steam302Panel from "./components/Steam302Panel.vue";
 import HostToolsPanel from "./components/HostToolsPanel.vue";
+import { getInstanceList } from "@/api/instance";
+import { statusType } from "@/utils/instanceStatus";
 
 const route = useRoute();
 const router = useRouter();
 const hostId = computed(() => Number(route.params.id));
+
+// ---- Tab 化：原先把 6 个编号分区纵向铺开，页面高度近 3000px ----
+const activeTab = ref("overview");
+const hostInstances = ref([]);
+
+async function loadHostInstances() {
+  try {
+    // 后端 PageQueryDTO 无 hostId 维度，故拉全量后按主机过滤
+    const page = await getInstanceList({ current: 1, size: 200 });
+    const records = page?.records || [];
+    hostInstances.value = records.filter((row) => Number(row.hostId) === hostId.value);
+  } catch (error) {
+    hostInstances.value = [];
+  }
+}
+
+function openInstance(row) {
+  router.push(`/services/instances/detail/${row.id}`);
+}
+
+function handleDeployOnHost() {
+  router.push({ path: "/services/instances/deploy" });
+}
 
 const loading = ref(false);
 const statusLoading = ref(false);
@@ -30,6 +55,14 @@ const currentStatus = computed(
 const isOnline = computed(() => currentStatus.value === 1);
 const statusLabel = computed(() => (isOnline.value ? "在线" : "离线"));
 const resourceSignal = computed(() => isOnline.value && !!resources.value);
+
+// 三态文案：主机离线 / 在线但尚未采到样本 / 正常采集中。
+// 原先把「在线但采样失败」也说成「资源信号实时接入」，与下方的「—」自相矛盾
+const telemetryCaption = computed(() => {
+  if (!isOnline.value) return "主机离线 · 无法采集";
+  if (!resources.value) return "已连接 · 等待首次采样";
+  return "资源信号实时接入";
+});
 const resourceCards = computed(() => [
   {
     key: "cpu",
@@ -149,12 +182,12 @@ function formatUptime(seconds) {
 }
 
 function formatRate(value) {
-  if (value === null || value === undefined) return "-";
+  if (value === null || value === undefined || value === "") return "—";
   return `${value} Mbps`;
 }
 
 function formatTime(time) {
-  if (!time) return "-";
+  if (!time) return "—";
   return String(time).replace("T", " ").substring(0, 19);
 }
 
@@ -174,6 +207,14 @@ function parseTags(value) {
 
 onMounted(() => {
   fetchHostDetail();
+  loadHostInstances();
+});
+
+// 实例数会随部署/卸载变化，切到实例或概览 Tab 时重取一次
+watch(activeTab, (tab) => {
+  if (tab === "instances" || tab === "overview") {
+    loadHostInstances();
+  }
 });
 
 // 遥测轮询：主机离线时门控为假 → 定时器根本不跑（原先定时器照跑、只跳过拉取）
@@ -247,9 +288,7 @@ usePolling(refreshHostTelemetry, {
         <div class="rail-intro">
           <span class="section-kicker">NODE TELEMETRY</span>
           <strong>节点态势</strong>
-          <small>{{
-            resourceSignal ? "资源信号实时接入" : "资源信号不可用"
-          }}</small>
+          <small>{{ telemetryCaption }}</small>
         </div>
         <div class="rail-stat" :class="`is-${getUsageTone(getUsage('cpu'))}`">
           <span>CPU</span>
@@ -278,8 +317,13 @@ usePolling(refreshHostTelemetry, {
         </div>
       </section>
 
-      <div class="node-grid">
-        <main class="node-main-column">
+      <el-tabs v-model="activeTab" class="host-detail-tabs">
+        <el-tab-pane name="overview">
+          <template #label>
+            <span class="host-tab-label"><el-icon><Odometer /></el-icon>概览</span>
+          </template>
+          <div class="node-grid">
+            <main class="node-main-column">
           <section class="node-panel resource-panel">
             <div class="panel-heading">
               <div>
@@ -392,113 +436,180 @@ usePolling(refreshHostTelemetry, {
         </main>
 
         <aside class="node-side-column">
-          <section class="node-panel connection-panel">
+          <section class="node-panel overview-instance-panel">
             <div class="panel-heading">
               <div>
-                <span class="section-kicker">SSH CONTROL</span>
-                <h2>连接控制</h2>
+                <span class="section-kicker">HOSTED SERVICES</span>
+                <h2>实例速览</h2>
               </div>
-              <span class="panel-index">04</span>
+              <el-button link size="small" @click="activeTab = 'instances'">
+                全部<el-icon><ArrowRight /></el-icon>
+              </el-button>
             </div>
-            <div
-              class="connection-hero"
-              :class="isOnline ? 'is-online' : 'is-offline'"
-            >
-              <span class="connection-dot"></span>
-              <div>
-                <strong>{{
-                  isOnline ? "SSH 通道可用" : "SSH 通道不可用"
-                }}</strong>
-                <small>{{ host.ip }}:{{ host.sshPort || 22 }}</small>
-              </div>
-            </div>
-            <div
-              v-if="connectionResult"
-              class="connection-result"
-              :class="connectionResult.connected ? 'is-success' : 'is-failed'"
-            >
-              <strong>{{
-                connectionResult.connected ? "连接测试成功" : "连接测试失败"
-              }}</strong>
-              <span>{{ connectionResult.message || "-" }}</span>
-              <small v-if="connectionResult.latency > 0"
-                >延迟 {{ connectionResult.latency }}ms</small
-              >
-            </div>
-            <el-button
-              class="connection-test"
-              :loading="connectionLoading"
-              @click="handleTestConnection"
-            >
-              测试连接
-            </el-button>
-          </section>
-
-          <section class="node-panel signal-panel">
-            <div class="panel-heading">
-              <div>
-                <span class="section-kicker">SCHEDULER SIGNAL</span>
-                <h2>调度信号</h2>
-              </div>
-              <span class="panel-index">05</span>
-            </div>
-            <div class="signal-list">
-              <div>
-                <span>节点状态</span
-                ><strong :class="isOnline ? 'tone-online' : 'tone-offline'">{{
-                  statusLabel
-                }}</strong>
-              </div>
-              <div>
-                <span>负载均值</span
-                ><strong class="mono">{{
-                  statusSnapshot?.loadAverage || "—"
-                }}</strong>
-              </div>
-              <div>
-                <span>局域网接入</span
-                ><strong>{{ host.isLanHost ? "已启用" : "未启用" }}</strong>
-              </div>
-              <div>
-                <span>主机系统</span
-                ><strong>{{ host.os || host.osType || "Linux" }}</strong>
-              </div>
-            </div>
-          </section>
-
-          <section class="node-panel operations-panel">
-            <div class="panel-heading">
-              <div>
-                <span class="section-kicker">NODE OPERATIONS</span>
-                <h2>运维入口</h2>
-              </div>
-              <span class="panel-index">06</span>
-            </div>
-            <div class="operation-list">
-              <button
-                type="button"
-                :disabled="!isOnline"
-                @click="handleTerminal"
-              >
-                <span
-                  ><el-icon><Monitor /></el-icon> Web 终端</span
-                >
-                <small>{{ isOnline ? "打开交互式 Shell" : "主机离线" }}</small>
-                <el-icon><ArrowRight /></el-icon>
-              </button>
-              <button type="button" @click="refreshHostTelemetry">
-                <span
-                  ><el-icon><Refresh /></el-icon> 资源采样</span
-                >
-                <small>立即刷新节点指标</small>
-                <el-icon><ArrowRight /></el-icon>
-              </button>
+            <ul v-if="hostInstances.length" class="overview-instance-list">
+              <li v-for="row in hostInstances.slice(0, 5)" :key="row.id" @click="openInstance(row)">
+                <span class="overview-instance-name">{{ row.instanceName }}</span>
+                <el-tag :type="statusType(row.status)" size="small" effect="plain">
+                  {{ row.runStatusDesc || row.status }}
+                </el-tag>
+              </li>
+            </ul>
+            <div v-else class="panel-empty panel-empty--compact">
+              <p>该主机上还没有游戏实例</p>
+              <small>部署向导会默认选中当前主机</small>
             </div>
           </section>
 
           <Steam302Panel :host-id="hostId" :is-online="isOnline" />
         </aside>
-      </div>
+          </div>
+        </el-tab-pane>
+
+        <el-tab-pane name="instances">
+          <template #label>
+            <span class="host-tab-label">
+              <el-icon><Grid /></el-icon>实例
+              <el-tag v-if="hostInstances.length" size="small" effect="plain">{{ hostInstances.length }}</el-tag>
+            </span>
+          </template>
+          <section class="node-panel instance-panel">
+            <div class="panel-heading">
+              <div>
+                <span class="section-kicker">HOSTED SERVICES</span>
+                <h2>该主机上的游戏实例</h2>
+              </div>
+              <el-button size="small" @click="handleDeployOnHost">
+                <el-icon><CirclePlus /></el-icon>
+                在此主机部署
+              </el-button>
+            </div>
+            <el-table v-if="hostInstances.length" :data="hostInstances" size="small">
+              <el-table-column prop="instanceName" label="实例名称" min-width="150" />
+              <el-table-column prop="gameCode" label="游戏" width="110" />
+              <el-table-column label="状态" width="110">
+                <template #default="{ row }">
+                  <el-tag :type="statusType(row.status)" size="small" effect="plain">
+                    {{ row.runStatusDesc || row.status }}
+                  </el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column label="主端口" width="90">
+                <template #default="{ row }">
+                  <span class="mono">{{ row.portConfig?.game || "—" }}</span>
+                </template>
+              </el-table-column>
+              <el-table-column label="操作" width="90">
+                <template #default="{ row }">
+                  <el-button link type="primary" size="small" @click="openInstance(row)">
+                    进入
+                  </el-button>
+                </template>
+              </el-table-column>
+            </el-table>
+            <div v-else class="panel-empty">
+              <el-icon><Grid /></el-icon>
+              <p>该主机上还没有游戏实例</p>
+              <small>部署向导会默认选中当前主机</small>
+            </div>
+          </section>
+        </el-tab-pane>
+
+        <el-tab-pane name="connection">
+          <template #label>
+            <span class="host-tab-label"><el-icon><Monitor /></el-icon>连接与运维</span>
+          </template>
+          <div class="node-grid node-grid--ops">
+            <main class="node-main-column">
+              <section class="node-panel connection-panel">
+                <div class="panel-heading">
+                  <div>
+                    <span class="section-kicker">SSH CONTROL</span>
+                    <h2>连接控制</h2>
+                  </div>
+                </div>
+                <div
+                  class="connection-hero"
+                  :class="isOnline ? 'is-online' : 'is-offline'"
+                >
+                  <span class="connection-dot"></span>
+                  <div>
+                    <strong>{{ isOnline ? "SSH 通道可用" : "SSH 通道不可用" }}</strong>
+                    <small>{{ host.ip }}:{{ host.sshPort || 22 }}</small>
+                  </div>
+                </div>
+                <div
+                  v-if="connectionResult"
+                  class="connection-result"
+                  :class="connectionResult.connected ? 'is-success' : 'is-failed'"
+                >
+                  <strong>{{ connectionResult.connected ? "连接测试成功" : "连接测试失败" }}</strong>
+                  <span>{{ connectionResult.message || "-" }}</span>
+                  <small v-if="connectionResult.latency > 0">延迟 {{ connectionResult.latency }}ms</small>
+                </div>
+                <el-button
+                  class="connection-test"
+                  :loading="connectionLoading"
+                  @click="handleTestConnection"
+                >
+                  测试连接
+                </el-button>
+              </section>
+
+              <section class="node-panel signal-panel">
+                <div class="panel-heading">
+                  <div>
+                    <span class="section-kicker">SCHEDULER SIGNAL</span>
+                    <h2>调度信号</h2>
+                  </div>
+                </div>
+                <div class="signal-list">
+                  <div>
+                    <span>节点状态</span>
+                    <strong :class="isOnline ? 'tone-online' : 'tone-offline'">{{ statusLabel }}</strong>
+                  </div>
+                  <div>
+                    <span>负载均值</span>
+                    <strong class="mono">{{ statusSnapshot?.loadAverage || "—" }}</strong>
+                  </div>
+                  <div>
+                    <span>局域网接入</span>
+                    <strong>{{ host.isLanHost ? "已启用" : "未启用" }}</strong>
+                  </div>
+                  <div>
+                    <span>主机系统</span>
+                    <strong>{{ host.os || host.osType || "Linux" }}</strong>
+                  </div>
+                </div>
+              </section>
+            </main>
+
+            <aside class="node-side-column">
+              <section class="node-panel operations-panel">
+                <div class="panel-heading">
+                  <div>
+                    <span class="section-kicker">NODE OPERATIONS</span>
+                    <h2>运维入口</h2>
+                  </div>
+                </div>
+                <div class="operation-list">
+                  <button type="button" :disabled="!isOnline" @click="handleTerminal">
+                    <span><el-icon><Monitor /></el-icon> Web 终端</span>
+                    <small>{{ isOnline ? "打开交互式 Shell" : "主机离线" }}</small>
+                    <el-icon><ArrowRight /></el-icon>
+                  </button>
+                  <button type="button" @click="refreshHostTelemetry">
+                    <span><el-icon><Refresh /></el-icon> 资源采样</span>
+                    <small>立即刷新节点指标</small>
+                    <el-icon><ArrowRight /></el-icon>
+                  </button>
+                </div>
+              </section>
+
+              <Steam302Panel :host-id="hostId" :is-online="isOnline" />
+            </aside>
+          </div>
+        </el-tab-pane>
+      </el-tabs>
     </template>
 
     <section v-else-if="!loading" class="node-panel not-found-state">
@@ -753,6 +864,97 @@ usePolling(refreshHostTelemetry, {
   grid-template-columns: minmax(0, 1.18fr) minmax(300px, 0.82fr);
   gap: 14px;
   margin-top: 14px;
+}
+
+// Tab 化后不再有编号纵列，tab 顶栏取代原来的分区序号导航
+.host-detail-tabs {
+  margin-top: 16px;
+
+  :deep(.el-tabs__header) {
+    margin-bottom: 0;
+  }
+
+  :deep(.el-tabs__item) {
+    height: 40px;
+    font-size: 13px;
+  }
+
+  :deep(.el-tabs__content) {
+    overflow: visible;
+  }
+}
+
+.host-tab-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.panel-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 36px 16px;
+  color: var(--platform-text-muted);
+  text-align: center;
+
+  .el-icon {
+    font-size: 22px;
+    opacity: 0.6;
+  }
+
+  p {
+    margin: 4px 0 0;
+    font-size: 13px;
+    color: var(--platform-text-secondary);
+  }
+
+  small {
+    font-size: 12px;
+    opacity: 0.75;
+  }
+
+  &--compact {
+    padding: 22px 12px;
+  }
+}
+
+.overview-instance-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: background 0.15s ease;
+
+    &:hover {
+      background: var(--node-accent-soft);
+    }
+  }
+}
+
+.overview-instance-name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.node-grid--ops {
+  grid-template-columns: minmax(0, 1.18fr) minmax(300px, 0.82fr);
 }
 
 .node-main-column,

@@ -1,0 +1,368 @@
+/* ==========================================================================
+ * Game Platform Manager - 主题 Token 层（唯一事实源）
+ *
+ * 由 main.js 单次 import。禁止再被 vite 的 additionalData 注入，
+ * 否则会像重构前那样被重复 emit 成多份（25 chunk / 89 份）。
+ *
+ * 契约见 docs/design/ui-theme-contract.md，决策见 ADR-0037。
+ * ========================================================================== */
+
+/* --------------------------------------------------------------------------
+ * 1. 主题预设：dark（Night Operations）/ light（Daylight）/ contrast（Graphite）
+ *    色相锁定、只调明度：状态色的色相不随主题漂移。
+ * -------------------------------------------------------------------------- */
+
+:root,
+[data-theme='dark'] {
+  --platform-surface-0: #0b1722;
+  --platform-surface-1: #10202d;
+  --platform-surface-2: #142735;
+  --platform-surface-3: #1a3040;
+  --platform-topbar: #0a1620;
+  --platform-sidebar: #0b1a27;
+  --platform-sidebar-active: #152f41;
+  --platform-line: #263847;
+
+  --platform-bg-page: #09151f;
+  --platform-bg: #09151f;
+  --platform-bg-overlay: #162936;
+
+  --platform-text-primary: #e7eef5;
+  --platform-text-regular: #c1ceda;
+  --platform-text-secondary: #8d9cac;
+  --platform-text-muted: #68788a;
+  --platform-text-disabled: #465666;
+
+  --platform-cyan: #27b5f3;
+  --platform-green: #52cf82;
+  --platform-amber: #f2b84b;
+  --platform-red: #f0646a;
+
+  --platform-status-running: #52cf82;
+  --platform-status-stopped: #8997a8;
+  --platform-status-error: #f0646a;
+  --platform-status-deploying: #f2b84b;
+
+  --platform-bg-hover: rgba(39, 181, 243, 0.08);
+  --platform-bg-error-row: rgba(240, 100, 106, 0.09);
+
+  --platform-fill-light: #1d3040;
+  --platform-fill-lighter: #203545;
+  --platform-border-light: #314656;
+  --platform-border-lighter: #223342;
+  --platform-loading-mask: rgba(9, 21, 31, 0.78);
+  --platform-scrollbar: #32485a;
+  --platform-scrollbar-hover: #496276;
+  --platform-selection: rgba(39, 181, 243, 0.36);
+  --platform-font-family: 'Inter', 'SF Pro Display', 'PingFang SC', 'Microsoft YaHei',
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  color-scheme: dark;
+}
+
+[data-theme='light'] {
+  --platform-surface-0: #ffffff;
+  --platform-surface-1: #f7f9fb;
+  --platform-surface-2: #eef2f6;
+  --platform-surface-3: #e4eaf0;
+  --platform-topbar: #ffffff;
+  --platform-sidebar: #f4f7fa;
+  --platform-sidebar-active: #e3edf5;
+  --platform-line: #d5dde5;
+
+  --platform-bg-page: #eef1f5;
+  --platform-bg: #eef1f5;
+  --platform-bg-overlay: #ffffff;
+
+  --platform-text-primary: #1c2530;
+  --platform-text-regular: #3c4a57;
+  --platform-text-secondary: #5d6d7d;
+  --platform-text-muted: #6f7f8d;
+  --platform-text-disabled: #a8b2bc;
+
+  /* 同色相压暗，保证在 #eef1f5 上 ≥ 4.5:1（实测 4.67 / 4.67 / 4.68 / 4.65） */
+  --platform-cyan: #19739b;
+  --platform-green: #30794c;
+  --platform-amber: #87662a;
+  --platform-red: #b24a4e;
+
+  --platform-status-running: #30794c;
+  --platform-status-stopped: #6f7f8d;
+  --platform-status-error: #b24a4e;
+  --platform-status-deploying: #87662a;
+
+  --platform-bg-hover: rgba(25, 115, 155, 0.07);
+  --platform-bg-error-row: rgba(178, 74, 78, 0.08);
+
+  --platform-fill-light: #e9eef3;
+  --platform-fill-lighter: #eef2f6;
+  --platform-border-light: #dde3e9;
+  --platform-border-lighter: #e6ebf0;
+  --platform-loading-mask: rgba(238, 241, 245, 0.78);
+  --platform-scrollbar: #c3ccd5;
+  --platform-scrollbar-hover: #a9b4bf;
+  --platform-selection: rgba(25, 115, 155, 0.18);
+  --platform-font-family: 'Inter', 'SF Pro Display', 'PingFang SC', 'Microsoft YaHei',
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  color-scheme: light;
+}
+
+[data-theme='contrast'] {
+  --platform-surface-0: #000000;
+  --platform-surface-1: #08090a;
+  --platform-surface-2: #101214;
+  --platform-surface-3: #181a1d;
+  --platform-topbar: #000000;
+  --platform-sidebar: #000000;
+  --platform-sidebar-active: #1c1f23;
+  --platform-line: #3a3f45;
+
+  --platform-bg-page: #000000;
+  --platform-bg: #000000;
+  --platform-bg-overlay: #101214;
+
+  --platform-text-primary: #f5f7fa;
+  --platform-text-regular: #d8dee4;
+  --platform-text-secondary: #a8b3bd;
+  --platform-text-muted: #8b96a0;
+  --platform-text-disabled: #5c646c;
+
+  --platform-cyan: #4dd0ff;
+  --platform-green: #5ee08f;
+  --platform-amber: #ffc85c;
+  --platform-red: #ff7b80;
+
+  --platform-status-running: #5ee08f;
+  --platform-status-stopped: #8b96a0;
+  --platform-status-error: #ff7b80;
+  --platform-status-deploying: #ffc85c;
+
+  --platform-bg-hover: rgba(77, 208, 255, 0.1);
+  --platform-bg-error-row: rgba(255, 123, 128, 0.12);
+
+  --platform-fill-light: #15181b;
+  --platform-fill-lighter: #1b1f23;
+  --platform-border-light: #3f444a;
+  --platform-border-lighter: #2c3036;
+  --platform-loading-mask: rgba(0, 0, 0, 0.82);
+  --platform-scrollbar: #4a5057;
+  --platform-scrollbar-hover: #656d75;
+  --platform-selection: rgba(77, 208, 255, 0.28);
+  /* 差异化不在"更黑"，而在等宽字体 + 无阴影（改用 1px 边框分层） */
+  --platform-font-family: 'SF Mono', 'JetBrains Mono', 'Cascadia Mono', Consolas,
+    'Liberation Mono', monospace;
+
+  color-scheme: dark;
+}
+
+/* --------------------------------------------------------------------------
+ * 2. 主题无关的结构 token（间距 / 字号 / 层级 / 动效）
+ * -------------------------------------------------------------------------- */
+
+:root {
+  --platform-spacing-unit: 8px;
+  --platform-spacing-xs: 4px;
+  --platform-spacing-sm: 8px;
+  --platform-spacing-md: 16px;
+  --platform-spacing-lg: 24px;
+  --platform-spacing-xl: 32px;
+
+  --platform-font-size-xs: 12px;
+  --platform-font-size-sm: 13px;
+  --platform-font-size-base: 14px;
+  --platform-font-size-md: 16px;
+  --platform-font-size-lg: 18px;
+  --platform-font-size-xl: 22px;
+  --platform-font-weight-normal: 400;
+  --platform-font-weight-medium: 500;
+  --platform-font-weight-bold: 600;
+  --platform-line-height-tight: 1.25;
+  --platform-line-height-base: 1.5;
+  --platform-line-height-loose: 1.75;
+  --platform-font-family-mono: 'SF Mono', 'JetBrains Mono', Monaco, Consolas,
+    'Liberation Mono', monospace;
+
+  --platform-sidebar-width: 204px;
+  --platform-sidebar-collapsed-width: 64px;
+  --platform-header-height: 64px;
+  --platform-footer-height: 32px;
+  --platform-content-padding: 18px;
+
+  --platform-z-index-sidebar: 100;
+  --platform-z-index-header: 99;
+  --platform-z-index-dropdown: 200;
+  --platform-z-index-modal: 300;
+  --platform-z-index-message: 400;
+  --platform-z-index-notification: 500;
+
+  --platform-transition-duration: 0.24s;
+  --platform-transition-duration-fast: 0.16s;
+  --platform-transition-duration-slow: 0.4s;
+  --platform-transition-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --platform-transition-ease-in: cubic-bezier(0.55, 0.055, 0.675, 0.19);
+  --platform-transition-ease-out: cubic-bezier(0.215, 0.61, 0.355, 1);
+
+  /* 兼容别名：存量页面仍在引用，保持可用 */
+  --sidebar-width: var(--platform-sidebar-width);
+  --sidebar-collapsed-width: var(--platform-sidebar-collapsed-width);
+  --header-height: var(--platform-header-height);
+  --footer-height: var(--platform-footer-height);
+  --spacing-xs: var(--platform-spacing-xs);
+  --spacing-sm: var(--platform-spacing-sm);
+  --spacing-md: var(--platform-spacing-md);
+  --spacing-lg: var(--platform-spacing-lg);
+  --spacing-xl: var(--platform-spacing-xl);
+  --spacing-xxl: var(--platform-spacing-xl);
+}
+
+/* --------------------------------------------------------------------------
+ * 3. 密度旋钮（舒适 / 紧凑）
+ *    只压缩留白，不改变信息层级与元素顺序。
+ * -------------------------------------------------------------------------- */
+
+:root,
+[data-density='comfortable'] {
+  --platform-card-padding: 20px;
+  --platform-table-cell-padding: 11px 14px;
+  --platform-form-item-gap: 20px;
+  --platform-button-gap: 10px;
+}
+
+[data-density='compact'] {
+  --platform-card-padding: 14px;
+  --platform-table-cell-padding: 6px 10px;
+  --platform-form-item-gap: 14px;
+  --platform-button-gap: 8px;
+}
+
+/* --------------------------------------------------------------------------
+ * 4. 边角旋钮 + 阴影（高对比主题去阴影，改用 1px 边框分层）
+ * -------------------------------------------------------------------------- */
+
+:root,
+[data-radius='rounded'] {
+  --platform-card-radius: 6px;
+  --platform-modal-radius: 8px;
+  --platform-tag-radius: 4px;
+  --platform-border-radius-base: 5px;
+  --platform-border-radius-small: 3px;
+  --platform-border-radius-round: 20px;
+}
+
+[data-radius='crisp'] {
+  --platform-card-radius: 2px;
+  --platform-modal-radius: 2px;
+  --platform-tag-radius: 2px;
+  --platform-border-radius-base: 2px;
+  --platform-border-radius-small: 2px;
+  --platform-border-radius-round: 2px;
+}
+
+:root {
+  --platform-card-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+  --platform-card-shadow-hover: 0 10px 28px rgba(0, 0, 0, 0.22);
+  --platform-dropdown-shadow: 0 12px 32px rgba(0, 0, 0, 0.32);
+  --box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
+  --box-shadow-light: 0 4px 14px rgba(0, 0, 0, 0.16);
+  --box-shadow-lighter: 0 2px 8px rgba(0, 0, 0, 0.12);
+  --box-shadow-dark: 0 16px 36px rgba(0, 0, 0, 0.3);
+  --box-shadow-base: var(--box-shadow-light);
+}
+
+[data-theme='light'] {
+  --platform-card-shadow: 0 1px 3px rgba(16, 32, 45, 0.08), 0 1px 2px rgba(16, 32, 45, 0.04);
+  --platform-card-shadow-hover: 0 4px 12px rgba(16, 32, 45, 0.12);
+  --platform-dropdown-shadow: 0 8px 24px rgba(16, 32, 45, 0.14);
+  --box-shadow: 0 8px 24px rgba(16, 32, 45, 0.14);
+  --box-shadow-light: 0 2px 8px rgba(16, 32, 45, 0.08);
+  --box-shadow-lighter: 0 1px 4px rgba(16, 32, 45, 0.06);
+  --box-shadow-dark: 0 12px 28px rgba(16, 32, 45, 0.18);
+}
+
+[data-theme='contrast'] {
+  --platform-card-shadow: none;
+  --platform-card-shadow-hover: none;
+  --platform-dropdown-shadow: none;
+  --box-shadow: none;
+  --box-shadow-light: none;
+  --box-shadow-lighter: none;
+  --box-shadow-dark: none;
+}
+
+/* --------------------------------------------------------------------------
+ * 5. 映射到 Element Plus 官方变量
+ *    dark 主题同时由 html.dark + theme-chalk/dark/css-vars.css 提供基线，
+ *    这里再用平台语义色覆盖一层，保证与 Night Operations 一致。
+ * -------------------------------------------------------------------------- */
+
+/* EP 官方的 html.dark 以同特异性 (0,1,1) 定义了 --el-* 暗色值，且比本文件先加载；
+ * 纯 html[data-theme] 与之同分时靠顺序取胜，非常脆弱（换 import 顺序就会失效）。
+ * 这里用 html.dark[data-theme] 把特异性提到 (0,2,1) 稳定压过官方暗色层，
+ * 同时仍低于组件内的局部覆盖，不影响 EP 自身逻辑。 */
+html.dark[data-theme],
+html[data-theme]:not(.dark) {
+  --el-color-primary: var(--platform-cyan);
+  --el-color-primary-light-3: color-mix(in srgb, var(--platform-cyan) 70%, var(--platform-surface-1));
+  --el-color-primary-light-5: color-mix(in srgb, var(--platform-cyan) 50%, var(--platform-surface-1));
+  --el-color-primary-light-7: color-mix(in srgb, var(--platform-cyan) 30%, var(--platform-surface-1));
+  --el-color-primary-light-8: color-mix(in srgb, var(--platform-cyan) 20%, var(--platform-surface-1));
+  --el-color-primary-light-9: color-mix(in srgb, var(--platform-cyan) 10%, var(--platform-surface-1));
+  --el-color-primary-dark-2: color-mix(in srgb, var(--platform-cyan) 80%, #000000);
+
+  --el-color-success: var(--platform-green);
+  --el-color-warning: var(--platform-amber);
+  --el-color-danger: var(--platform-red);
+  --el-color-error: var(--platform-red);
+  --el-color-info: var(--platform-text-secondary);
+
+  --el-text-color-primary: var(--platform-text-primary);
+  --el-text-color-regular: var(--platform-text-regular);
+  --el-text-color-secondary: var(--platform-text-secondary);
+  --el-text-color-placeholder: var(--platform-text-muted);
+  --el-text-color-disabled: var(--platform-text-disabled);
+
+  --el-bg-color: var(--platform-surface-1);
+  --el-bg-color-page: var(--platform-bg-page);
+  --el-bg-color-overlay: var(--platform-surface-2);
+
+  --el-fill-color: var(--platform-surface-2);
+  --el-fill-color-light: var(--platform-fill-light);
+  --el-fill-color-lighter: var(--platform-fill-lighter);
+  --el-fill-color-extra-light: var(--platform-surface-1);
+  --el-fill-color-dark: var(--platform-surface-3);
+  --el-fill-color-blank: var(--platform-surface-1);
+
+  --el-border-color: var(--platform-line);
+  --el-border-color-light: var(--platform-border-light);
+  --el-border-color-lighter: var(--platform-border-lighter);
+  --el-border-color-extra-light: var(--platform-border-lighter);
+  --el-border-color-dark: var(--platform-border-light);
+
+  --el-mask-color: var(--platform-loading-mask);
+  --el-border-radius-base: var(--platform-border-radius-base);
+  --el-border-radius-small: var(--platform-border-radius-small);
+  --el-border-radius-round: var(--platform-border-radius-round);
+  --el-box-shadow: var(--box-shadow);
+  --el-box-shadow-light: var(--box-shadow-light);
+  --el-box-shadow-lighter: var(--box-shadow-lighter);
+  --el-box-shadow-dark: var(--box-shadow-dark);
+  --el-font-family: var(--platform-font-family);
+  --el-transition-duration: var(--platform-transition-duration);
+  --el-transition-duration-fast: var(--platform-transition-duration-fast);
+  --el-transition-duration-slow: var(--platform-transition-duration-slow);
+}
+
+/* --------------------------------------------------------------------------
+ * 6. 主题切换过渡：只过渡颜色，避免布局抖动
+ * -------------------------------------------------------------------------- */
+
+html.theme-switching,
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition:
+    background-color var(--platform-transition-duration-fast) ease,
+    border-color var(--platform-transition-duration-fast) ease,
+    color var(--platform-transition-duration-fast) ease !important;
+}

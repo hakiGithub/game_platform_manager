@@ -1,11 +1,36 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="dark" data-density="comfortable" data-radius="rounded" class="dark">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="游戏服务器统一管理平台" />
+    <meta name="theme-color" content="#0b1722" />
     <title>游戏服务器管理平台</title>
+    <script>
+      // 首屏防闪：在 CSS 加载前把持久化主题写到 <html>，避免先渲染默认暗色再跳变。
+      // 与 src/composables/useTheme.js 共用同一 storage key 与取值域（ADR-0037）。
+      (function () {
+        try {
+          var raw = localStorage.getItem('gpm.ui-prefs');
+          var p = raw ? JSON.parse(raw) : null;
+          var themes = { dark: 1, light: 1, contrast: 1 };
+          var densities = { comfortable: 1, compact: 1 };
+          var radii = { rounded: 1, crisp: 1 };
+          var theme = p && themes[p.theme] ? p.theme : 'dark';
+          var density = p && densities[p.density] ? p.density : 'comfortable';
+          var radius = p && radii[p.radius] ? p.radius : 'rounded';
+          var el = document.documentElement;
+          el.setAttribute('data-theme', theme);
+          el.setAttribute('data-density', density);
+          el.setAttribute('data-radius', radius);
+          // Element Plus 官方暗色开关：dark/contrast 都用 html.dark
+          el.classList.toggle('dark', theme !== 'light');
+        } catch (e) {
+          /* localStorage 不可用时保持 HTML 上的默认暗色 */
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="app"></div>
