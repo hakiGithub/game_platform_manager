@@ -1,6 +1,6 @@
 # Skill 使用指南与并行 Runbook
 
-本文面向本项目维护者与 agent。上游 skill 的完整说明以安装后的 `SKILL.md` 为准；这里只记录选择入口、本仓库约定和并行执行办法。
+本文面向本项目维护者与 agent。上游 skill 的完整说明以安装后的 `SKILL.md` 为准；这里只记录选择入口与本仓库约定。多个 agent 并行开发时的分支、角色、UT/E2E 门禁与凭证规则以 [parallel-development-workflow.md](parallel-development-workflow.md) 为唯一规范源。
 
 ## 主线与首次使用
 
@@ -23,7 +23,7 @@
 | `to-spec` | 对话和代码探索已经足够，需要固化需求、seam、scope | spec 发布到 `.scratch/<feature>/spec.md` |
 | `to-tickets` | 把 spec 拆成独立纵向切片并声明依赖 | 一票一文件，写到 `.scratch/<feature>/issues/NN-<slug>.md` |
 | `implement` | 单票、小改动，或希望逐票手动推进 | 从 ticket 开始，使用 fresh context；完成前跑 `/code-review` |
-| `implement-spec` | 整份 spec 已拆票，需要按 task graph 并行 frontier | 每票独立 worktree 和 branch，统一合并到 integration branch |
+| `implement-spec` | 整份 spec 已拆票，需要按 task graph 并行 frontier | 每票独立 worktree 和 branch；按 [并行开发流程](parallel-development-workflow.md) 经集成员验收入 `dev` |
 | `tdd` | 有明确 seam，希望先建立失败测试再实现 | 作为 `/implement` 的内部实现方式，不必绕开主线单独使用 |
 | `code-review` | 需要从固定 commit/branch 做 Standards 与 Spec 双轴审查 | 调用时提供 fixed point；缺省起点会要求补充 |
 | `pr` | 需要编写 PR body | 使用 Summary、Evidence、Merge Danger 结构，引用实际验证结果 |
@@ -49,21 +49,21 @@
 
 ## 整 Spec 并行 Runbook
 
-推荐做法是先把 task graph 和前置票做干净，再让无依赖票并行。
+分支、角色、工作树、候选提交、UT/E2E 门禁、凭证、失败回退与晋级规则一律以 [parallel-development-workflow.md](parallel-development-workflow.md) 为准。这里只保留编排顺序：
 
-1. 读 `spec.md`、`README.md` 与全部 ticket，列出 frontend、backend、docs、test 等实际边界，确认每票都是可独立验证的纵向切片。
-2. 建立 integration branch，并确保所有 worker 的 worktree 从它的当前 tip 开始；记录 base SHA。
-3. 只领取 ready frontier。每个实现票使用独立 worktree/branch，不在主工作区共用未提交改动；worker 开始前先确认自己的 worktree 基于 integration tip。
-4. 每票按 `/implement <ticket-path>` 推进，能测试就按 `/tdd` 建立红绿循环；完成后先合并 integration 当前 tip，再在自己的分支跑该票的测试、lint/typecheck 和必要构建。
-5. 实现票通过后由 merger 合入 integration branch，保留提交意图与验证证据；合并后重新计算 frontier，再启动新解锁的票。
-6. 全部票完成后，在 integration branch 上以一个固定起点运行 `/code-review`。Review 发现的问题由一个实现 worker 修复，再重新验证。
-7. 需要 PR 时在 integration branch 运行 `/pr`；最后逐票 resolved，清理临时 worktree，并运行 `/retro` 记录可改进的环境问题。
+1. 读 `spec.md`、`README.md` 与全部 ticket，列出实际仓库与模块边界，清理 task graph 与 `Blocked by`，确认每票都是可独立验证的纵向切片。
+2. 编排者为主仓库和所有受影响插件仓库分别指定集成员；每票在它改动的每个仓库各有一名写者。各仓库按规范准备本地 `dev` 与集成员独占的 `integration-dev` 工作树，记录确认后的主干基线。
+3. 只领取 ready frontier。每票在每个受影响仓库使用独立的工作树与 `dev_<票号>` 分支；写者不共用主工作区的未提交改动，也不直接写 `dev`。
+4. 写者按规范合入最新 `dev` 形成候选提交，自测后写合入申请；集成员对精确候选 SHA 重跑 UT 与 E2E 门禁，通过后用凭证把 `dev` 快进到该候选。失败、冻结、回退与跨仓库顺序按规范执行。
+5. 重新计算 frontier 再启动新解锁的票；票只有在所有受影响仓库均已合入 `dev` 且跨仓库验证通过后才能标为完成。
+6. 全部票完成后，在 `dev` 的固定提交上运行 `/code-review`；review 发现的问题走新的候选提交并重新过门禁，不直接改共享分支。
+7. 晋级主干、`/pr` 与发布由发布负责人显式执行。收尾时清理临时工作树与工作分支、逐票更新状态，并运行 `/retro` 记录环境问题。
 
 并行时共享文件是主要冲突源。ticket graph 中的 A/B 两票若必须修改同一契约、同一 lock 文件或同一术语源，应通过 `Blocked by` 串行；不要靠合并后的手工修补掩盖依赖缺失。
 
 ## `/implement` 还是 `/implement-spec`
 
-单票或小改走 `/implement`：它从 ticket 开始，适合 fresh context，一个 agent 可以完整持有目标、失败信号、改动和 review。整份 spec 的并行 frontier 走 `/implement-spec`：它把 ticket 当 task graph，多个 implementer 各自使用 worktree，最后由 integration branch 和一次全局 code review 收口。
+单票或小改走 `/implement`：它从 ticket 开始，适合 fresh context，一个 agent 可以完整持有目标、失败信号、改动和 review。整份 spec 的并行 frontier 走 `/implement-spec`：它把 ticket 当 task graph，多个写者各自使用 worktree，经集成员验收入 `dev`，最后由 `dev` 上的全局 code review 收口。
 
 选择标准是上下文和协调成本，而不是票数本身。若票之间需要实时共享设计判断，先补依赖或缩小并行面；若每票都能独立验证，且你希望同时利用多个 worker，使用 `/implement-spec`。
 
@@ -80,6 +80,7 @@ $tickets = ".scratch/$feature/issues"
 Test-Path -LiteralPath $spec
 Test-Path -LiteralPath $tickets
 Resolve-Path -LiteralPath 'docs/agents/skill-workflow-runbook.md'
+Resolve-Path -LiteralPath 'docs/agents/parallel-development-workflow.md'
 Resolve-Path -LiteralPath 'docs/design/adr/README.md'
 if (Test-Path -LiteralPath 'GLOSSARY.md') { Resolve-Path -LiteralPath 'GLOSSARY.md' }
 git rev-parse --show-toplevel

@@ -8,6 +8,7 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 插件状态响应VO
@@ -88,10 +89,21 @@ public class PluginStatusVO implements Serializable {
     private String description;
 
     /**
-     * 插件依赖
+     * 插件依赖（依赖 ID 列表）。
+     * <p>
+     * 历史实现用 {@code List.toString()} 直接塞进 String，空依赖会变成字面量 "[]"，
+     * 前端若原样渲染就显示出 "[]"。这里改为真实列表，前端按数组空态处理。
      */
-    @Schema(description = "插件依赖")
-    private String dependencies;
+    @Schema(description = "插件依赖ID列表（无依赖时为空数组）")
+    private List<String> dependencies;
+
+    /**
+     * 插件声明的菜单/入口数量（来自扩展点 {@code getMenus()}）。
+     * <p>
+     * 前端插件卡片用它渲染 "ENTRY POINTS"；未实现扩展点的插件为 0。
+     */
+    @Schema(description = "插件声明的菜单/入口数量")
+    private Integer menuCount;
 
     /**
      * 插件文件路径

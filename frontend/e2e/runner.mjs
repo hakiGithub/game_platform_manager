@@ -7,8 +7,9 @@
 //
 // 重复执行安全：受管模式启动前清掉上次残留的临时库；端口脚本自动避开被占用的前端端口。
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import net from "node:net";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createApi, login } from "./support/api.js";
 import { parseE2eArgs } from "./support/e2e-args.js";
@@ -33,6 +34,8 @@ const BACKEND_ARG_FILE_POINTER = join(
 );
 const FRONTEND_PID_FILE = join(PROJECT_DIR, "frontend", "logs", "frontend.pid");
 const VITE_CACHE_DIR = join(FRONTEND_DIR, "node_modules", ".vite");
+/** WSL 无 JDK 时后端跑在 docker 容器里，清理要按容器名走 */
+let MANAGED_BACKEND_CONTAINER = null;
 
 const {
   attach: ATTACH,
@@ -41,9 +44,9 @@ const {
   playwrightArgs: PLAYWRIGHT_ARGS,
 } = parseE2eArgs(process.argv.slice(2));
 let BASE_URL = e2eEnv.baseUrl;
-const BACKEND_URL = e2eEnv.backendUrl;
+let BACKEND_URL = e2eEnv.backendUrl;
 let FRONTEND_PORT = new URL(BASE_URL).port || "80";
-const BACKEND_PORT = new URL(BACKEND_URL).port || "80";
+let BACKEND_PORT = new URL(BACKEND_URL).port || "80";
 
 const log = (msg) => console.log(`[e2e-runner] ${msg}`);
 const check = (name, ok, actual, remediation) => {
@@ -209,6 +212,23 @@ function listenerPids(port) {
     .filter(Boolean);
 }
 
+// lsof 看不到 docker --network host 的监听（端口在容器 netns 外的同一张表里，
+// 但 lsof 只按进程 fd 归属）；就绪判定与选端口必须用真实 connect 探活。
+async function isPortOpen(port, host = "127.0.0.1") {
+  return new Promise((resolvePort) => {
+    const socket = net.connect({ port: Number(port), host });
+    const done = (open) => {
+      socket.removeAllListeners();
+      socket.destroy();
+      resolvePort(open);
+    };
+    socket.setTimeout(1000);
+    socket.once("connect", () => done(true));
+    socket.once("timeout", () => done(false));
+    socket.once("error", () => done(false));
+  });
+}
+
 function stopManagedProcess(port, expectedCommand, pidFile) {
   if (process.platform === "win32") {
     const candidatePids = new Set(listenerPids(port));
@@ -245,6 +265,12 @@ function stopManagedProcess(port, expectedCommand, pidFile) {
 
 function stopStack() {
   log(`清理：停止后端 ${BACKEND_PORT} 和前端 ${FRONTEND_PORT} 端口进程`);
+  if (MANAGED_BACKEND_CONTAINER) {
+    spawnSync("docker", ["rm", "-f", MANAGED_BACKEND_CONTAINER], {
+      stdio: "ignore",
+    });
+    MANAGED_BACKEND_CONTAINER = null;
+  }
   if (!stopManagedProcess(BACKEND_PORT, /java(?:\.exe)?/i, BACKEND_PID_FILE)) {
     log(`后端端口 ${BACKEND_PORT} 没有可清理的本项目进程`);
   }
@@ -275,6 +301,168 @@ function readManagedFrontendPort() {
   return /^\d+$/.test(port) ? port : null;
 }
 
+// Linux/WSL 原生受管起栈。
+// scripts/start-all.sh 是为「Windows 宿主 + Git Bash」写的：它要 mvn.cmd、cmd.exe、
+// powershell.exe，在纯 WSL 里全都不可用。这里直接跑已构建的 fat jar + vite dev，
+// 语义与受管模式一致（临时 SQLite、随机/空闲端口、跑完清理）。
+function findFatJar() {
+  const targetDir = join(PROJECT_DIR, "backend", "core", "target");
+  if (!existsSync(targetDir)) return null;
+  const jar = readdirSync(targetDir).find((f) => f.endsWith("-exec.jar"));
+  return jar ? join(targetDir, jar) : null;
+}
+
+async function firstFreePort(start = 8080, tries = 40) {
+  for (let port = start; port < start + tries; port += 1) {
+    if (!(await isPortOpen(port))) return port;
+  }
+  return start;
+}
+
+function spawnDetached(cmd, args, options) {
+  const child = spawn(cmd, args, { detached: true, stdio: "ignore", ...options });
+  child.unref();
+  return child;
+}
+
+async function waitForPort(port, label, timeoutMs = 240_000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (await isPortOpen(port)) return;
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  throw new Error(`${label} 端口 ${port} 在 ${timeoutMs / 1000}s 内未监听`);
+}
+
+async function startLinuxStack(dbPath) {
+  const jar = findFatJar();
+  if (!jar) {
+    throw new Error(
+      "未找到 fat jar（backend/core/target/*-exec.jar）；请先 mvn -pl core -am package -DskipTests",
+    );
+  }
+
+  const backendPort = await firstFreePort(8080);
+  const frontendPort = await firstFreePort(backendPort + 1);
+  mkdirSync(dirname(FRONTEND_PORT_FILE), { recursive: true });
+  mkdirSync(dirname(FRONTEND_PID_FILE), { recursive: true });
+
+  startLinuxBackend(jar, dbPath, backendPort);
+  await waitForPort(backendPort, "后端");
+
+  log(`起前端（Vite dev，端口 ${frontendPort}）`);
+  const viteCli = join(FRONTEND_DIR, "node_modules", "vite", "bin", "vite.js");
+  if (!existsSync(viteCli)) {
+    throw new Error(`未找到 Vite CLI: ${viteCli}（先 cd frontend && npm ci）`);
+  }
+  const frontend = spawnDetached(process.execPath, [
+    viteCli,
+    "--port",
+    String(frontendPort),
+    "--strictPort",
+  ], {
+    cwd: FRONTEND_DIR,
+    env: {
+      ...process.env,
+      VITE_PROXY_TARGET: `http://127.0.0.1:${backendPort}`,
+    },
+  });
+  writeFileSync(FRONTEND_PID_FILE, String(frontend.pid));
+  await waitForPort(frontendPort, "前端");
+
+  BACKEND_PORT = String(backendPort);
+  BACKEND_URL = `http://localhost:${backendPort}`;
+  process.env.E2E_BACKEND_URL = BACKEND_URL;
+  writeFileSync(FRONTEND_PORT_FILE, String(frontendPort));
+  log(`栈已起：后端 :${backendPort}，前端 :${frontendPort}，DB=${dbPath}`);
+}
+
+/**
+ * Linux 受管模式的后端：优先本机 java，没有就退回 docker。
+ * WSL 里通常没装 JDK（系统包管理器要 sudo 密码），但 Docker 是齐的；
+ * 容器用 --network host，宿主 localhost:8080 语义与原生起栈一致。
+ */
+function startLinuxBackend(jar, dbPath, backendPort) {
+  const javaBin = process.env.JAVA_HOME
+    ? join(process.env.JAVA_HOME, "bin", "java")
+    : "java";
+  const hasJava =
+    (process.env.JAVA_HOME && existsSync(javaBin)) ||
+    (spawnSync("sh", ["-c", "command -v java"], { encoding: "utf8" }).status === 0);
+
+  if (hasJava) {
+    log(`起后端（本机 java）: ${javaBin} -jar ${jar} --server.port=${backendPort}`);
+    const backend = spawnDetached(javaBin, [
+      "-Xms256m",
+      "-Xmx1024m",
+      `-Dspring.datasource.url=jdbc:sqlite:${dbPath}`,
+      "-jar",
+      jar,
+      `--server.port=${backendPort}`,
+    ], {
+      // game-platform.plugin.plugins-dir 相对工作目录（./plugins），
+      // 必须在 backend/ 下起，否则插件目录为空 —— 插件卡片/子应用用例会全挂。
+      cwd: join(PROJECT_DIR, "backend"),
+    });
+    writeFileSync(BACKEND_PID_FILE, String(backend.pid));
+    return;
+  }
+
+  if (spawnSync("sh", ["-c", "command -v docker"], { encoding: "utf8" }).status !== 0) {
+    throw new Error(
+      "WSL 里既没有 java 也没有 docker，无法起后端；装 JDK17 或 Docker 后重跑",
+    );
+  }
+  const dockerImage = process.env.E2E_BACKEND_IMAGE ?? "eclipse-temurin:17-jre";
+  const name = `gpm-e2e-managed-backend`;
+  spawnSync("docker", ["rm", "-f", name], { stdio: "ignore" });
+  const dbDir = dirname(dbPath);
+  const dbFile = basename(dbPath);
+  log(
+    `起后端（docker ${dockerImage}，--network host）: 端口 ${backendPort}，DB=${dbPath}`,
+  );
+  const r = spawnSync(
+    "docker",
+    [
+      "run",
+      "-d",
+      "--rm",
+      "--name",
+      name,
+      "--network",
+      "host",
+      "-v",
+      `${jar}:/app/app.jar:ro`,
+      "-w",
+      "/app",
+      "-v",
+      `${dbDir}:/data`,
+      "-v",
+      `${join(PROJECT_DIR, "backend", "plugins")}:/app/plugins:ro`,
+      "-v",
+      "/var/run/docker.sock:/var/run/docker.sock",
+      "-e",
+      "GAME_PLATFORM_DOCKER_HOST=unix:///var/run/docker.sock",
+      dockerImage,
+      "java",
+      "-Xms256m",
+      "-Xmx1024m",
+      `-Dspring.datasource.url=jdbc:sqlite:/data/${dbFile}`,
+      "-jar",
+      "/app/app.jar",
+      `--server.port=${backendPort}`,
+    ],
+    { encoding: "utf8" },
+  );
+  if (r.status !== 0) {
+    throw new Error(
+      `docker run 后端失败: ${(r.stderr || r.stdout || "").trim()}\n  remediation: 确认镜像 ${dockerImage} 存在（可 E2E_BACKEND_IMAGE 覆盖）`,
+    );
+  }
+  MANAGED_BACKEND_CONTAINER = name;
+  writeFileSync(BACKEND_PID_FILE, "");
+}
+
 function optimizeViteDependencies() {
   const viteCli = join(FRONTEND_DIR, "node_modules", "vite", "bin", "vite.js");
   if (!existsSync(viteCli)) {
@@ -289,7 +477,7 @@ function optimizeViteDependencies() {
   }
 }
 
-function startStack() {
+async function startStack() {
   // 受管模式自行选端口；不要杀 3000 上的 WSL 转发或其他应用。
   stopManagedProcess(BACKEND_PORT, /java(?:\.exe)?/i, BACKEND_PID_FILE);
   clearTmp();
@@ -352,21 +540,7 @@ function startStack() {
       );
     }
   } else {
-    const args = [
-      "scripts/start-all.sh",
-      "--db",
-      dbPath,
-      "--port",
-      "0",
-    ];
-    if (skipCompile) args.push("--skip-compile");
-    log(`起栈: bash ${args.join(" ")}`);
-    const r = run("bash", args);
-    if (r.status !== 0) {
-      throw new Error(
-        `start-all.sh 退出码 ${r.status}，详见 logs/backend.log / logs/frontend.log`,
-      );
-    }
+    await startLinuxStack(dbPath);
   }
 
   const actualFrontendPort = readManagedFrontendPort();
@@ -616,7 +790,7 @@ async function main() {
     await waitForBackendLogin(BACKEND_URL);
     await waitForHttp(`${BASE_URL}/`, "前端");
   } else {
-    startStack();
+    await startStack();
     await waitForBackendLogin(BACKEND_URL);
     await waitForHttp(`${BASE_URL}/`, "前端");
   }

@@ -153,7 +153,9 @@ test.describe.serial("主机纳管", () => {
     await injectSession(page);
     await page.goto("/resources/hosts/list");
     const row = page.locator(".el-table__row", { hasText: HOST_NAME });
-    await row.getByRole("button", { name: "删除" }).click();
+    // 删除入口已收进行内「更多」下拉（host/index.vue handleHostCommand -> delete）
+    await row.getByRole("button", { name: "更多" }).click();
+    await page.getByRole("menuitem", { name: "删除主机" }).click();
 
     const dialog = page.getByRole("dialog");
     await expect(dialog).toContainText(`确定要删除主机「${HOST_NAME}」吗？`);

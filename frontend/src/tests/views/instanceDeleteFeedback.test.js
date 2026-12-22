@@ -27,6 +27,7 @@ vi.mock("@/api/host", () => ({
 
 vi.mock("vue-router", () => ({
   useRouter: () => ({ push: vi.fn() }),
+  useRoute: () => ({ query: {} }),
 }));
 
 vi.mock("element-plus", async (importOriginal) => ({

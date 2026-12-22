@@ -3,6 +3,7 @@ import { flushPromises, mount } from "@vue/test-utils";
 import ElementPlus from "element-plus";
 import * as ElementPlusIconsVue from "@element-plus/icons-vue";
 import { nextTick } from "vue";
+import { createPinia } from "pinia";
 import DeployView from "@/views/instance/deploy.vue";
 
 const api = vi.hoisted(() => ({
@@ -71,7 +72,7 @@ const games = [
 function mountView() {
   return mount(DeployView, {
     global: {
-      plugins: [ElementPlus],
+      plugins: [ElementPlus, createPinia()],
       components: iconComponents,
       stubs: { DeployProgress: true },
     },

@@ -44,7 +44,7 @@ test.describe.serial("容器认领", () => {
     const lanIp = getWslLanIp();
     if (!lanIp) {
       throw new Error(
-        "[CHECK][FAIL] 无法获取 WSL eth0 IP; remediation: 确认 wsl.exe 可执行并能访问默认发行版",
+        "[CHECK][FAIL] 无法获取 WSL eth0 IP; remediation: 确认在 WSL 内或 Windows 侧（wsl.exe 可用）运行，或把 E2E_TEST_HOST_ADDRESS 设为 WSL eth0 IP",
       );
     }
     const steam302 = inspectSteam302HostState({ address: lanIp });

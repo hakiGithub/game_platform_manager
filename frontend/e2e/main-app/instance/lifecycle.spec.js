@@ -34,6 +34,7 @@ const INSTANCE_NAME = "e2e-l4d2-01";
 test.describe.serial("实例生命周期（l4d2 Docker 演练腿）", () => {
   let api = null;
   let hostId = null;
+  let hostName = null;
   let instanceId = null;
   let createdHost = false;
 
@@ -57,8 +58,11 @@ test.describe.serial("实例生命周期（l4d2 Docker 演练腿）", () => {
     });
     hostId = ensured.hostId;
     createdHost = ensured.created;
+    // 平台对 IP 唯一：该 IP 已有别的名字的主机时 ensureHostByIp 会复用，
+    // 向导里必须按真实名字点卡片，否则 .host-card 找不到。
+    hostName = ensured.host?.name ?? HOST_NAME;
     console.log(
-      `[CHECK][${createdHost ? "PASS" : "INFO"}] 生命周期主机${createdHost ? "已创建" : "复用既有记录"}: id=${hostId}, ip=${e2eEnv.testHost.address}`,
+      `[CHECK][${createdHost ? "PASS" : "INFO"}] 生命周期主机${createdHost ? "已创建" : "复用既有记录"}: id=${hostId}, name=${hostName}, ip=${e2eEnv.testHost.address}`,
     );
     // 触发一次真实连接测试：部署向导只列在线主机（status=1），API 直造的主机默认离线
     const tested = await api.post(`/api/hosts/${hostId}/test`);
@@ -101,7 +105,7 @@ test.describe.serial("实例生命周期（l4d2 Docker 演练腿）", () => {
     await injectAndGoto(page, "/services/instances/deploy");
 
     // 步骤1：选择主机
-    await page.locator(".host-card", { hasText: HOST_NAME }).click();
+    await page.locator(".host-card", { hasText: hostName }).click();
     await page.getByRole("button", { name: "下一步" }).click();
 
     // 步骤2：搜索并选择游戏 l4d2，部署方式 Docker（el-radio-button；精确匹配避免选中 Docker Compose）

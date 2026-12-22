@@ -17,6 +17,8 @@ import org.springframework.stereotype.Component;
 
 import java.time.Duration;
 import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -33,6 +35,9 @@ public class DockerAdapter extends AbstractDeployAdapter {
 
     // 默认超时时间
     private static final int DEFAULT_TIMEOUT = 300;
+
+    /** 环境变量值里的占位符：${someConfigKey}，取自部署配置顶层 */
+    private static final Pattern ENV_PLACEHOLDER = Pattern.compile("\\$\\{([A-Za-z0-9_.]+)}");
 
     @Override
     public DeployType getDeployType() {
@@ -721,18 +726,39 @@ public class DockerAdapter extends AbstractDeployAdapter {
     }
 
     /**
-     * 获取环境变量列表
+     * 获取环境变量列表。
+     *
+     * <p>值里支持 {@code ${key}} 引用部署配置中的同名键，让游戏元数据能声明
+     * "该值由用户在部署向导里填"而不是写死。例如 laoyutang/l4d2-pure 的
+     * {@code L4D2_RCON_PASSWORD: "${rconPassword}"} 会取到实例的
+     * {@code configInfo.rconPassword}。</p>
+     *
+     * <p>解析不到的占位符保留原样（便于暴露元数据笔误），不做静默清空。</p>
      */
     @SuppressWarnings("unchecked")
     private Map<String, String> getEnvironmentVars(Map<String, Object> config) {
         Object env = config.get("environment");
-        if (env instanceof Map) {
-            Map<String, Object> envMap = (Map<String, Object>) env;
-            Map<String, String> result = new HashMap<>();
-            envMap.forEach((k, v) -> result.put(k, v != null ? v.toString() : ""));
-            return result;
+        if (!(env instanceof Map)) {
+            return new HashMap<>();
         }
-        return new HashMap<>();
+        Map<String, Object> envMap = (Map<String, Object>) env;
+        Map<String, String> result = new HashMap<>();
+        envMap.forEach((k, v) -> result.put(k, resolveEnvValue(v == null ? "" : v.toString(), config)));
+        return result;
+    }
+
+    /** 把 {@code ${...}} 占位符替换为部署配置中的同名值；找不到则保留原样 */
+    private String resolveEnvValue(String raw, Map<String, Object> config) {
+        Matcher matcher = ENV_PLACEHOLDER.matcher(raw);
+        StringBuilder sb = new StringBuilder();
+        while (matcher.find()) {
+            String key = matcher.group(1);
+            Object value = config.get(key);
+            String replacement = value != null ? String.valueOf(value) : matcher.group(0);
+            matcher.appendReplacement(sb, Matcher.quoteReplacement(replacement));
+        }
+        matcher.appendTail(sb);
+        return sb.toString();
     }
 
     /**

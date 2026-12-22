@@ -586,4 +586,43 @@ class GameMetadataScannerTest {
         verify(gameMetadataMapper, never()).insert(any(GameMetadata.class));
         verify(gameMetadataMapper, never()).updateById(any(GameMetadata.class));
     }
+
+    @Test
+    @DisplayName("Docker 部署配置的键名必须与 DockerAdapter 读取的一致")
+    void testDockerDeployConfigKeyNamesMatchAdapter() {
+        String yamlContent = """
+            game:
+              code: keycheck-game
+              name: Key Check
+              docker:
+                image: laoyutang/l4d2-pure
+                tag: latest
+                workingDir: /l4d2
+                env:
+                  L4D2_RCON_PASSWORD: "${rconPassword}"
+                  L4D2_TICK: "100"
+                ports:
+                  - "27015:27015/tcp"
+            """;
+
+        GameYamlConfig config = gameMetadataScanner.parseYamlString(yamlContent);
+        Map<String, Object> deployConfig = gameMetadataScanner.buildDeployConfig(config);
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> docker = (Map<String, Object>) deployConfig.get("docker");
+        assertNotNull(docker, "部署配置缺少 docker 段");
+
+        // DockerAdapter.getEnvironmentVars 只认 environment；发成 env 会让 yml 里的
+        // 环境变量全部静默丢失（曾导致 rcon 密码/端口等从未注入容器）。
+        Object environment = docker.get("environment");
+        assertNotNull(environment, "docker 段必须发布 environment 键（不是 env）");
+        assertNull(docker.get("env"), "不应再发布 env 键");
+        @SuppressWarnings("unchecked")
+        Map<String, String> envMap = (Map<String, String>) environment;
+        assertEquals("${rconPassword}", envMap.get("L4D2_RCON_PASSWORD"));
+
+        // workingDir 决定 InstanceFileService/地图列表的相对路径基准，
+        // 漏发会让适配器回退 /home/steam（换了镜像后所有相对路径读不到文件）。
+        assertEquals("/l4d2", docker.get("workingDir"));
+    }
 }

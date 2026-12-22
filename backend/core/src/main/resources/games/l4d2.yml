@@ -27,26 +27,27 @@ game:
     steamcmd: "required"
 
   # Docker部署配置
+  # 镜像 laoyutang/l4d2-pure：开箱即带完整服务端（无需 SteamCMD 首次安装），
+  # 用 L4D2_* 环境变量控制 tick/端口/VAC/RCON，启动脚本 /start.sh 把
+  # rcon_password 等写进 /l4d2/left4dead2/cfg/server.cfg 后 exec srcds_run。
+  # 注意：原先的 cm2network/left4dead2 上游已删库（Docker Hub 返回
+  # pull access denied / repository does not exist），不能再作为默认镜像。
   docker:
-    image: cm2network/left4dead2
+    image: laoyutang/l4d2-pure
     tag: latest
-    # 容器内服务端根目录（InstanceFileService/地图列表的相对路径基准）
-    workingDir: /home/steam/l4d2-dedicated
+    # 容器内服务端根目录（InstanceFileService/地图列表的相对路径基准）。
+    # 该镜像的服务端在 /l4d2，游戏资源相对路径为 left4dead2/addons、left4dead2/cfg。
+    workingDir: /l4d2
     env:
-      SRCDS_TOKEN: ""
-      SRCDS_RCONPW: "rconpassword"
-      SRCDS_PW: ""
-      SRCDS_PORT: "27015"
-      SRCDS_TV_PORT: "27020"
-      SRCDS_NET_PUBLIC_ADDRESS: "0"
-      SRCDS_IP: "0"
-      SRCDS_MAXPLAYERS: "8"
-      SRCDS_TICKRATE: "30"
-      SRCDS_HOSTNAME: "Left 4 Dead 2 Server"
-      SRCDS_WORKSHOP: ""
+      L4D2_TICK: "100"
+      L4D2_VAC: "false"
+      L4D2_PORT: "27015"
+      # ${rconPassword} 由部署向导填写的 configInfo.rconPassword 替换
+      # （DockerAdapter.getEnvironmentVars 支持占位符解析）；
+      # 镜像启动脚本会把它写进 /l4d2/left4dead2/cfg/server.cfg。
+      L4D2_RCON_PASSWORD: "${rconPassword}"
     volumes:
-      - /home/steam/l4d2-dedicated
-      - /home/steam/l4d2-dedicated/addons
+      - /l4d2/left4dead2
     ports:
       - "27015:27015/tcp"
       - "27015:27015/udp"

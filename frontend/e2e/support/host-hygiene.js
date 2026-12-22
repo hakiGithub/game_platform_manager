@@ -34,11 +34,15 @@ function result(checks, extra = {}) {
   };
 }
 
-function execWsl(args, timeoutMs = 30_000) {
+// 用例既可能在 Windows 宿主（用 wsl.exe 进牺牲发行版），也可能直接跑在 WSL 内部。
+// 后者没有 wsl.exe，等价语义就是「在本机执行」：`wsl.exe -e X ...` → `X ...`。
+const IS_WINDOWS = process.platform === "win32";
+
+function runLocal(file, args, timeoutMs) {
   try {
     return {
       ok: true,
-      stdout: execFileSync("wsl.exe", args, {
+      stdout: execFileSync(file, args, {
         encoding: "utf8",
         timeout: timeoutMs,
         stdio: ["ignore", "pipe", "pipe"],
@@ -52,6 +56,17 @@ function execWsl(args, timeoutMs = 30_000) {
       stderr: String(error.stderr ?? error.message ?? "").trim(),
     };
   }
+}
+
+function execWsl(args, timeoutMs = 30_000) {
+  if (!IS_WINDOWS) {
+    const [flag, ...rest] = args;
+    // 只处理 `-e <cmd> ...` 形态；其他形态交给 windows 分支报错即可
+    if (flag === "-e" && rest.length > 0) {
+      return runLocal(rest[0], rest.slice(1), timeoutMs);
+    }
+  }
+  return runLocal("wsl.exe", args, timeoutMs);
 }
 
 export function execWslBash(command, timeoutMs = 30_000) {
@@ -114,9 +129,28 @@ export function cleanupStaleE2EContainers() {
   return false;
 }
 
+/**
+ * 牺牲主机当前可达地址。
+ * - 本机就是 WSL（Linux 下跑用例）：直接读 eth0，不依赖 wsl.exe；
+ * - Windows 宿主：走 `wsl.exe -e bash` 读默认发行版；
+ * - 读不到时退回 E2E_TEST_HOST_ADDRESS（要求是 IP 形式），worker 非默认发行版时也能跑。
+ */
 export function getWslLanIp() {
-  const out = wslBash("hostname -I | awk '{print $1}'");
-  return out.ok && /^\d+\.\d+\.\d+\.\d+$/.test(out.stdout) ? out.stdout : null;
+  let ip = null;
+  if (process.platform !== "win32") {
+    const out = execFileSync("bash", ["-lc", "hostname -I | awk '{print $1}'"], {
+      encoding: "utf8",
+      timeout: 15_000,
+      stdio: ["ignore", "pipe", "pipe"],
+    }).trim();
+    ip = /^\d+\.\d+\.\d+\.\d+$/.test(out) ? out : null;
+  } else {
+    const out = wslBash("hostname -I | awk '{print $1}'");
+    ip = out.ok && /^\d+\.\d+\.\d+\.\d+$/.test(out.stdout) ? out.stdout : null;
+  }
+  if (ip) return ip;
+  const fallback = String(e2eEnv.testHost.address ?? "");
+  return /^\d+\.\d+\.\d+\.\d+$/.test(fallback) ? fallback : null;
 }
 
 /**

@@ -54,11 +54,14 @@ test.describe.serial("dst / sdtd 演练腿", () => {
   let createdHost = false;
 
   test.beforeAll(async () => {
+    // 建主机 + SSH 探测 + 切容器共享（停/启 Steam302 写 hosts）单条就要 1-2 分钟，
+    // 默认 30s 钩子预算不够。
+    test.setTimeout(5 * 60_000);
     cleanupStaleE2EContainers();
     const lanIp = getWslLanIp();
     if (!lanIp) {
       throw new Error(
-        "[CHECK][FAIL] 无法获取 WSL eth0 IP；remediation: 确认 wsl.exe 可执行并能访问默认 WSL 发行版",
+        "[CHECK][FAIL] 无法获取 WSL eth0 IP；remediation: 确认在 WSL 内或 Windows 侧（wsl.exe 可用）运行，或把 E2E_TEST_HOST_ADDRESS 设为 WSL eth0 IP",
       );
     }
     console.log(
@@ -111,11 +114,22 @@ test.describe.serial("dst / sdtd 演练腿", () => {
         ).slice(0, 300)}; remediation: 检查 Steam302 flag 写入权限与 Caddyfile 是否含启用域名`,
       );
     }
-    const verified = inspectSteam302HostState({
-      address: lanIp,
-      expectLan: true,
-      expectedLanIp: lanIp,
-    });
+    // 开启共享 = 停 Steam302 → 写 #S302-LAN → 重启容器，实测 30-60s 才落定；
+    // 立刻断言必然读到旧的 local 态，这里用 poll 等状态收敛。
+    let verified = null;
+    await expect
+      .poll(
+        async () => {
+          verified = inspectSteam302HostState({
+            address: lanIp,
+            expectLan: true,
+            expectedLanIp: lanIp,
+          });
+          return verified.ok;
+        },
+        { timeout: 120_000, intervals: [2_000, 4_000] },
+      )
+      .toBe(true);
     if (!verified.ok) {
       throw new Error(
         `[CHECK][FAIL] 容器共享加速状态与 hosts 不一致: ${verified.reason}; remediation: 检查 Steam302 是否被 Auto_Modify_Hosts 重新覆盖为 127.0.0.1，确认 #S302-LAN 指向 ${lanIp}`,
@@ -124,6 +138,8 @@ test.describe.serial("dst / sdtd 演练腿", () => {
   });
 
   test.afterAll(async () => {
+    // 恢复 containerShare 同样要重启 Steam302，30s 不够。
+    test.setTimeout(3 * 60_000);
     if (!api) return;
     // 残留实例兜底清理
     const res = await api.get("/api/instances?size=50").catch(() => null);

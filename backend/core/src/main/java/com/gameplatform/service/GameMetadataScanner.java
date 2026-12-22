@@ -377,9 +377,14 @@ public class GameMetadataScanner {
     }
 
     /**
-     * 构建部署配置
+     * 构建部署配置。
+     *
+     * <p>可见性放开到包内是为了让单测能直接锁住"元数据键名 ↔ 适配器读取键名"的契约：
+     * 这里曾把 docker 环境变量发成 {@code env}，而 {@code DockerAdapter} 只读
+     * {@code environment}，导致所有 yml 里声明的环境变量静默失效。</p>
      */
-    private Map<String, Object> buildDeployConfig(GameYamlConfig config) {
+    @com.google.common.annotations.VisibleForTesting
+    Map<String, Object> buildDeployConfig(GameYamlConfig config) {
         Map<String, Object> deployConfig = new HashMap<>();
         GameYamlConfig.GameInfo gameInfo = config.getGame();
 
@@ -397,7 +402,13 @@ public class GameMetadataScanner {
 
             dockerConfig.put("image", docker.getImage());
             dockerConfig.put("tag", docker.getTag());
-            dockerConfig.put("env", docker.getEnv());
+            // workingDir：容器内服务端根目录，InstanceFileService/地图列表的相对路径基准。
+            // 漏发此键会让适配器回退默认值 /home/steam（cm2network 镜像的约定），
+            // 换用别的镜像（如 laoyutang/l4d2-pure 在 /l4d2）后所有相对路径都读不到文件。
+            dockerConfig.put("workingDir", docker.getWorkingDir());
+            // 注意键名是 environment：DockerAdapter.getEnvironmentVars 只认这个键，
+            // 写成 env 会让元数据里声明的环境变量（rcon 密码/端口/tick 等）全部静默丢失。
+            dockerConfig.put("environment", docker.getEnv());
             dockerConfig.put("volumes", docker.getVolumes());
             dockerConfig.put("ports", docker.getPorts());
             dockerConfig.put("restartPolicy", docker.getRestartPolicy());

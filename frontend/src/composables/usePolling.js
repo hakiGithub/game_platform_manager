@@ -17,12 +17,12 @@
  * @param {() => boolean} [options.enabled]      门控，默认恒真
  * @param {boolean}  [options.immediate]         启动时是否立即拉一次，默认 false
  * @param {(err: unknown) => void} [options.onError] 单次失败回调，默认 console.warn
- * @returns {{ refresh: () => Promise<void>, isPolling: import('vue').ComputedRef<boolean> }}
+ * @returns {{ refresh: () => Promise<void>, restart: (nextIntervalMs?: number) => void, isPolling: import('vue').ComputedRef<boolean> }}
  */
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 
 export function usePolling(fetcher, options = {}) {
-  const {
+  let {
     intervalMs,
     enabled = () => true,
     immediate = false,
@@ -109,10 +109,27 @@ export function usePolling(fetcher, options = {}) {
     await run(false);
   }
 
+  /**
+   * 换节拍：按新间隔重新起表。
+   *
+   * usePolling 在构造时就把 intervalMs 读进闭包，之后改外部值不会生效。
+   * 因此需要「用户可改刷新档位」的场景必须重建轮询器 —— 这里不重建组件，
+   * 只是清掉旧定时器并按新间隔重排，保持「至多一个在途」与 enabled 真值源不变。
+   *
+   * @param {number} [nextIntervalMs] 新间隔；省略则沿用构造时传入的间隔
+   */
+  function restart(nextIntervalMs) {
+    if (disposed) return;
+    if (typeof nextIntervalMs === "number" && nextIntervalMs > 0) {
+      intervalMs = nextIntervalMs;
+    }
+    startTimer();
+  }
+
   onBeforeUnmount(() => {
     disposed = true;
     stopTimer();
   });
 
-  return { refresh, isPolling: computed(() => active.value) };
+  return { refresh, restart, isPolling: computed(() => active.value) };
 }

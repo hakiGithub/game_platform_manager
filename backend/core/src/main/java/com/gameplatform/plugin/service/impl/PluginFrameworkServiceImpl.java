@@ -11,6 +11,7 @@ import com.gameplatform.plugin.vo.PluginStatusVO;
 import com.gameplatform.schedule.ScheduleManagementService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.pf4j.PluginDependency;
 import org.pf4j.PluginState;
 import org.pf4j.PluginWrapper;
 import org.pf4j.PluginManager;
@@ -336,6 +337,7 @@ public class PluginFrameworkServiceImpl implements PluginFrameworkService {
         String provider = plugin.getDescriptor().getProvider();
         String pluginName = description;
         String gameCode = null;
+        int menuCount = 0;
         try {
             PluginManifestVO manifest = buildManifestFromExtension(plugin.getPluginId());
             if (manifest != null) {
@@ -348,6 +350,10 @@ public class PluginFrameworkServiceImpl implements PluginFrameworkService {
                 // gameCode 必须由扩展点声明，插件 ID 推不出可靠值：
                 // plugin-dnf-tw → dnf-tw，而实例的 game_code 是 dnf_tw
                 gameCode = manifest.getGameCode();
+                // 入口数量即插件声明的菜单数量（ADR-0001：菜单清单由 getMenus() 提供）
+                if (manifest.getFrontend() != null && manifest.getFrontend().getMenus() != null) {
+                    menuCount = manifest.getFrontend().getMenus().size();
+                }
             }
         } catch (Exception ignore) {
             // 回退到 descriptor 值
@@ -362,7 +368,10 @@ public class PluginFrameworkServiceImpl implements PluginFrameworkService {
                 .running(state == PluginState.STARTED)
                 .provider(provider)
                 .description(description)
-                .dependencies(plugin.getDescriptor().getDependencies().toString())
+                .dependencies(plugin.getDescriptor().getDependencies().stream()
+                        .map(PluginDependency::getPluginId)
+                        .toList())
+                .menuCount(menuCount)
                 .pluginPath(plugin.getPluginPath().toString())
                 .build();
     }

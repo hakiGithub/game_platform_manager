@@ -107,6 +107,37 @@ e2e/
 「页面 / 用例 / 前置 / 步骤 / 通过标准」。
 首次运行前：`npm install` + `npx playwright install chromium`。
 
+## 在 WSL / Linux 里直接跑（受管模式）
+
+`npm run e2e` 在 Linux 上走**原生起栈**，不再调用 `scripts/start-all.sh`
+（那个脚本依赖 `mvn.cmd` / `cmd.exe` / `powershell.exe`，只有 Windows + Git Bash 才有）：
+
+1. 后端：优先本机 `java -jar backend/core/target/*-exec.jar`；没有 JDK 时自动退回
+   `docker run --network host eclipse-temurin:17-jre`（可用 `E2E_BACKEND_IMAGE` 换镜像）。
+   插件目录自动挂到 `/app/plugins`，否则插件卡片/子应用用例会全挂。
+2. 前端：`node node_modules/vite/bin/vite.js`，端口自动避让，`VITE_PROXY_TARGET` 指向后端。
+3. 就绪判定用真实 TCP connect（`docker --network host` 的监听 `lsof` 看不到）。
+4. 退出时按 PID 文件停进程；后端跑在容器里则 `docker rm -f`。
+
+前置（WSL）：
+
+```bash
+npx playwright install chromium
+docker images | grep -E "eclipse-temurin" || docker pull eclipse-temurin:17-jre
+```
+
+主机相关用例直接读本机 eth0（`getWslLanIp()` 在 Linux 下不依赖 `wsl.exe`），
+`E2E_TEST_HOST_ADDRESS` 写 `127.0.0.1` 即可。
+
+**用例需要的本地镜像**（外网受限时先手动拉，否则会卡在部署阶段）：
+
+| 镜像 | 用途 |
+|------|------|
+| `alpine:3.20` | 容器认领 fixture |
+| `gameservermanagers/gameserver:dst` / `:sdtd` | dst / sdtd 演练腿 |
+| `gameservermanagers/gameserver:l4d2` | l4d2 插件子应用腿 |
+| `cm2network/left4dead2` | 实例生命周期（docker 部署） |
+
 ## 容器化执行（WSL + Docker，隔离环境首选）
 
 被测前后端全部跑在 Docker 容器里，Playwright 跑在 WSL 宿主。与 Windows 受管模式等价，
