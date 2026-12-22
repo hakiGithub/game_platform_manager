@@ -5,22 +5,22 @@
 ```xml
 <dependency>
     <groupId>io.github.hakigithub</groupId>
-    <artifactId>game-platform-plugin</artifactId>
+    <artifactId>gpm-plugin</artifactId>
     <version>1.0.0</version>
     <scope>provided</scope>
 </dependency>
 ```
 
-`game-platform-plugin` 已传递包含 `game-platform-api`，通常只需声明上面这一个依赖。所有 SDK 依赖都应在插件 POM 中标记为 `provided`（宿主运行时提供），不要打进插件 JAR。
+`gpm-plugin` 已传递包含 `gpm-api`，通常只需声明上面这一个依赖。所有 SDK 依赖都应在插件 POM 中标记为 `provided`（宿主运行时提供），不要打进插件 JAR。
 
 ## 模块
 
 | 模块 | 路径 | 发布的 artifact |
 |---|---|---|
-| SDK 父 POM / 发布聚合 | `backend/sdk/pom.xml` | `io.github.hakigithub:game-platform-sdk-parent:1.0.0` |
-| 共享契约 | `backend/api` | `io.github.hakigithub:game-platform-api:1.0.0` |
-| 扩展点与宿主 SPI | `backend/plugin` | `io.github.hakigithub:game-platform-plugin:1.0.0` |
-| 版本对齐 BOM | `backend/sdk-bom` | `io.github.hakigithub:game-platform-sdk-bom:1.0.0` |
+| SDK 父 POM / 发布聚合 | `backend/sdk/pom.xml` | `io.github.hakigithub:gpm-sdk-parent:1.0.0` |
+| 共享契约 | `backend/api` | `io.github.hakigithub:gpm-api:1.0.0` |
+| 扩展点与宿主 SPI | `backend/plugin` | `io.github.hakigithub:gpm-plugin:1.0.0` |
+| 版本对齐 BOM | `backend/sdk-bom` | `io.github.hakigithub:gpm-sdk-bom:1.0.0` |
 
 使用 BOM（多模块插件项目推荐）：
 
@@ -29,7 +29,7 @@
     <dependencies>
         <dependency>
             <groupId>io.github.hakigithub</groupId>
-            <artifactId>game-platform-sdk-bom</artifactId>
+            <artifactId>gpm-sdk-bom</artifactId>
             <version>1.0.0</version>
             <type>pom</type>
             <scope>import</scope>
@@ -40,9 +40,9 @@
 
 ## 依赖边界
 
-- `game-platform-api` 只携带 DTO/VO 与校验、Swagger 注解；已移除未使用的 Jackson 运行依赖。
-- `game-platform-plugin` 将 PF4J、Spring Web、Lombok 标为 `provided`，避免插件错误打包宿主框架。
-- SDK 使用独立父 POM，不再继承主应用 `game-platform-parent` 的 Spring Boot/全量依赖管理。
+- `gpm-api` 只携带 DTO/VO 与校验、Swagger 注解；已移除未使用的 Jackson 运行依赖。
+- `gpm-plugin` 将 PF4J、Spring Web、Lombok 标为 `provided`，避免插件错误打包宿主框架。
+- SDK 使用独立父 POM，不再继承主应用 `gpm-parent` 的 Spring Boot/全量依赖管理。
 - SDK 强制 UTF-8、Java 17、保留参数名（`-parameters`），发布 `-sources.jar` 与 `-javadoc.jar`。
 
 ## 主平台内构建
@@ -89,4 +89,4 @@ mvn -B -f backend/sdk/pom.xml -Prelease clean deploy `
 
 可选指定签名密钥：`-Dgpg.keyname=<KEY_ID>`。切勿把 token、私钥或口令写入仓库。
 
-发布后可在 [Maven Central Search](https://search.maven.org/search?q=g:io.github.hakigithub) 或 `https://repo1.maven.org/maven2/io/github/hakigithub/game-platform-plugin/1.0.0/` 检查。
+发布后可在 [Maven Central Search](https://search.maven.org/search?q=g:io.github.hakigithub) 或 `https://repo1.maven.org/maven2/io/github/hakigithub/gpm-plugin/1.0.0/` 检查。

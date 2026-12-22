@@ -127,7 +127,7 @@ ExtensionStoreException (扩展资源存储基类)
 
 插件应放在平台仓库之外的独立仓库，用 `examples/plugin-mygame/pom.xml` 或 `../plugin-l4d2/pom.xml` 那样的**独立 pom**构建。这条路有四个坑：
 
-1. **SDK 依赖解析**：优先从 Maven Central 解析 `io.github.hakigithub:game-platform-plugin:1.0.0`（`provided`，传递包含 `game-platform-api`）；离线或版本尚未发布时，在主仓库执行 `mvn -f backend/sdk/pom.xml install -DskipTests` 安装到本地仓库（注意 settings.xml 可能配置了非默认 localRepository，如 `D:\dev\maven_repo`）。旧坐标 `com.gameplatform:game-platform-*:1.0.0-SNAPSHOT` 已废弃。
+1. **SDK 依赖解析**：优先从 Maven Central 解析 `io.github.hakigithub:gpm-plugin:1.0.0`（`provided`，传递包含 `gpm-api`）；离线或版本尚未发布时，在主仓库执行 `mvn -f backend/sdk/pom.xml install -DskipTests` 安装到本地仓库（注意 settings.xml 可能配置了非默认 localRepository，如 `D:\dev\maven_repo`）。旧坐标 `com.gameplatform:game-platform-*:1.0.0-SNAPSHOT` 与旧 artifactId `io.github.hakigithub:game-platform-*:1.0.0` 均已废弃。
 2. **必须显式开 `-parameters`**（`<parameters>true</parameters>`）。根因：插件子容器注入宿主服务（如 `InstanceQueryService`）时存在两个候选 bean——子容器注册的 `instanceQueryService` 单例与主容器的 `instanceQueryServiceImpl`——Spring 依赖**构造参数名与 bean 名匹配**（`instanceQueryService`）消歧；Spring 6.1（Boot 3.2）移除了字节码 LVT 参数名回退，只有 `-parameters` 编译出的 `MethodParameters` 可用。平台仓库内的插件经 `spring-boot-starter-parent` 默认开启，独立 pom 无 parent 必须自带。缺失症状：子容器创建抛 `UnsatisfiedDependencyException: expected single matching bean but found 2`。
 3. **lombok 需自带**：SDK 不向消费者的编译路径传递 Lombok，独立 pom 要自己声明 `provided` lombok。
 4. **改 pom/编译配置后必须 `clean package`**：maven-compiler-plugin 按源文件时间戳增量编译，只改 pom 不会重编译，旧 class 直接打进 jar（症状：明明加了 `-parameters` 仍报二义性，`javap -v` 查 class 无 `MethodParameters` 属性）。

@@ -71,9 +71,9 @@
 
 | 模块 | artifactId | 职责 |
 |------|-----------|------|
-| api | `game-platform-api` | 公共 DTO、请求/响应对象 |
-| plugin | `game-platform-plugin` | 扩展点接口、VO、常量、异常、工具接口 |
-| core | `game-platform-core` | 框架实现：插件管理、Spring集成、控制器、生命周期 |
+| api | `gpm-api` | 公共 DTO、请求/响应对象 |
+| plugin | `gpm-plugin` | 扩展点接口、VO、常量、异常、工具接口 |
+| core | `gpm-core` | 框架实现：插件管理、Spring集成、控制器、生命周期 |
 | plugin-l4d2 | `plugin-l4d2` | L4D2 参考插件实现 |
 
 ---

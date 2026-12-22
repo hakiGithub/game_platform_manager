@@ -9,7 +9,7 @@
 
 ```
 plugin-mygame/
-├── pom.xml                     # 依赖宿主 game-platform-plugin / game-platform-api（provided scope）
+├── pom.xml                     # 依赖宿主 gpm-plugin / gpm-api（provided scope）
 ├── src/main/
 │   ├── resources/plugin.properties
 │   └── java/.../               # MyGamePlugin / MyGameExtension / extension/ / controller/

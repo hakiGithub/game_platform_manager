@@ -4,8 +4,8 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>com.gameplatform.plugin</groupId>
-    <artifactId>plugin-template</artifactId>
+    <groupId>io.github.hakigithub</groupId>
+    <artifactId>gpm-plugin-template</artifactId>
     <version>1.0.0</version>
     <packaging>jar</packaging>
     <name>Plugin Template</name>
@@ -41,7 +41,7 @@
     <dependencies>
         <dependency>
             <groupId>io.github.hakigithub</groupId>
-            <artifactId>game-platform-plugin</artifactId>
+            <artifactId>gpm-plugin</artifactId>
             <version>1.0.0</version>
             <scope>provided</scope>
         </dependency>

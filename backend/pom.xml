@@ -12,15 +12,15 @@
         <relativePath/>
     </parent>
 
-    <groupId>com.gameplatform</groupId>
-    <artifactId>game-platform-parent</artifactId>
+    <groupId>io.github.hakigithub</groupId>
+    <artifactId>gpm-parent</artifactId>
     <version>1.0.0-SNAPSHOT</version>
     <packaging>pom</packaging>
     <name>Game Platform Parent</name>
     <description>游戏服务器统一管理平台 - 父项目</description>
 
     <modules>
-        <!-- SDK reactor: api + plugin + sdk-bom, owned by game-platform-sdk-parent. -->
+        <!-- SDK reactor: api + plugin + sdk-bom, owned by gpm-sdk-parent. -->
         <module>sdk</module>
         <module>core</module>
     </modules>
@@ -52,17 +52,17 @@
         <dependencies>
             <dependency>
                 <groupId>io.github.hakigithub</groupId>
-                <artifactId>game-platform-api</artifactId>
+                <artifactId>gpm-api</artifactId>
                 <version>${sdk.version}</version>
             </dependency>
             <dependency>
                 <groupId>io.github.hakigithub</groupId>
-                <artifactId>game-platform-plugin</artifactId>
+                <artifactId>gpm-plugin</artifactId>
                 <version>${sdk.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.gameplatform</groupId>
-                <artifactId>game-platform-core</artifactId>
+                <artifactId>gpm-core</artifactId>
                 <version>${project.version}</version>
             </dependency>
 

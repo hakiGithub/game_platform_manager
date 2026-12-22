@@ -1,6 +1,6 @@
 # 版本与维护约定 / Changelog
 
-> 对齐主应用: `backend/` @ 2026-10-19
+> 对齐主应用: `backend/` @ 2026-12-21
 > 关联 ADR: ADR-0001 插件菜单归属与 getMenus() 扩展点、ADR-0006 补丁安装决策树、ADR-0007 插件前端 Night Operations token 隔离、ADR-0009 平台侧能力需求、ADR-0011 定时任务管理、ADR-0014 插件开发文档三副本分工、ADR-0016 RCON 能力上提、ADR-0017 实例信息 Provider 扩展点、ADR-0024 云盘宿主能力、ADR-0026 工具容器宿主能力（全文见平台仓库 `docs/design/adr/`）
 
 ## 1. 破坏性 / 高影响变更速查
@@ -9,6 +9,8 @@
 
 | 平台版本 | 变更 | 详见 |
 |---|---|---|
+| 3.16.0 | Maven artifactId 统一加 `gpm-` 前缀：`gpm-api` / `gpm-plugin` / `gpm-sdk-bom` / `gpm-sdk-parent` / `gpm-parent` / `gpm-core` / `gpm-plugin-template`，`groupId` 统一为 `io.github.hakigithub`；插件 POM 必须同步改用新 artifactId，否则解析不到 SDK | [getting-started.md](getting-started.md) §2、[gotchas.md](gotchas.md) §15 |
+| 3.15.0 | `CloudDriveService` 能力面扩张：文件整理 `mkdir`/`rename`/`move`/`remove`、只读分享预览 `previewShare`、带规则/选择范围的 `transfer(..., CloudTransferOptions, timeout)`；新增移动云盘 139 Provider 与 OpenList 聚合同步账号 | [host-services.md](host-services.md) §9、[sdk-reference.md](sdk-reference.md) |
 | 3.13.0 | `HostToolingService` 恢复游戏中立：移除 VPK 专属 API，新增 `runToolScript` 与 `plugin.tooling.scripts` 显式脚本登记；VPK 脚本和解析类型回到 L4D2 插件 | [host-services.md](host-services.md) §10、[sdk-reference.md](sdk-reference.md) |
 | 3.12.0 | 新增 `CloudDriveService` 宿主服务（ADR-0024/0025，云盘列目录/直链/下载/同步转存）；新增 `HostToolingService` 宿主服务（ADR-0026/0027，主机侧解压/实例文件 SHA-256/VPK 分析） | [host-services.md](host-services.md) §9-10、[sdk-reference.md](sdk-reference.md) |
 | 3.10.0 | 新增 `RconService` 宿主服务（ADR-0016，插件不再自建 RCON 连接）；新增 `InstanceInfoProvider` 扩展点 + `InstanceDynamicInfo`（ADR-0017，玩家数插件化实时查询）；`InstanceFileService` / `FileAccessService` 上传/下载新增 `FileTransferProgressCallback` 进度回调（无回调旧签名保留为 default 方法，源兼容） | [host-services.md](host-services.md) §9、[extension-and-menus.md](extension-and-menus.md) §10 |
@@ -41,6 +43,8 @@
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
+| 3.16.0 | 2026-12-23 | Maven 坐标整理：全部模块 artifactId 加 `gpm-` 前缀（`game-platform-api` → `gpm-api`、`game-platform-plugin` → `gpm-plugin`、`game-platform-sdk-bom` → `gpm-sdk-bom`、`game-platform-sdk-parent` → `gpm-sdk-parent`、`game-platform-parent` → `gpm-parent`、`game-platform-core` → `gpm-core`、`plugin-template` → `gpm-plugin-template`）；`groupId` 统一为 `io.github.hakigithub`（原 `com.gameplatform` / `com.gameplatform.plugin` 一并并入）。旧 artifactId 从未发布到 Central，无存量消费者 |
+| 3.15.0 | 2026-12-21 | 云盘宿主能力对齐 clp-sdk 更新（ADR-0024）：`CloudDriveService` 新增文件整理 `mkdir` / `rename` / `move` / `remove`、只读分享预览 `previewShare`（`CloudShareItem` / `CloudSharePreview`，显式上限与完整性标记）、带规则/选择的 `transfer(..., CloudTransferOptions, timeout)`（`rulePattern`/`ruleReplace` 正则过滤重命名、`includePaths`/`includeDirectories`/`maxFiles`/`maxBytes` 转存选择）；所有调用仍自动携带插件 ID 审计，能力缺失抛 `BusinessException`。同时新增移动云盘 139 Provider（`yun139`，含子目录起始目录），OpenList 聚合实例管理与存储同步仅管理员通过 `/api/cloud/aggregators` / 云盘账号页「OpenList 聚合」使用，聚合同步账号在账号页以只读来源标识展示；SDK 仅提供原语，定时同步与任务编排归宿主/插件 |
 | 3.14.0 | 2026-12-20 | SDK 发布与插件仓库拆分：`plugin-l4d2` 迁至独立仓库 `hakiGithub/plugin-l4d2`；SDK 以 `io.github.hakigithub:game-platform-sdk-parent:1.0.0` 独立发布 `game-platform-api` / `game-platform-plugin` / `game-platform-sdk-bom` 1.0.0（移除未使用 Jackson，PF4J/Spring/Lombok 为 provided，Central Portal + GPG 签名）；SDK 加固 `PluginContextHolder` / `TaskPayload` / `ListOptions.Builder`；旧 `com.gameplatform:game-platform-*:1.0.0-SNAPSHOT` 坐标废弃 |
 | 3.12.0 | 2026-10-19 | 插件宿主能力新增两组 API：① `CloudDriveService`（ADR-0024/0025）提供多云盘 `list` / `link` / `download` / `transfer`；账号按主应用管理的 `accountName` 寻址，路径为账号挂载内相对路径，直链必须连同 `headers` 使用，同步转存阻塞到终态并抛业务异常。② `HostToolingService`（ADR-0026/0027）提供语义化主机工具能力：`extractArchive` 主机侧解压（原生工具优先、`platform-tools` 兜底）、`fileDigest` 计算实例文件 SHA-256、`analyzeVpk` 分析 VPK 战役与章节；配套 `VpkAnalyzeResult` / `VpkInvalidException`。两类服务均自动携带插件 ID 写审计日志，插件不获得裸容器执行权。同步校正了文档中的 `InstanceQueryService`、`InstanceFileService`、`SshTunnelService`、`FileTransferProgressCallback`、`TaskService`、`ScheduleService` 等签名 |
 | 3.10.0 | 2026-09-07 | 插件 API 面三项扩展（均已实施）：① `RconService` 宿主服务（ADR-0016）：RCON 传输层上提为主应用宿主能力（`com.gameplatform.rcon` 归 core），SDK 暴露 `RconService`，插件按 instanceId 执行命令，端点解析（标准键 `configInfo.rconPort` 缺省 27015 / `rconPassword`）、连接池、认证全部宿主负责，密码不可由插件指定；每次执行自动携带调用方插件 ID 写统一审计日志；仅传输能力，命令语义（status 解析、kick/ban 等）插件自理。含 `testConnection(instanceId)` 连通性测试。② `InstanceInfoProvider` 扩展点（ADR-0017）：插件以 `@Component` 实现（子容器扫描注册，非 PF4J ExtensionPoint），按实例提供 `InstanceDynamicInfo`（playerCount / maxPlayerCount 类型化字段 + extras 开放扩展袋透传到实例详情 VO）；未实现自动降级（RUNNING 用库中存量值，非 RUNNING 为 0）；并发调度、15s TTL 缓存、列表场景 3s 整体查询预算均由主应用负责，返回 null 表示本次不可知（降级不落库）。前端玩家数上限优先展示 Provider 实时值。③ 文件传输进度：`InstanceFileService` / `FileAccessService` 的 `uploadLocalFile` / `downloadFile` 新增 `FileTransferProgressCallback` 重载（onStart/onProgress/onComplete/onError；同步回调勿做耗时操作；频率不保证但 onComplete/onError 各至多一次；回调抛异常即中止传输可作取消；totalBytes 未知为 -1；Docker 类部署进度仅覆盖 SFTP 段，docker cp 段无反馈）；全链路流式不载入内存；无回调旧签名保留为 default 方法。另：游戏元数据归一化——l4d2 compose 变量统一用标准键 `rconPassword`，端点解析只认标准键，插件自定义变量名不再被识别 |

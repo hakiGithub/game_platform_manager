@@ -124,9 +124,9 @@ D:\program\ai\
 
 | 模块 | 职责 |
 |------|------|
-| api | SDK API 契约（`io.github.hakigithub:game-platform-api:1.0.0`），供 core 与插件共享 |
+| api | SDK API 契约（`io.github.hakigithub:gpm-api:1.0.0`），供 core 与插件共享 |
 | core | 主应用：控制器、服务实现、数据库访问、WebSocket、Docker/SSH 交互 |
-| plugin | 插件 SDK（`io.github.hakigithub:game-platform-plugin:1.0.0`）：扩展点、宿主能力 SPI、任务 API |
+| plugin | 插件 SDK（`io.github.hakigithub:gpm-plugin:1.0.0`）：扩展点、宿主能力 SPI、任务 API |
 | sdk / sdk-bom | SDK 的独立 Maven 发布父 POM 与版本对齐 BOM（不继承平台 Spring Boot 父 POM） |
 
 ### 外部插件仓库（不在本仓库内，见 [docs/plugins.md](docs/plugins.md)）
@@ -398,6 +398,8 @@ Issue 以本地 Markdown 文件形式存放在 `.scratch/<feature-slug>/`（一�
 ### Skill workflow
 
 需要选择 skill、从想法走到 spec/tickets，或并行执行已拆分的票时，读取 `docs/agents/skill-workflow-runbook.md`。
+
+多个 agent 并行开发时，分支、角色、UT/E2E 门禁、凭证与晋级规则以 `docs/agents/parallel-development-workflow.md` 为唯一规范源；在插件仓库工作前，由派工说明附上该规范路径。
 
 ---
 

@@ -6,12 +6,12 @@
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
-        <groupId>com.gameplatform</groupId>
-        <artifactId>game-platform-parent</artifactId>
+        <groupId>io.github.hakigithub</groupId>
+        <artifactId>gpm-parent</artifactId>
         <version>1.0.0-SNAPSHOT</version>
     </parent>
 
-    <artifactId>game-platform-core</artifactId>
+    <artifactId>gpm-core</artifactId>
     <packaging>jar</packaging>
     <name>Game Platform Core</name>
     <description>游戏服务器统一管理平台 - 核心业务模块</description>
@@ -19,11 +19,11 @@
     <dependencies>
         <dependency>
             <groupId>io.github.hakigithub</groupId>
-            <artifactId>game-platform-api</artifactId>
+            <artifactId>gpm-api</artifactId>
         </dependency>
         <dependency>
             <groupId>io.github.hakigithub</groupId>
-            <artifactId>game-platform-plugin</artifactId>
+            <artifactId>gpm-plugin</artifactId>
         </dependency>
         <dependency>
             <groupId>com.google.guava</groupId>
@@ -201,7 +201,9 @@
         </dependency>
 
         <!-- 云盘宿主能力（ADR-0024）：clp-sdk 随源码分发，前置安装
-             cd cloud_list_platform && mvn -pl clp-sdk -am install -->
+             cd cloud_list_platform && mvn -DskipTests install
+             clp-sdk 传递带入 baidu/quark/openlist（及 openlist 传递 cloud189）；
+             aliyun/xunlei/yun139 为按需显式追加的 Provider，随主应用 parentFirst classpath 共享 -->
         <dependency>
             <groupId>com.haki.clouddrive</groupId>
             <artifactId>clp-sdk</artifactId>
@@ -220,6 +222,11 @@
         <dependency>
             <groupId>com.haki.clouddrive</groupId>
             <artifactId>clp-provider-xunlei</artifactId>
+            <version>0.1.0</version>
+        </dependency>
+        <dependency>
+            <groupId>com.haki.clouddrive</groupId>
+            <artifactId>clp-provider-yun139</artifactId>
             <version>0.1.0</version>
         </dependency>
         <dependency>

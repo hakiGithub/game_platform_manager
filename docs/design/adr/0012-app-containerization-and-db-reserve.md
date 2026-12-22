@@ -11,7 +11,7 @@
 现状事实：
 
 - 后端**仅支持 SQLite**：父 pom 只引入 `org.xerial:sqlite-jdbc`，`db/schema.sql` 为 SQLite 方言，`DatabaseInitializer` 按 SQLite 语义执行初始化与迁移。
-- 后端已有可执行 fat jar（`game-platform-core-*-exec.jar`，`-exec` 分类器）。
+- 后端已有可执行 fat jar（`gpm-core-*-exec.jar`，`-exec` 分类器）。
 - 运行时相对 `backend/` 的目录：`data/`（数据库）、`plugins/`（插件）、`backups/`、`storage/`、`temp/`、`games/`（外部元数据）、`logs/`。
 - 前端产物为 `frontend/dist`，开发态由 Vite proxy 将 `/api` 透传、`/ws` 重写为 `/api/ws` 转发到 8080。
 - docker-java 客户端默认 `game-platform.docker.host: unix:///var/run/docker.sock`（管理被纳管的游戏服务器容器）。

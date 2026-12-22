@@ -113,7 +113,7 @@ agent_created: true
 
 ### 第 1 层：最小后端插件（→ `references/getting_started.md`）
 
-1. 建 Maven 模块 `plugin-{gameCode}`，依赖 `game-platform-plugin`（`provided` scope）。
+1. 建 Maven 模块 `plugin-{gameCode}`，依赖 `gpm-plugin`（`provided` scope）。
 2. 写 `plugin.properties`（必填 `plugin.id`/`plugin.class`/`plugin.version`，可选 `plugin.gameCode`/`plugin.basePackage`）。
 3. 写 `{GameCode}Plugin extends Plugin`（PF4J 入口，仅生命周期日志）。
 4. 写 `@Extension {GameCode}Extension implements GameEnhancementExtension`，实现 `getGameCode`/`getGameName`/`getVersion`/`getDescription`/`getBasePackage`。
@@ -184,7 +184,7 @@ agent_created: true
 
 | 文件 | 演示能力 |
 |---|---|
-| `examples/plugin-mygame/pom.xml` | Maven 依赖宿主 `game-platform-plugin` / `game-platform-api`（provided scope），PF4J Manifest 写入 |
+| `examples/plugin-mygame/pom.xml` | Maven 依赖宿主 `gpm-plugin` / `gpm-api`（provided scope），PF4J Manifest 写入 |
 | `examples/plugin-mygame/src/main/resources/plugin.properties` | PF4J 必填项（plugin.id/class/version）+ gameCode/basePackage |
 | `examples/plugin-mygame/src/main/java/.../MyGamePlugin.java` | PF4J 入口（生命周期日志） |
 | `examples/plugin-mygame/src/main/java/.../MyGameExtension.java` | `GameEnhancementExtension` 实现 + `getMenus()` 菜单声明（ADR-0001） + `getManifest()` 自描述 |

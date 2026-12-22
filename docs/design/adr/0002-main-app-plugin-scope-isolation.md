@@ -46,7 +46,7 @@ plugin:
 
 ### 违反的原则
 
-[AGENTS.md 约定](../../../AGENTS.md) 明确："plugin-l4d2 模块禁止直接依赖 game-platform-core 模块"。但上述越界是**反向耦合**——主应用 `core` 模块代插件托管配置和 schema，导致：
+[AGENTS.md 约定](../../../AGENTS.md) 明确："plugin-l4d2 模块禁止直接依赖 gpm-core 模块"。但上述越界是**反向耦合**——主应用 `core` 模块代插件托管配置和 schema，导致：
 
 - 主应用感知了具体插件（`plugin.l4d2` 前缀、`l4d2_*` 表前缀）
 - 插件卸载后，主应用残留无效配置和空表

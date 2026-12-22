@@ -17,7 +17,7 @@
 - 与 [L4D2Extension#getManifest](../../backend/plugin-l4d2/plugin-l4d2-core/src/main/java/com/gameplatform/plugin/l4d2/L4D2Extension.java#L75-L97) 中的 `frontend.menus` 重复声明：插件给了 17 项，主应用只放出 10 项，且互相不一致（插件有 `游玩时长 / 管理员 / 版本信息 / 插件管理 / 预设场景 / 下载管理`，主应用全丢）
 - 插件注释自承："requireInstance 字段由 `PluginFrameworkServiceImpl.buildDefaultMenus()` 设置，此处仅作为元数据透传" —— 即插件自己的清单被主应用覆盖
 
-这违反了 [AGENTS.md 约定](../../AGENTS.md)：插件模块禁止直接依赖 game-platform-core，主应用也不应反向耦合具体插件业务。
+这违反了 [AGENTS.md 约定](../../AGENTS.md)：插件模块禁止直接依赖 gpm-core，主应用也不应反向耦合具体插件业务。
 
 ## 决策（Decision）
 
@@ -120,4 +120,4 @@
 - [PluginFrameworkServiceImpl#buildDefaultMenus](../../backend/core/src/main/java/com/gameplatform/plugin/service/impl/PluginFrameworkServiceImpl.java#L369-L425)（被删除）
 - [L4D2Extension#getManifest](../../backend/plugin-l4d2/plugin-l4d2-core/src/main/java/com/gameplatform/plugin/l4d2/L4D2Extension.java#L43-L100)（features 与 frontend.menus 字段被删除，菜单迁移到 getMenus()）
 - [GameEnhancementExtension](../../backend/plugin/src/main/java/com/gameplatform/plugin/extension/GameEnhancementExtension.java)（新增 getMenus() default 方法）
-- [AGENTS.md 关键工程约定](../../AGENTS.md)：plugin-l4d2 模块禁止直接依赖 game-platform-core
+- [AGENTS.md 关键工程约定](../../AGENTS.md)：plugin-l4d2 模块禁止直接依赖 gpm-core

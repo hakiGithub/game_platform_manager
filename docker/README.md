@@ -6,7 +6,7 @@
 
 | 文件 | 说明 |
 |------|------|
-| `Dockerfile.backend` | 后端镜像，产物为 `game-platform-core-*-exec.jar` fat jar |
+| `Dockerfile.backend` | 后端镜像，产物为 `gpm-core-*-exec.jar` fat jar |
 | `Dockerfile.frontend` | 前端镜像，构建 `frontend/dist` 后由 nginx 托管 |
 | `nginx.conf` | 前端反代规则（`/api` 透传、`/ws` → `/api/ws`，含 WebSocket 升级） |
 | `docker-compose.yml` | 基础部署（SQLite），前后端两服务 |

@@ -1,0 +1,224 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="AutoImportSettings">
+    <option name="autoReloadType" value="SELECTIVE" />
+  </component>
+  <component name="ChangeListManager">
+    <list default="true" id="8f92b5eb-1164-4df8-9fdc-324faba85743" name="Changes" comment="">
+      <change beforePath="$PROJECT_DIR$/../.trae/skills/gameplatform-plugin-dev/SKILL.md" beforeDir="false" afterPath="$PROJECT_DIR$/../.trae/skills/gameplatform-plugin-dev/SKILL.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../.trae/skills/gameplatform-plugin-dev/references/changelog.md" beforeDir="false" afterPath="$PROJECT_DIR$/../.trae/skills/gameplatform-plugin-dev/references/changelog.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../.trae/skills/gameplatform-plugin-dev/references/checklist.md" beforeDir="false" afterPath="$PROJECT_DIR$/../.trae/skills/gameplatform-plugin-dev/references/checklist.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../.trae/skills/gameplatform-plugin-dev/references/host-services.md" beforeDir="false" afterPath="$PROJECT_DIR$/../.trae/skills/gameplatform-plugin-dev/references/host-services.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../.trae/skills/gameplatform-plugin-dev/references/sdk-reference.md" beforeDir="false" afterPath="$PROJECT_DIR$/../.trae/skills/gameplatform-plugin-dev/references/sdk-reference.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/core/src/main/java/com/gameplatform/plugin/service/InstanceFileServiceImpl.java" beforeDir="false" afterPath="$PROJECT_DIR$/core/src/main/java/com/gameplatform/plugin/service/InstanceFileServiceImpl.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/core/src/test/java/com/gameplatform/plugin/service/InstanceFileServiceImplTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/core/src/test/java/com/gameplatform/plugin/service/InstanceFileServiceImplTest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/plugin-l4d2/frontend/src/api/index.ts" beforeDir="false" afterPath="$PROJECT_DIR$/plugin-l4d2/frontend/src/api/index.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/plugin-l4d2/frontend/src/components/plugins/BuiltinMarketTab.vue" beforeDir="false" afterPath="$PROJECT_DIR$/plugin-l4d2/frontend/src/components/plugins/BuiltinMarketTab.vue" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/plugin-l4d2/plugin-l4d2-core/src/main/java/com/gameplatform/plugin/l4d2/controller/PluginManageController.java" beforeDir="false" afterPath="$PROJECT_DIR$/plugin-l4d2/plugin-l4d2-core/src/main/java/com/gameplatform/plugin/l4d2/controller/PluginManageController.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/plugin-l4d2/plugin-l4d2-core/src/main/java/com/gameplatform/plugin/l4d2/service/BuiltinPluginInstaller.java" beforeDir="false" afterPath="$PROJECT_DIR$/plugin-l4d2/plugin-l4d2-core/src/main/java/com/gameplatform/plugin/l4d2/service/BuiltinPluginInstaller.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/plugin-l4d2/plugin-l4d2-core/src/main/java/com/gameplatform/plugin/l4d2/service/EnabledPluginsService.java" beforeDir="false" afterPath="$PROJECT_DIR$/plugin-l4d2/plugin-l4d2-core/src/main/java/com/gameplatform/plugin/l4d2/service/EnabledPluginsService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/plugin-l4d2/plugin-l4d2-core/src/main/java/com/gameplatform/plugin/l4d2/service/PluginInstallService.java" beforeDir="false" afterPath="$PROJECT_DIR$/plugin-l4d2/plugin-l4d2-core/src/main/java/com/gameplatform/plugin/l4d2/service/PluginInstallService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/plugin-l4d2/plugin-l4d2-core/src/main/java/com/gameplatform/plugin/l4d2/task/BuiltinPluginInstallTaskHandler.java" beforeDir="false" afterPath="$PROJECT_DIR$/plugin-l4d2/plugin-l4d2-core/src/main/java/com/gameplatform/plugin/l4d2/task/BuiltinPluginInstallTaskHandler.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/plugin-l4d2/plugin-l4d2-core/src/test/java/com/gameplatform/plugin/l4d2/controller/PluginManageControllerTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/plugin-l4d2/plugin-l4d2-core/src/test/java/com/gameplatform/plugin/l4d2/controller/PluginManageControllerTest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/plugin-l4d2/plugin-l4d2-core/src/test/java/com/gameplatform/plugin/l4d2/service/BuiltinPluginInstallerTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/plugin-l4d2/plugin-l4d2-core/src/test/java/com/gameplatform/plugin/l4d2/service/BuiltinPluginInstallerTest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/plugin-l4d2/plugin-l4d2-core/src/test/java/com/gameplatform/plugin/l4d2/service/EnabledPluginsServiceTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/plugin-l4d2/plugin-l4d2-core/src/test/java/com/gameplatform/plugin/l4d2/service/EnabledPluginsServiceTest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/plugin-l4d2/plugin-l4d2-core/src/test/java/com/gameplatform/plugin/l4d2/service/PluginInstallServiceEnableTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/plugin-l4d2/plugin-l4d2-core/src/test/java/com/gameplatform/plugin/l4d2/service/PluginInstallServiceEnableTest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/plugin-l4d2/plugin-l4d2-core/src/test/java/com/gameplatform/plugin/l4d2/task/BuiltinPluginInstallTaskHandlerTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/plugin-l4d2/plugin-l4d2-core/src/test/java/com/gameplatform/plugin/l4d2/task/BuiltinPluginInstallTaskHandlerTest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../docs/plugin-development/CHANGELOG.md" beforeDir="false" afterPath="$PROJECT_DIR$/../docs/plugin-development/CHANGELOG.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../docs/plugin-development/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/../docs/plugin-development/README.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../docs/plugin-development/reference/exceptions.md" beforeDir="false" afterPath="$PROJECT_DIR$/../docs/plugin-development/reference/exceptions.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../docs/plugin-development/reference/host-services.md" beforeDir="false" afterPath="$PROJECT_DIR$/../docs/plugin-development/reference/host-services.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/../docs/plugin-development/reference/sdk-reference.md" beforeDir="false" afterPath="$PROJECT_DIR$/../docs/plugin-development/reference/sdk-reference.md" afterDir="false" />
+    </list>
+    <option name="SHOW_DIALOG" value="false" />
+    <option name="HIGHLIGHT_CONFLICTS" value="true" />
+    <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
+    <option name="LAST_RESOLUTION" value="IGNORE" />
+  </component>
+  <component name="Git.Settings">
+    <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$/.." />
+  </component>
+  <component name="MavenImportPreferences">
+    <option name="generalSettings">
+      <MavenGeneralSettings>
+        <option name="customMavenHome" value="D:\dev\maven\apache-maven-3.9.11" />
+        <option name="mavenHomeTypeForPersistence" value="CUSTOM" />
+        <option name="userSettingsFile" value="D:\dev\maven\apache-maven-3.9.11\conf\settings.xml" />
+      </MavenGeneralSettings>
+    </option>
+  </component>
+  <component name="ProjectColorInfo">{
+  &quot;customColor&quot;: &quot;&quot;,
+  &quot;associatedIndex&quot;: 7
+}</component>
+  <component name="ProjectId" id="3HdhzwS7POotT3HX51ihMBFFaRj" />
+  <component name="ProjectViewState">
+    <option name="hideEmptyMiddlePackages" value="true" />
+    <option name="showLibraryContents" value="true" />
+  </component>
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.git.unshallow": "true",
+    "git-widget-placeholder": "main",
+    "kotlin-language-version-configured": "true",
+    "node.js.detected.package.eslint": "true",
+    "node.js.detected.package.tslint": "true",
+    "node.js.selected.package.eslint": "(autodetect)",
+    "node.js.selected.package.tslint": "(autodetect)",
+    "nodejs_package_manager_path": "npm",
+    "settings.editor.selected.configurable": "MavenSettings",
+    "vue.rearranger.settings.migration": "true"
+  }
+}]]></component>
+  <component name="RunManager">
+    <configuration name="GamePlatformApplication" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot" nameIsGenerated="true">
+      <option name="FRAME_DEACTIVATION_UPDATE_POLICY" value="UpdateClassesAndResources" />
+        <module name="gpm-core" />
+      <option name="SPRING_BOOT_MAIN_CLASS" value="com.gameplatform.GamePlatformApplication" />
+      <method v="2">
+        <option name="Make" enabled="true" />
+      </method>
+    </configuration>
+  </component>
+  <component name="SharedIndexes">
+    <attachedChunks>
+      <set>
+        <option value="bundled-jdk-9823dce3aa75-a94e463ab2e7-intellij.indexing.shared.core-IU-243.26053.27" />
+        <option value="bundled-js-predefined-d6986cc7102b-1632447f56bf-JavaScript-IU-243.26053.27" />
+      </set>
+    </attachedChunks>
+  </component>
+  <component name="SpellCheckerSettings" RuntimeDictionaries="0" Folders="0" CustomDictionaries="0" DefaultDictionary="application-level" UseSingleDictionary="true" transferred="true" />
+  <component name="TaskManager">
+    <task active="true" id="Default" summary="Default task">
+      <changelist id="8f92b5eb-1164-4df8-9fdc-324faba85743" name="Changes" comment="" />
+      <created>1786204120406</created>
+      <option name="number" value="Default" />
+      <option name="presentableId" value="Default" />
+      <updated>1786204120406</updated>
+      <workItem from="1786204121827" duration="36000" />
+      <workItem from="1786631637575" duration="7127000" />
+      <workItem from="1786727358846" duration="1665000" />
+      <workItem from="1786813772733" duration="2222000" />
+      <workItem from="1786862811577" duration="5765000" />
+      <workItem from="1787059300162" duration="1028000" />
+      <workItem from="1787069922392" duration="114000" />
+      <workItem from="1787070043664" duration="2621000" />
+      <workItem from="1787242514649" duration="792000" />
+      <workItem from="1787327557283" duration="752000" />
+      <workItem from="1788179237053" duration="1286000" />
+      <workItem from="1788602198319" duration="5788000" />
+      <workItem from="1788701091263" duration="192000" />
+      <workItem from="1788713445559" duration="827000" />
+      <workItem from="1789141167259" duration="45000" />
+      <workItem from="1791997855003" duration="1494000" />
+      <workItem from="1792313926318" duration="910000" />
+      <workItem from="1792319203054" duration="19000" />
+      <workItem from="1792350899340" duration="1484000" />
+    </task>
+    <servers />
+  </component>
+  <component name="TypeScriptGeneratedFilesManager">
+    <option name="version" value="3" />
+  </component>
+  <component name="Vcs.Log.Tabs.Properties">
+    <option name="OPEN_GENERIC_TABS">
+      <map>
+        <entry key="5f9ddb52-1ae8-4077-bd8d-76882f4fdb22" value="TOOL_WINDOW" />
+        <entry key="f54c9ce6-031c-4131-981e-df0feb49401b" value="TOOL_WINDOW" />
+        <entry key="8b2c08c6-9935-4cfe-b5ba-597264f4e70d" value="TOOL_WINDOW" />
+        <entry key="bec59410-2b3d-4b3b-8e32-f2c3bf0b98d6" value="TOOL_WINDOW" />
+      </map>
+    </option>
+    <option name="TAB_STATES">
+      <map>
+        <entry key="5f9ddb52-1ae8-4077-bd8d-76882f4fdb22">
+          <value>
+            <State />
+          </value>
+        </entry>
+        <entry key="8b2c08c6-9935-4cfe-b5ba-597264f4e70d">
+          <value>
+            <State>
+              <option name="FILTERS">
+                <map>
+                  <entry key="branch">
+                    <value>
+                      <list>
+                        <option value="HEAD" />
+                      </list>
+                    </value>
+                  </entry>
+                  <entry key="structure">
+                    <value>
+                      <list>
+                        <option value="dir:D:/program/ai/game_platform_manger/backend/plugin/src/main/java/com/gameplatform/plugin" />
+                      </list>
+                    </value>
+                  </entry>
+                </map>
+              </option>
+              <option name="SHOW_ONLY_AFFECTED_CHANGES" value="true" />
+            </State>
+          </value>
+        </entry>
+        <entry key="MAIN">
+          <value>
+            <State />
+          </value>
+        </entry>
+        <entry key="bec59410-2b3d-4b3b-8e32-f2c3bf0b98d6">
+          <value>
+            <State>
+              <option name="FILTERS">
+                <map>
+                  <entry key="branch">
+                    <value>
+                      <list>
+                        <option value="HEAD" />
+                      </list>
+                    </value>
+                  </entry>
+                  <entry key="structure">
+                    <value>
+                      <list>
+                        <option value="dir:D:/program/ai/game_platform_manger/backend" />
+                      </list>
+                    </value>
+                  </entry>
+                </map>
+              </option>
+              <option name="SHOW_ONLY_AFFECTED_CHANGES" value="true" />
+            </State>
+          </value>
+        </entry>
+        <entry key="f54c9ce6-031c-4131-981e-df0feb49401b">
+          <value>
+            <State>
+              <option name="FILTERS">
+                <map>
+                  <entry key="branch">
+                    <value>
+                      <list>
+                        <option value="HEAD" />
+                      </list>
+                    </value>
+                  </entry>
+                  <entry key="structure">
+                    <value>
+                      <list>
+                        <option value="dir:D:/program/ai/game_platform_manger/backend" />
+                      </list>
+                    </value>
+                  </entry>
+                </map>
+              </option>
+              <option name="SHOW_ONLY_AFFECTED_CHANGES" value="true" />
+            </State>
+          </value>
+        </entry>
+      </map>
+    </option>
+  </component>
+</project>

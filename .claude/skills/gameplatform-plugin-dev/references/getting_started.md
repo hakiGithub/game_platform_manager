@@ -134,8 +134,8 @@ public class MyGamePlugin extends Plugin {
 ```xml
 <project>
     <parent>
-        <groupId>com.gameplatform</groupId>
-        <artifactId>game-platform-parent</artifactId>
+        <groupId>io.github.hakigithub</groupId>
+        <artifactId>gpm-parent</artifactId>
         <version>1.0.0</version>
     </parent>
     <artifactId>plugin-mygame</artifactId>
@@ -143,8 +143,8 @@ public class MyGamePlugin extends Plugin {
     <dependencies>
         <!-- 插件 API 模块（provided scope） -->
         <dependency>
-            <groupId>com.gameplatform</groupId>
-            <artifactId>game-platform-plugin</artifactId>
+            <groupId>io.github.hakigithub</groupId>
+            <artifactId>gpm-plugin</artifactId>
             <version>${project.version}</version>
             <scope>provided</scope>
         </dependency>

@@ -7,12 +7,12 @@
 
     <parent>
         <groupId>io.github.hakigithub</groupId>
-        <artifactId>game-platform-sdk-parent</artifactId>
+        <artifactId>gpm-sdk-parent</artifactId>
         <version>1.0.0</version>
         <relativePath>../sdk/pom.xml</relativePath>
     </parent>
 
-    <artifactId>game-platform-api</artifactId>
+    <artifactId>gpm-api</artifactId>
     <packaging>jar</packaging>
     <name>GamePlatform Plugin API</name>
     <description>Shared host/plugin DTOs, views and API contracts for GamePlatform plugins.</description>

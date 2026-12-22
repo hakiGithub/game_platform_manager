@@ -5,7 +5,7 @@
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>io.github.hakigithub</groupId>
-    <artifactId>game-platform-sdk-parent</artifactId>
+    <artifactId>gpm-sdk-parent</artifactId>
     <version>1.0.0</version>
     <packaging>pom</packaging>
 
@@ -65,12 +65,12 @@
         <dependencies>
             <dependency>
                 <groupId>io.github.hakigithub</groupId>
-                <artifactId>game-platform-api</artifactId>
+                <artifactId>gpm-api</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
                 <groupId>io.github.hakigithub</groupId>
-                <artifactId>game-platform-plugin</artifactId>
+                <artifactId>gpm-plugin</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

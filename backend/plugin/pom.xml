@@ -7,12 +7,12 @@
 
     <parent>
         <groupId>io.github.hakigithub</groupId>
-        <artifactId>game-platform-sdk-parent</artifactId>
+        <artifactId>gpm-sdk-parent</artifactId>
         <version>1.0.0</version>
         <relativePath>../sdk/pom.xml</relativePath>
     </parent>
 
-    <artifactId>game-platform-plugin</artifactId>
+    <artifactId>gpm-plugin</artifactId>
     <packaging>jar</packaging>
     <name>GamePlatform Plugin SDK</name>
     <description>Extension points, host service SPIs, task APIs and runtime contracts for GamePlatform plugins.</description>
@@ -21,7 +21,7 @@
         <!-- API contracts are transitively available from the SDK artifact. -->
         <dependency>
             <groupId>io.github.hakigithub</groupId>
-            <artifactId>game-platform-api</artifactId>
+            <artifactId>gpm-api</artifactId>
         </dependency>
 
         <!-- PF4J is supplied by the host at runtime; keep it out of consumer dependency graphs. -->

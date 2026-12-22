@@ -133,10 +133,10 @@ public class MyGamePlugin extends Plugin {
     <artifactId>plugin-mygame</artifactId>
     <packaging>jar</packaging>
     <dependencies>
-        <!-- GamePlatform Plugin SDK（Maven Central，provided scope；传递包含 game-platform-api） -->
+        <!-- GamePlatform Plugin SDK（Maven Central，provided scope；传递包含 gpm-api） -->
         <dependency>
             <groupId>io.github.hakigithub</groupId>
-            <artifactId>game-platform-plugin</artifactId>
+            <artifactId>gpm-plugin</artifactId>
             <version>1.0.0</version>
             <scope>provided</scope>
         </dependency>
@@ -154,18 +154,18 @@ public class MyGamePlugin extends Plugin {
 
 ### 6.1 独立仓库构建（可选路径，v3.6.0）
 
-插件应放在平台仓库之外的独立仓库，用无 parent 的独立 pom（参考 `examples/plugin-mygame/pom.xml`、`backend/plugin-template/pom.xml` 或 `../plugin-l4d2/pom.xml`）。SDK 的 Maven Central 发布坐标为（发布后可直接解析，未发布时按下方本地安装）：
+插件应放在平台仓库之外的独立仓库，用无 parent 的独立 pom（参考 `examples/plugin-mygame/pom.xml`、`backend/gpm-plugin-template/pom.xml` 或 `../plugin-l4d2/pom.xml`）。SDK 的 Maven Central 发布坐标为（发布后可直接解析，未发布时按下方本地安装）：
 
 ```xml
 <dependency>
     <groupId>io.github.hakigithub</groupId>
-    <artifactId>game-platform-plugin</artifactId>
+    <artifactId>gpm-plugin</artifactId>
     <version>1.0.0</version>
     <scope>provided</scope>
 </dependency>
 ```
 
-也可导入 `io.github.hakigithub:game-platform-sdk-bom:1.0.0` 统一管理版本。SDK 1.0.0 发布前的本地开发可执行 `mvn -f <平台仓库>/backend/sdk/pom.xml install -DskipTests` 安装到本地仓库。除上表规则外，额外要求（**四个坑详见 `gotchas.md` §15**）：
+也可导入 `io.github.hakigithub:gpm-sdk-bom:1.0.0` 统一管理版本。SDK 1.0.0 发布前的本地开发可执行 `mvn -f <平台仓库>/backend/sdk/pom.xml install -DskipTests` 安装到本地仓库。除上表规则外，额外要求（**四个坑详见 `gotchas.md` §15**）：
 
 1. 通过 Maven Central 解析 SDK；离线/未发布阶段执行 `mvn -f backend/sdk/pom.xml install -DskipTests` 安装到本地仓库；
 2. maven-compiler-plugin 必须加 `<parameters>true</parameters>`（否则子容器注入宿主服务报双候选 bean 二义性）；

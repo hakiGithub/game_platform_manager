@@ -82,7 +82,7 @@ GamePlatform 是一个面向游戏服务器运维的轻量级管理后台。平�
 | `FileAccessService` | 主机级 SFTP + `executeCommand` | [reference/host-services.md](reference/host-services.md) |
 | `SshTunnelService` | SSH 本地端口转发隧道（[ADR-0009](../design/adr/0009-platform-capability-requirements.md)） | [reference/host-services.md](reference/host-services.md) |
 | `RconService` | RCON 命令执行与连通性测试（[ADR-0016](../design/adr/0016-rcon-host-capability.md)） | [reference/host-services.md](reference/host-services.md) |
-| `CloudDriveService` | 云盘列目录 / 直链 / 下载 / 同步转存（[ADR-0024](../design/adr/0024-cloud-drive-host-capability.md)） | [reference/host-services.md](reference/host-services.md) |
+| `CloudDriveService` | 云盘列目录 / 直链 / 下载 / 同步转存 / 分享预览与选择转存 / 文件整理（[ADR-0024](../design/adr/0024-cloud-drive-host-capability.md)） | [reference/host-services.md](reference/host-services.md) |
 | `HostToolingService` | 主机侧解压、实例文件摘要、插件脚本执行（[ADR-0026](../design/adr/0026-host-tooling-container.md)） | [reference/host-services.md](reference/host-services.md) |
 | `TaskService` | 任务提交 / 查询 / 取消（注入子容器） | [reference/async-tasks.md](reference/async-tasks.md) |
 | `ScheduleService` | 定时计划编程式服务（注入子容器，自动绑定本插件 source） | [reference/scheduled-tasks.md](reference/scheduled-tasks.md) |
@@ -116,7 +116,7 @@ GamePlatform 是一个面向游戏服务器运维的轻量级管理后台。平�
 ### 第 1 层：最小后端插件
 → [reference/getting-started.md](reference/getting-started.md)
 
-1. 建 Maven 模块 `plugin-{gameCode}`，依赖 `game-platform-plugin`（`provided` scope）。
+1. 建 Maven 模块 `plugin-{gameCode}`，依赖 `gpm-plugin`（`provided` scope）。
 2. 写 `plugin.properties`（必填 `plugin.id` / `plugin.class` / `plugin.version`，可选 `plugin.gameCode` / `plugin.basePackage`）。
 3. 写 `{GameCode}Plugin extends Plugin`（PF4J 入口，仅生命周期日志）。
 4. 写 `@Extension {GameCode}Extension implements GameEnhancementExtension`，实现 `getGameCode` / `getGameName` / `getVersion` / `getDescription` / `getBasePackage`。
@@ -138,7 +138,7 @@ GamePlatform 是一个面向游戏服务器运维的轻量级管理后台。平�
 - `InstanceFileService`：实例感知文件 SPI，自动路由 SFTP / docker exec；`relativePath` 相对游戏数据根目录，禁止 `..`。
 - `FileAccessService`：主机级 SFTP + `executeCommand`。
 - `RconService`：按实例执行 RCON 命令，连接、端点与审计归宿主。
-- `CloudDriveService`：按云盘账号列目录、取直链、下载和同步转存。
+- `CloudDriveService`：按云盘账号列目录、取直链、下载、同步转存（含过滤/选择）、只读分享预览和文件整理（mkdir/rename/move/remove）。
 - `HostToolingService`：主机侧解压，以及实例相对路径的文件摘要和插件声明脚本执行。
 
 签名见 [reference/sdk-reference.md](reference/sdk-reference.md)。
@@ -200,7 +200,7 @@ GamePlatform 是一个面向游戏服务器运维的轻量级管理后台。平�
 
 | 文件 | 演示能力 |
 |---|---|
-| `examples/plugin-mygame/pom.xml` | Maven 依赖宿主 `game-platform-plugin` / `game-platform-api`（provided scope），PF4J Manifest 写入 |
+| `examples/plugin-mygame/pom.xml` | Maven 依赖宿主 `gpm-plugin` / `gpm-api`（provided scope），PF4J Manifest 写入 |
 | `examples/plugin-mygame/src/main/resources/plugin.properties` | PF4J 必填项（plugin.id / class / version）+ gameCode / basePackage |
 | `examples/plugin-mygame/src/main/java/.../MyGamePlugin.java` | PF4J 入口（生命周期日志） |
 | `examples/plugin-mygame/src/main/java/.../MyGameExtension.java` | `GameEnhancementExtension` 实现 + `getMenus()` 菜单声明（ADR-0001）+ `getManifest()` 自描述 |
@@ -219,7 +219,7 @@ GamePlatform 是一个面向游戏服务器运维的轻量级管理后台。平�
 
 `plugin-l4d2` 已拆分为独立仓库 [hakiGithub/plugin-l4d2](https://github.com/hakiGithub/plugin-l4d2)，本地默认位于主仓库同级 `../plugin-l4d2/`，是完整双端参考实现（core / frontend 两件套），含 20 项菜单、爬虫、RCON、地图、SourceMod 插件管理等完整能力。开发新插件时对照其 `L4D2Extension`、`L4D2Plugin`、`plugin.properties`、`extension/` 资源类、`frontend/src/router/index.ts`。完整剖析见 [reference/walkthrough-l4d2.md](reference/walkthrough-l4d2.md)。
 
-> 外部插件项目的 Maven Central 依赖坐标为 `io.github.hakigithub:game-platform-plugin:1.0.0`（发布后直接解析；详见 [backend/sdk/README.md](../../backend/sdk/README.md)）；以 `examples/plugin-mygame/` 或独立仓库 `plugin-l4d2` 为起点，按需参考 [reference/](reference/) 扩展能力。
+> 外部插件项目的 Maven Central 依赖坐标为 `io.github.hakigithub:gpm-plugin:1.0.0`（发布后直接解析；详见 [backend/sdk/README.md](../../backend/sdk/README.md)）；以 `examples/plugin-mygame/` 或独立仓库 `plugin-l4d2` 为起点，按需参考 [reference/](reference/) 扩展能力。
 
 ---
 

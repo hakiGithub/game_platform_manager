@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 把已构建的 fat jar 软链成固定名 app.jar，供 E2E compose 挂载使用。
 #
-# 为什么软链：Dockerfile/compose 不想写死版本号（game-platform-core-1.0.0-SNAPSHOT-exec.jar），
+# 为什么软链：Dockerfile/compose 不想写死版本号（gpm-core-1.0.0-SNAPSHOT-exec.jar），
 # 而软链放在 backend/core/target/ 下（gitignored），不进版本库。
 #
 # 用法：bash scripts/e2e-link-jar.sh [--unlink]

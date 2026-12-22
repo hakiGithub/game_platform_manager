@@ -104,3 +104,14 @@ backend/test-results/
 # 插件 jar 构建产物（经 scripts/deploy-image.sh 同步挂载，不入库）
 backend/plugins/*.jar
 backend/data/
+
+# 本地 UI 调研临时产物（日志/pid/抓包 json，非 issue 票据）
+.scratch/**/*.log
+.scratch/**/*.pid
+.scratch/**/*.err
+.scratch/ui-research/
+
+# Playwright 临时调试/验证脚本（含明文测试账号，不入库）
+frontend/.dbg*.mjs
+frontend/.verify-*.mjs
+frontend/.cmdk-debug.mjs

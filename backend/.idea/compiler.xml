@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="CompilerConfiguration">
+    <annotationProcessing>
+      <profile name="Maven default annotation processors profile" enabled="true">
+        <sourceOutputDir name="target/generated-sources/annotations" />
+        <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
+        <outputRelativeToContentRoot value="true" />
+        <module name="plugin-l4d2-core" />
+        <module name="gpm-plugin" />
+        <module name="gpm-api" />
+        <module name="gpm-core" />
+      </profile>
+    </annotationProcessing>
+    <bytecodeTargetLevel>
+      <module name="plugin-dst" target="17" />
+      <module name="plugin-dst-core" target="17" />
+    </bytecodeTargetLevel>
+  </component>
+  <component name="JavacSettings">
+    <option name="ADDITIONAL_OPTIONS_OVERRIDE">
+      <module name="gpm-api" options="-parameters" />
+      <module name="gpm-core" options="-parameters" />
+      <module name="gpm-plugin" options="-parameters" />
+      <module name="plugin-dst-core" options="-parameters" />
+      <module name="plugin-l4d2-core" options="-parameters" />
+    </option>
+  </component>
+</project>

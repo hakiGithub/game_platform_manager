@@ -3,7 +3,7 @@
   最小可运行双端插件示例（plugin-mygame）
 
   说明：
-    - 通过 Maven 依赖宿主的 game-platform-plugin（扩展点 SDK）与 game-platform-api（DTO/VO 契约）。
+    - 通过 Maven 依赖宿主的 gpm-plugin（扩展点 SDK）与 gpm-api（DTO/VO 契约）。
     - 所有 Spring Boot / PF4J / Hutool 依赖均使用 provided scope：运行期由主应用 ClassLoader 提供，插件 JAR 保持轻量。
     - 打包后产出单个 JAR，放入主应用 plugins/ 目录即被加载。
   -->
@@ -40,7 +40,7 @@
         <!-- 插件扩展点 SDK（GameEnhancementExtension / PluginMenuDeclaration / ExtensionClient / 宿主服务面） -->
         <dependency>
             <groupId>com.gameplatform</groupId>
-            <artifactId>game-platform-plugin</artifactId>
+            <artifactId>gpm-plugin</artifactId>
             <version>${gameplatform.version}</version>
             <scope>provided</scope>
         </dependency>
@@ -48,7 +48,7 @@
         <!-- API 契约（Result / InstanceVO / AbstractExtension 等） -->
         <dependency>
             <groupId>com.gameplatform</groupId>
-            <artifactId>game-platform-api</artifactId>
+            <artifactId>gpm-api</artifactId>
             <version>${gameplatform.version}</version>
             <scope>provided</scope>
         </dependency>
