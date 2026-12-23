@@ -82,24 +82,25 @@ jobs:
       # clp（云盘宿主能力，ADR-0024）自 0.2.1 起全量发布到 Maven Central，
       # 正常情况下无需任何额外步骤。仅当 Central 上该版本尚不可解析时才回退到
       # 私有仓库检出（需要 secrets.CLP_REPO_TOKEN），这样发布窗口期也不会阻塞 CI。
-      - name: Resolve clp from Central
+      - name: Detect whether clp is on Central
         id: clp-central
-        continue-on-error: true
         run: |
-          set -euo pipefail
-          # 直接探测 Central 上的 pom，避免 dependency:get 在某些插件版本下
-          # 失败仍返回 0（会让回退分支被误跳过）。
+          # 探测 Central 上是否已有 clp：结果写入 step output，下游用 output 判断，
+          # 不依赖 continue-on-error 的 outcome 语义。
           URL="https://repo1.maven.org/maven2/io/github/hakigithub/clp-storage-file/${CLP_VERSION}/clp-storage-file-${CLP_VERSION}.pom"
           echo "probing ${URL}"
-          if curl -fsS -o /dev/null --retry 2 --retry-delay 3 "${URL}"; then
-            echo "clp ${CLP_VERSION} 在 Central 可用，无需回退"
+          CODE="$(curl -sS -o /dev/null -w '%{http_code}' --retry 2 --retry-delay 3 "${URL}" || echo 000)"
+          echo "http status: ${CODE}"
+          if [ "${CODE}" = "200" ]; then
+            echo "available=true" >> "${GITHUB_OUTPUT}"
+            echo "clp ${CLP_VERSION} 在 Central 可用"
           else
-            echo "::notice::Central 上暂无 clp ${CLP_VERSION}，回退到私有仓库源码构建"
-            exit 1
+            echo "available=false" >> "${GITHUB_OUTPUT}"
+            echo "::notice::Central 上暂无 clp ${CLP_VERSION}（HTTP ${CODE}），回退到私有仓库源码构建"
           fi
 
       - name: Checkout clp (fallback, private)
-        if: steps.clp-central.outcome == 'failure'
+        if: steps.clp-central.outputs.available != 'true'
         uses: actions/checkout@v4
         with:
           repository: ${{ env.CLP_REPOSITORY }}
@@ -108,7 +109,7 @@ jobs:
           token: ${{ secrets.CLP_REPO_TOKEN }}
 
       - name: Install clp from source (fallback)
-        if: steps.clp-central.outcome == 'failure'
+        if: steps.clp-central.outputs.available != 'true'
         run: |
           set -euo pipefail
           if [ ! -d .clp ]; then
