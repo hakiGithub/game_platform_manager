@@ -115,3 +115,27 @@ backend/data/
 frontend/.dbg*.mjs
 frontend/.verify-*.mjs
 frontend/.cmdk-debug.mjs
+
+# E2E 临时运行目录（scripts/e2e-ci.sh 写入的 SQLite/日志/pid）
+.e2e-ci/
+
+# Maven 依赖被误解压到源码根目录时的产物（mvn 在错误 workdir 下运行时出现）
+# 只忽略"顶层即 groupId 路径"的目录，避免误伤同名源码目录
+/aopalliance/
+/ch/
+/classworlds/
+/cn/
+/com/
+/commons-beanutils/
+/commons-codec/
+/commons-collections/
+/commons-io/
+/commons-lang/
+/commons-logging/
+/io/
+/jakarta/
+/javax/
+/junit/
+/net/
+/org/
+/software/

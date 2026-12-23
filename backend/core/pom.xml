@@ -200,39 +200,46 @@
             <version>1.17.2</version>
         </dependency>
 
-        <!-- 云盘宿主能力（ADR-0024）：clp-sdk 随源码分发，前置安装
-             cd cloud_list_platform && mvn -DskipTests install
+        <!-- 云盘宿主能力（ADR-0024）：clp 系列坐标为 io.github.hakigithub（与平台 SDK 同一坐标域）
+             前置安装：cd cloud_list_platform && mvn -DskipTests install
              clp-sdk 传递带入 baidu/quark/openlist（及 openlist 传递 cloud189）；
              aliyun/xunlei/yun139 为按需显式追加的 Provider，随主应用 parentFirst classpath 共享 -->
         <dependency>
-            <groupId>com.haki.clouddrive</groupId>
+            <groupId>io.github.hakigithub</groupId>
             <artifactId>clp-sdk</artifactId>
-            <version>0.1.0</version>
+            <version>0.2.0</version>
         </dependency>
         <dependency>
-            <groupId>com.haki.clouddrive</groupId>
+            <groupId>io.github.hakigithub</groupId>
             <artifactId>clp-provider-aliyun</artifactId>
-            <version>0.1.0</version>
+            <version>0.2.0</version>
         </dependency>
         <dependency>
-            <groupId>com.haki.clouddrive</groupId>
+            <groupId>io.github.hakigithub</groupId>
             <artifactId>clp-provider-cloud189</artifactId>
-            <version>0.1.0</version>
+            <version>0.2.0</version>
         </dependency>
         <dependency>
-            <groupId>com.haki.clouddrive</groupId>
+            <groupId>io.github.hakigithub</groupId>
             <artifactId>clp-provider-xunlei</artifactId>
-            <version>0.1.0</version>
+            <version>0.2.0</version>
         </dependency>
         <dependency>
-            <groupId>com.haki.clouddrive</groupId>
+            <groupId>io.github.hakigithub</groupId>
             <artifactId>clp-provider-yun139</artifactId>
-            <version>0.1.0</version>
+            <version>0.2.0</version>
         </dependency>
         <dependency>
-            <groupId>com.haki.clouddrive</groupId>
+            <groupId>io.github.hakigithub</groupId>
             <artifactId>clp-provider-openlist</artifactId>
-            <version>0.1.0</version>
+            <version>0.2.0</version>
+        </dependency>
+        <!-- clp 0.2.0 起 Provider/storage 在 clp-sdk 中是 runtime scope，仅传递、不进编译类路径；
+             JsonFileConfigRepository 由 clp-storage-file 提供，运行时必需，故显式声明。 -->
+        <dependency>
+            <groupId>io.github.hakigithub</groupId>
+            <artifactId>clp-storage-file</artifactId>
+            <version>0.2.0</version>
         </dependency>
 
         <dependency>

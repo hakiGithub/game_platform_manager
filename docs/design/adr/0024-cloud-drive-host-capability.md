@@ -6,7 +6,7 @@
 
 ## Context
 
-L4D2 地图中心需要"一键转存后下载"能力：从网盘分享链接（夸克/百度/阿里/天翼/迅雷/OpenList）把地图资源转存到平台托管的网盘账号，再下载到游戏主机。本地姊妹项目 `cloud_list_platform` 提供零 Spring 的 `clp-sdk`（`com.haki.clouddrive:clp-sdk:0.1.0`，本地 `mvn install` 依赖），封装多 Provider 凭证、分享转存、列目录、直链与流式下载。
+L4D2 地图中心需要"一键转存后下载"能力：从网盘分享链接（夸克/百度/阿里/天翼/迅雷/OpenList）把地图资源转存到平台托管的网盘账号，再下载到游戏主机。本地姊妹项目 `cloud_list_platform` 提供零 Spring 的 `clp-sdk`（`io.github.hakigithub:clp-sdk:0.2.0`，本地 `mvn install` 依赖；坐标与平台 SDK 同域），封装多 Provider 凭证、分享转存、列目录、直链与流式下载。
 
 设计约束：
 

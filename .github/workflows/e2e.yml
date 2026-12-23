@@ -1,0 +1,148 @@
+# E2E 测试工作流（ADR-0013 的 E2E 部分）
+#
+# 跑的是"不需要牺牲主机"的那一组：受管模式临时栈 = 临时 SQLite + fat jar
+# + 本机 Vite dev + Chromium，不碰插件 JAR（gitignored 构建产物），也不要求
+# E2E_TEST_HOST_* 一类的 SSH 目标。依赖主机的用例（主机纳管 / 容器认领 /
+# 实例生命周期 / 插件子应用 / dst-sdtd 演练腿）见 README 的本地跑法。
+#
+# 触发：
+#   - pull_request  → 只跑 smoke，作为合并门禁
+#   - push main     → 跑 smoke
+#   - workflow_dispatch → 可选 smoke / round，手动排查用
+#
+# 前置：clp 私有构件。主应用 core 依赖 io.github.hakigithub:clp-*:0.2.0
+# （云盘宿主能力，ADR-0024），这些构件尚未发布到 Maven Central，因此本
+# 工作流先从私有仓库检出 cloud_list_platform 并 install 到 runner 的本地
+# Maven 仓库，再构建主应用。需要 secrets.CLP_REPO_TOKEN（对 clp 仓库有读
+# 权限的 PAT）。
+name: e2e
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      group:
+        description: '要执行的 E2E 分组（round 含依赖 SSH 主机的用例，托管 runner 上会失败）'
+        type: choice
+        default: smoke
+        options:
+          - smoke
+          - round
+
+permissions:
+  contents: read
+
+env:
+  # 与 docker-build.yml 保持一致，避免两条流水线解析出不同的依赖树
+  CLP_REPOSITORY: hakiGithub/cloud_list_platform
+  CLP_REF: master
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    # 整轮（round）包含主机相关分组，在托管 runner 上会失败或超时；
+    # 这里显式限制可选项，防止误触发后长时间空转。
+    timeout-minutes: 45
+
+    steps:
+      - name: Resolve group
+        id: group
+        run: |
+          set -euo pipefail
+          # 仅 workflow_dispatch 有 inputs；pull_request / push 事件该字段为空，回落 smoke
+          GROUP="${{ github.event.inputs.group }}"
+          if [ -z "${GROUP}" ]; then GROUP="smoke"; fi
+          if [ "${GROUP}" != "smoke" ]; then
+            echo "::warning::分组 '${GROUP}' 包含依赖 E2E_TEST_HOST_* 的用例，托管 runner 上预期失败或超时。"
+          fi
+          echo "name=${GROUP}" >> "$GITHUB_OUTPUT"
+          echo "使用分组: ${GROUP}"
+
+      - name: Checkout platform
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # clp 是私有仓库且构件未上 Central，必须先 install 到本地仓库，
+      # 否则下面的 mvn package 会因 io.github.hakigithub:clp-*:0.2.0 解析失败而中断。
+      # 不使用 continue-on-error：拿不到 clp 后续必然失败，越早报错越省 CI 时间。
+      - name: Checkout clp (private)
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.CLP_REPOSITORY }}
+          ref: ${{ env.CLP_REF }}
+          path: .clp
+          token: ${{ secrets.CLP_REPO_TOKEN }}
+
+      - name: Install clp to local Maven repo
+        run: |
+          set -euo pipefail
+          if [ ! -d .clp ]; then
+            echo "::error::未能检出 clp 私有仓库。请在仓库 Settings → Secrets 配置 CLP_REPO_TOKEN（对 ${CLP_REPOSITORY} 有读权限的 PAT）。" >&2
+            exit 1
+          fi
+          # 只构建主应用实际消费的模块（clp-sdk 的传递依赖 + 显式追加的
+          # provider + clp-storage-file），跳过 clp-web / clp-cli 与测试。
+          # 注意 -pl 必须逐个列出 provider：-am 只沿依赖向上收，不会带上
+          # 没有被 clp-sdk 引用的 aliyun/xunlei/yun139。
+          #
+          # clp-core / clp-sdk 显式把 clp.skipPublish 设为 false（为 Central 发布准备），
+          # 因此普通构建也会执行 maven-gpg-plugin:sign；runner 上没有 GPG 密钥，
+          # 必须在调用侧关掉签名与发布相关开关。
+          mvn -B -f .clp/pom.xml -DskipTests install \
+            -Dgpg.skip=true -Dclp.skipPublish=true -Dclp.skipDeploy=true -Dclp.skipJavadoc=true \
+            -pl clp-sdk,clp-storage-file,clp-provider-aliyun,clp-provider-cloud189,clp-provider-xunlei,clp-provider-yun139 \
+            -am
+
+      # fat jar 供 scripts/e2e-ci.sh 直接 java -jar 启动（受管模式的
+      # scripts/start-all.sh 依赖 powershell.exe，托管 runner 上不可用）
+      - name: Build backend fat jar
+        working-directory: backend
+        run: mvn -B -q -pl core -am package -DskipTests
+
+      - name: Install frontend deps and Chromium
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Run E2E (${{ steps.group.outputs.name }})
+        run: bash scripts/e2e-ci.sh --group "${{ steps.group.outputs.name }}"
+
+      - name: Publish summary
+        if: always()
+        run: |
+          SUMMARY="frontend/e2e/.last-run/summary.md"
+          if [ -f "${SUMMARY}" ]; then
+            cat "${SUMMARY}" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "未生成 ${SUMMARY}（用例可能未开始执行）" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload E2E artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-${{ steps.group.outputs.name }}
+          path: |
+            frontend/e2e/.report
+            frontend/e2e/.last-run
+            frontend/e2e/.artifacts
+            .e2e-ci/backend.log
+            .e2e-ci/frontend.log
+          if-no-files-found: ignore

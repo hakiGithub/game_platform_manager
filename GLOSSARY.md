@@ -278,7 +278,7 @@ core 以保留 pluginId `"platform"` 使用 ExtensionClient；插件绑定的 pl
 `transfer(account, shareUrl, targetPath, timeout)` 阻塞契约：完成返回目标路径，超时尽力取消底层 Job（不留"调用方以为失败、网盘侧却成功"的脏状态）。任务状态机/重试/进度归业务方（插件 TaskHandler），SDK 异步 TransferJob 体系不使用。
 
 ### clp-sdk
-本地姊妹项目 cloud_list_platform 的进程内 SDK（`com.haki.clouddrive:clp-sdk`），零 Spring、OkHttp/Jackson。主应用同时显式依赖 `clp-provider-aliyun`/`cloud189`/`xunlei`/`yun139`/`openlist`（其余由 clp-sdk 传递带入）。索引/搜索/订阅能力被本平台明确排除（会引入索引表）。
+本地姊妹项目 cloud_list_platform 的进程内 SDK（`io.github.hakigithub:clp-sdk:0.2.0`，与平台 SDK 同一坐标域），零 Spring、OkHttp/Jackson。主应用同时显式依赖 `clp-provider-aliyun`/`cloud189`/`xunlei`/`yun139`/`openlist`、以及 `clp-storage-file`（0.2.0 起这些在 clp-sdk 中是 runtime scope，仅传递、不进编译类路径，故显式声明）。索引/搜索/订阅能力被本平台明确排除（会引入索引表）。
 
 ---
 

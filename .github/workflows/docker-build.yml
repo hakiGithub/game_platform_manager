@@ -2,6 +2,10 @@
 # 触发：
 #   - push tag v*  → 跑测试 → 构建并推送镜像到 ghcr.io（tag + latest）
 #   - push main    → 跑测试 → 仅构建验证（不推送）
+#
+# E2E 冒烟不在本工作流内：见 e2e.yml（pull_request / push main / 手动，
+# 打 tag 时同样会由 push 触发）。镜像构建不再等待 E2E——发布前请确认
+# e2e.yml 在对应提交上为绿。
 name: docker-build
 
 on:
@@ -12,6 +16,10 @@ on:
 
 env:
   REGISTRY: ghcr.io
+  # 私有 clp 仓库（云盘宿主能力，ADR-0024）：其构件未发布到 Maven Central，
+  # 依赖它的 job 必须先检出并 install，见 e2e.yml 的说明。
+  CLP_REPOSITORY: hakiGithub/cloud_list_platform
+  CLP_REF: master
 
 permissions:
   contents: read
@@ -27,6 +35,21 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
+      - name: Checkout clp (private)
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.CLP_REPOSITORY }}
+          ref: ${{ env.CLP_REF }}
+          path: .clp
+          token: ${{ secrets.CLP_REPO_TOKEN }}
+      - name: Install clp to local Maven repo
+        run: |
+          # clp-core / clp-sdk 把 clp.skipPublish 设为 false，普通构建也会跑 GPG 签名，
+          # runner 上没有密钥，需在调用侧关闭签名与发布开关。
+          mvn -B -f .clp/pom.xml -DskipTests install \
+            -Dgpg.skip=true -Dclp.skipPublish=true -Dclp.skipDeploy=true -Dclp.skipJavadoc=true \
+            -pl clp-sdk,clp-storage-file,clp-provider-aliyun,clp-provider-cloud189,clp-provider-xunlei,clp-provider-yun139 \
+            -am
       - name: Run backend tests
         working-directory: backend
         run: mvn -B test
@@ -46,54 +69,12 @@ jobs:
           npm ci
           npm run test:run
 
-  # 票 08：冒烟 E2E（不需要牺牲主机的那一组）
-  # 起的是"受管模式"临时栈：临时 SQLite + 本机 Vite dev + Chromium，不碰插件 JAR
-  # （插件 JAR 是 gitignored 构建产物，干净 checkout 里没有，故 --group smoke 已排除
-  #   e2e/main-app/plugins；需要时用 E2E_SMOKE_INCLUDE_PLUGINS=1 手动开启）。
-  e2e-smoke:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-          cache: maven
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-
-      # fat jar 供 e2e-ci.sh 直接 java -jar 启动（runner 的受管模式依赖
-      # scripts/start-all.sh，而后者是为 WSL 调的 powershell 脚本，托管 runner 不可用）
-      - name: Build backend fat jar
-        working-directory: backend
-        run: mvn -B -q -pl core -am package -DskipTests
-
-      - name: Install frontend deps and Chromium
-        working-directory: frontend
-        run: |
-          npm ci
-          npx playwright install --with-deps chromium
-
-      - name: Run smoke E2E
-        run: bash scripts/e2e-ci.sh --group smoke
-
-      - name: Upload E2E artifacts
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: e2e-smoke
-          path: |
-            frontend/e2e/.report
-            frontend/e2e/.last-run
-            frontend/e2e/.artifacts
-          if-no-files-found: ignore
+  # E2E 冒烟已独立到 e2e.yml（pull_request / push / 手动触发），
+  # 这里不再重复跑一份，避免每次 push main 支付两倍 E2E 成本。
 
   # 推送条件：仅 tag 触发时为 true；main push 只做构建验证
   build-push:
-    needs: [test-backend, test-frontend, e2e-smoke]
+    needs: [test-backend, test-frontend]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     strategy:
