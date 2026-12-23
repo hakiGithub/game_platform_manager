@@ -20,6 +20,8 @@ env:
   # 依赖它的 job 必须先检出并 install，见 e2e.yml 的说明。
   CLP_REPOSITORY: hakiGithub/cloud_list_platform
   CLP_REF: master
+  # 主应用 backend/core/pom.xml 中声明的 clp 版本，用于探测 Central 可用性
+  CLP_VERSION: 0.2.1
 
 permissions:
   contents: read
@@ -35,16 +37,30 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
-      - name: Checkout clp (private)
+      # clp 自 0.2.1 起全量发布到 Central，正常无需额外步骤；仅在 Central
+      # 尚不可解析时回退到私有仓库源码构建（需要 secrets.CLP_REPO_TOKEN）。
+      - name: Resolve clp from Central
+        id: clp-central
+        working-directory: backend
+        continue-on-error: true
+        run: mvn -B -q dependency:get -Dartifact=io.github.hakigithub:clp-storage-file:${CLP_VERSION} -Dtransitive=false
+      - name: Checkout clp (fallback, private)
+        if: steps.clp-central.outcome == 'failure'
         uses: actions/checkout@v4
         with:
           repository: ${{ env.CLP_REPOSITORY }}
           ref: ${{ env.CLP_REF }}
           path: .clp
           token: ${{ secrets.CLP_REPO_TOKEN }}
-      - name: Install clp to local Maven repo
+      - name: Install clp from source (fallback)
+        if: steps.clp-central.outcome == 'failure'
         run: |
-          # clp-core / clp-sdk 把 clp.skipPublish 设为 false，普通构建也会跑 GPG 签名，
+          set -euo pipefail
+          if [ ! -d .clp ]; then
+            echo "::error::Central 上暂无 io.github.hakigithub:clp-*:${CLP_VERSION}，且无法检出私有仓库。请配置 CLP_REPO_TOKEN 或等待 Central 同步。" >&2
+            exit 1
+          fi
+          # Provider/storage 默认 clp.skipPublish=false，普通构建也会跑 GPG 签名，
           # runner 上没有密钥，需在调用侧关闭签名与发布开关。
           mvn -B -f .clp/pom.xml -DskipTests install \
             -Dgpg.skip=true -Dclp.skipPublish=true -Dclp.skipDeploy=true -Dclp.skipJavadoc=true \

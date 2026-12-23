@@ -10,11 +10,10 @@
 #   - push main     → 跑 smoke
 #   - workflow_dispatch → 可选 smoke / round，手动排查用
 #
-# 前置：clp 私有构件。主应用 core 依赖 io.github.hakigithub:clp-*:0.2.0
-# （云盘宿主能力，ADR-0024），这些构件尚未发布到 Maven Central，因此本
-# 工作流先从私有仓库检出 cloud_list_platform 并 install 到 runner 的本地
-# Maven 仓库，再构建主应用。需要 secrets.CLP_REPO_TOKEN（对 clp 仓库有读
-# 权限的 PAT）。
+# 前置：clp 依赖（云盘宿主能力，ADR-0024：io.github.hakigithub:clp-*:0.2.1）。
+# 自 0.2.1 起 clp 全量发布到 Maven Central，正常无需额外配置；若 Central 上
+# 该版本尚不可解析，会回退到私有仓库 cloud_list_platform 源码构建，此时需要
+# secrets.CLP_REPO_TOKEN（对 clp 仓库有读权限的 PAT）。
 name: e2e
 
 on:
@@ -39,6 +38,8 @@ env:
   # 与 docker-build.yml 保持一致，避免两条流水线解析出不同的依赖树
   CLP_REPOSITORY: hakiGithub/cloud_list_platform
   CLP_REF: master
+  # 主应用 backend/core/pom.xml 中声明的 clp 版本，用于探测 Central 可用性
+  CLP_VERSION: 0.2.1
 
 jobs:
   e2e:
@@ -78,10 +79,20 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      # clp 是私有仓库且构件未上 Central，必须先 install 到本地仓库，
-      # 否则下面的 mvn package 会因 io.github.hakigithub:clp-*:0.2.0 解析失败而中断。
-      # 不使用 continue-on-error：拿不到 clp 后续必然失败，越早报错越省 CI 时间。
-      - name: Checkout clp (private)
+      # clp（云盘宿主能力，ADR-0024）自 0.2.1 起全量发布到 Maven Central，
+      # 正常情况下无需任何额外步骤。仅当 Central 上该版本尚不可解析时才回退到
+      # 私有仓库检出（需要 secrets.CLP_REPO_TOKEN），这样发布窗口期也不会阻塞 CI。
+      - name: Resolve clp from Central
+        id: clp-central
+        working-directory: backend
+        continue-on-error: true
+        run: |
+          mvn -B -q dependency:get \
+            -Dartifact=io.github.hakigithub:clp-storage-file:${CLP_VERSION} \
+            -Dtransitive=false
+
+      - name: Checkout clp (fallback, private)
+        if: steps.clp-central.outcome == 'failure'
         uses: actions/checkout@v4
         with:
           repository: ${{ env.CLP_REPOSITORY }}
@@ -89,21 +100,19 @@ jobs:
           path: .clp
           token: ${{ secrets.CLP_REPO_TOKEN }}
 
-      - name: Install clp to local Maven repo
+      - name: Install clp from source (fallback)
+        if: steps.clp-central.outcome == 'failure'
         run: |
           set -euo pipefail
           if [ ! -d .clp ]; then
-            echo "::error::未能检出 clp 私有仓库。请在仓库 Settings → Secrets 配置 CLP_REPO_TOKEN（对 ${CLP_REPOSITORY} 有读权限的 PAT）。" >&2
+            echo "::error::Central 上暂无 io.github.hakigithub:clp-*:${CLP_VERSION}，且无法检出私有仓库。请配置 CLP_REPO_TOKEN 或等待 Central 同步。" >&2
             exit 1
           fi
-          # 只构建主应用实际消费的模块（clp-sdk 的传递依赖 + 显式追加的
-          # provider + clp-storage-file），跳过 clp-web / clp-cli 与测试。
-          # 注意 -pl 必须逐个列出 provider：-am 只沿依赖向上收，不会带上
+          # 只构建主应用实际消费的模块，跳过 clp-web / clp-cli 与测试。
+          # -pl 必须逐个列出 provider：-am 只沿依赖向上收，不会带上
           # 没有被 clp-sdk 引用的 aliyun/xunlei/yun139。
-          #
-          # clp-core / clp-sdk 显式把 clp.skipPublish 设为 false（为 Central 发布准备），
-          # 因此普通构建也会执行 maven-gpg-plugin:sign；runner 上没有 GPG 密钥，
-          # 必须在调用侧关掉签名与发布相关开关。
+          # Provider/storage 默认 clp.skipPublish=false，普通构建会执行 GPG 签名，
+          # runner 上没有密钥，需在调用侧关闭签名与发布开关。
           mvn -B -f .clp/pom.xml -DskipTests install \
             -Dgpg.skip=true -Dclp.skipPublish=true -Dclp.skipDeploy=true -Dclp.skipJavadoc=true \
             -pl clp-sdk,clp-storage-file,clp-provider-aliyun,clp-provider-cloud189,clp-provider-xunlei,clp-provider-yun139 \

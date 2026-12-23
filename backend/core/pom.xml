@@ -207,39 +207,39 @@
         <dependency>
             <groupId>io.github.hakigithub</groupId>
             <artifactId>clp-sdk</artifactId>
-            <version>0.2.0</version>
+            <version>0.2.1</version>
         </dependency>
         <dependency>
             <groupId>io.github.hakigithub</groupId>
             <artifactId>clp-provider-aliyun</artifactId>
-            <version>0.2.0</version>
+            <version>0.2.1</version>
         </dependency>
         <dependency>
             <groupId>io.github.hakigithub</groupId>
             <artifactId>clp-provider-cloud189</artifactId>
-            <version>0.2.0</version>
+            <version>0.2.1</version>
         </dependency>
         <dependency>
             <groupId>io.github.hakigithub</groupId>
             <artifactId>clp-provider-xunlei</artifactId>
-            <version>0.2.0</version>
+            <version>0.2.1</version>
         </dependency>
         <dependency>
             <groupId>io.github.hakigithub</groupId>
             <artifactId>clp-provider-yun139</artifactId>
-            <version>0.2.0</version>
+            <version>0.2.1</version>
         </dependency>
         <dependency>
             <groupId>io.github.hakigithub</groupId>
             <artifactId>clp-provider-openlist</artifactId>
-            <version>0.2.0</version>
+            <version>0.2.1</version>
         </dependency>
         <!-- clp 0.2.0 起 Provider/storage 在 clp-sdk 中是 runtime scope，仅传递、不进编译类路径；
              JsonFileConfigRepository 由 clp-storage-file 提供，运行时必需，故显式声明。 -->
         <dependency>
             <groupId>io.github.hakigithub</groupId>
             <artifactId>clp-storage-file</artifactId>
-            <version>0.2.0</version>
+            <version>0.2.1</version>
         </dependency>
 
         <dependency>
