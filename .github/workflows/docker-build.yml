@@ -41,9 +41,17 @@ jobs:
       # 尚不可解析时回退到私有仓库源码构建（需要 secrets.CLP_REPO_TOKEN）。
       - name: Resolve clp from Central
         id: clp-central
-        working-directory: backend
         continue-on-error: true
-        run: mvn -B -q dependency:get -Dartifact=io.github.hakigithub:clp-storage-file:${CLP_VERSION} -Dtransitive=false
+        run: |
+          set -euo pipefail
+          URL="https://repo1.maven.org/maven2/io/github/hakigithub/clp-storage-file/${CLP_VERSION}/clp-storage-file-${CLP_VERSION}.pom"
+          echo "probing ${URL}"
+          if curl -fsS -o /dev/null --retry 2 --retry-delay 3 "${URL}"; then
+            echo "clp ${CLP_VERSION} 在 Central 可用，无需回退"
+          else
+            echo "::notice::Central 上暂无 clp ${CLP_VERSION}，回退到私有仓库源码构建"
+            exit 1
+          fi
       - name: Checkout clp (fallback, private)
         if: steps.clp-central.outcome == 'failure'
         uses: actions/checkout@v4
