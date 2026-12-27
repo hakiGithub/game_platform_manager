@@ -87,6 +87,9 @@ class InstanceServiceTest {
     @Mock
     private com.gameplatform.deploy.DeployConfigAssembler deployConfigAssembler;
 
+    @Mock
+    private com.gameplatform.plugin.service.PluginFrameworkService pluginFrameworkService;
+
     @InjectMocks
     private InstanceServiceImpl instanceService;
 
@@ -185,6 +188,45 @@ class InstanceServiceTest {
         verify(hostMapper, atLeast(1)).selectById(1L);
         verify(gameMetadataMapper, atLeast(1)).selectById(1L);
         verify(instanceMapper).insert(any(GameInstance.class));
+    }
+
+    @Test
+    @DisplayName("实例图标-插件提供图标时优先使用插件图标 URL")
+    void testInstanceIconPrefersPluginIcon() {
+        testGame.setIconUrl("/icons/mc.png");
+        when(instanceMapper.selectByHostIdAndInstanceName(createDTO.getHostId(), createDTO.getInstanceName())).thenReturn(null);
+        when(hostMapper.selectById(1L)).thenReturn(testHost);
+        when(gameMetadataMapper.selectById(1L)).thenReturn(testGame);
+        when(instanceMapper.insert(any(GameInstance.class))).thenAnswer(invocation -> {
+            GameInstance instance = invocation.getArgument(0);
+            instance.setId(2L);
+            return 1;
+        });
+        when(pluginFrameworkService.getPluginIconUrl("minecraft"))
+                .thenReturn("/api/pf4j/plugin/minecraft/ui/assets/icon.png");
+
+        InstanceVO result = instanceService.createInstance(createDTO);
+
+        assertEquals("/api/pf4j/plugin/minecraft/ui/assets/icon.png", result.getIconUrl());
+    }
+
+    @Test
+    @DisplayName("实例图标-插件未提供图标时回退游戏元数据 iconUrl")
+    void testInstanceIconFallsBackToMetadataIcon() {
+        testGame.setIconUrl("/icons/mc.png");
+        when(instanceMapper.selectByHostIdAndInstanceName(createDTO.getHostId(), createDTO.getInstanceName())).thenReturn(null);
+        when(hostMapper.selectById(1L)).thenReturn(testHost);
+        when(gameMetadataMapper.selectById(1L)).thenReturn(testGame);
+        when(instanceMapper.insert(any(GameInstance.class))).thenAnswer(invocation -> {
+            GameInstance instance = invocation.getArgument(0);
+            instance.setId(2L);
+            return 1;
+        });
+        when(pluginFrameworkService.getPluginIconUrl("minecraft")).thenReturn(null);
+
+        InstanceVO result = instanceService.createInstance(createDTO);
+
+        assertEquals("/icons/mc.png", result.getIconUrl());
     }
 
     @Test

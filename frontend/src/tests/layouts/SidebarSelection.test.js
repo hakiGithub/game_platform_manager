@@ -133,3 +133,40 @@ describe("Sidebar active selection", () => {
     ).toBe(false);
   });
 });
+
+describe("Sidebar plugin entry icon", () => {
+  it("renders the plugin-provided game icon as an image when manifest.icon is set", async () => {
+    getPluginManifestByPluginId.mockResolvedValue({
+      gameCode: "minecraft",
+      gameName: "我的世界",
+      icon: "/api/pf4j/plugin/minecraft/ui/assets/icon.png",
+      frontend: { menus: [{ path: "/dashboard", title: "概览", order: 1 }] },
+    });
+    const wrapper = mountSidebar(false);
+    await flushMenuLoad("概览");
+
+    const img = wrapper.find(".plugin-entry-icon img");
+    expect(img.exists()).toBe(true);
+    expect(img.attributes("src")).toBe(
+      "/api/pf4j/plugin/minecraft/ui/assets/icon.png"
+    );
+  });
+
+  it("falls back to the Compass icon when the plugin icon fails to load", async () => {
+    getPluginManifestByPluginId.mockResolvedValue({
+      gameCode: "l4d2",
+      gameName: "求生之路2",
+      icon: "/api/pf4j/plugin/l4d2/ui/assets/icon.png",
+      frontend: { menus: [{ path: "/dashboard", title: "图标回退测试页", order: 1 }] },
+    });
+    const wrapper = mountSidebar(false);
+    await flushMenuLoad("图标回退测试页");
+
+    const img = wrapper.find(".plugin-entry-icon img");
+    expect(img.exists()).toBe(true);
+    await img.trigger("error");
+    await nextTick();
+
+    expect(wrapper.find(".plugin-entry-icon").exists()).toBe(false);
+  });
+});

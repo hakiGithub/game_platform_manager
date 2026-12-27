@@ -248,6 +248,37 @@ class GameServiceTest {
     }
 
     @Test
+    @DisplayName("游戏图标-插件提供图标时优先使用插件图标 URL")
+    void testGetGameByCodePrefersPluginIcon() {
+        // Given: 元数据有 yml 静态图标，但插件声明了图标资源
+        testGame.setIconUrl("/icons/mc.png");
+        when(gameMetadataMapper.selectByGameCode("minecraft")).thenReturn(testGame);
+        when(pluginFrameworkService.getPluginIconUrl("minecraft"))
+                .thenReturn("/api/pf4j/plugin/minecraft/ui/assets/icon.png");
+
+        // When
+        GameVO result = gameService.getGameByCode("minecraft");
+
+        // Then
+        assertEquals("/api/pf4j/plugin/minecraft/ui/assets/icon.png", result.getIconUrl());
+    }
+
+    @Test
+    @DisplayName("游戏图标-插件未提供图标时回退元数据 iconUrl")
+    void testGetGameByCodeFallsBackToMetadataIcon() {
+        // Given: 无插件图标（无插件 / 插件未带图标资源，解析为 null）
+        testGame.setIconUrl("/icons/mc.png");
+        when(gameMetadataMapper.selectByGameCode("minecraft")).thenReturn(testGame);
+        when(pluginFrameworkService.getPluginIconUrl("minecraft")).thenReturn(null);
+
+        // When
+        GameVO result = gameService.getGameByCode("minecraft");
+
+        // Then
+        assertEquals("/icons/mc.png", result.getIconUrl());
+    }
+
+    @Test
     @DisplayName("根据游戏代码查询-游戏不存在")
     void testGetGameByCodeNotFound() {
         // Given
@@ -386,6 +417,52 @@ class GameServiceTest {
         assertEquals("gameservermanagers/gameserver", vo.getConfig().get("imageRepo"));
         assertEquals("l4d2", vo.getConfig().get("imageTag"));
         assertFalse(vo.getConfig().containsKey("old"));
+    }
+
+    @Test
+    @DisplayName("getDeployConfig 元数据无该部署类型节时，仍可使用插件声明的配置")
+    void testGetDeployConfig_pluginDeclarationWithoutMetadataSection() {
+        // Given：纯元数据 yml（只剩 defaultPorts/version），编排整节由插件声明
+        GameMetadata game = new GameMetadata();
+        game.setId(1L);
+        game.setGameCode("freekill");
+        game.setDeployConfig(Map.of(
+                "defaultPorts", Map.of("game", 9527, "query", 9527),
+                "version", "latest"));
+        when(gameMetadataMapper.selectById(1L)).thenReturn(game);
+
+        GameEnhancementExtension ext = mock(GameEnhancementExtension.class);
+        when(ext.getDeployConfigs()).thenReturn(List.of(
+                new DeployConfigDeclaration("docker-compose",
+                        Map.of("composeTemplate", "services:\n  freekill:\n    image: firfe/freekill:0.1.14"))));
+        when(pluginFrameworkService.getExtensionByGameCode("freekill")).thenReturn(ext);
+
+        // When
+        DeployConfigVO vo = gameService.getDeployConfig(1L, "docker-compose");
+
+        // Then
+        assertNotNull(vo.getComposeTemplate());
+        assertEquals("services:\n  freekill:\n    image: firfe/freekill:0.1.14", vo.getComposeTemplate());
+        assertEquals(9527, vo.getDefaultPorts().get("game"));
+    }
+
+    @Test
+    @DisplayName("getDeployConfig 元数据 deployConfig 为 null 时也能用插件声明")
+    void testGetDeployConfig_pluginDeclarationWhenMetadataDeployConfigNull() {
+        GameMetadata game = new GameMetadata();
+        game.setId(1L);
+        game.setGameCode("freekill");
+        game.setDeployConfig(null);
+        when(gameMetadataMapper.selectById(1L)).thenReturn(game);
+
+        GameEnhancementExtension ext = mock(GameEnhancementExtension.class);
+        when(ext.getDeployConfigs()).thenReturn(List.of(
+                new DeployConfigDeclaration("docker-compose", Map.of("composeTemplate", "services: {}"))));
+        when(pluginFrameworkService.getExtensionByGameCode("freekill")).thenReturn(ext);
+
+        DeployConfigVO vo = gameService.getDeployConfig(1L, "docker-compose");
+
+        assertEquals("services: {}", vo.getConfig().get("composeTemplate"));
     }
 
     @Test

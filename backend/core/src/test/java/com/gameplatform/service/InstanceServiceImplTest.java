@@ -77,6 +77,9 @@ class InstanceServiceImplTest {
     @Mock
     private com.gameplatform.deploy.DeployConfigAssembler deployConfigAssembler;
 
+    @Mock
+    private com.gameplatform.plugin.service.PluginFrameworkService pluginFrameworkService;
+
     @InjectMocks
     private InstanceServiceImpl instanceService;
 

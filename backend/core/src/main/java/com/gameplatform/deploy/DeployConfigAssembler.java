@@ -4,11 +4,15 @@ import com.gameplatform.entity.GameInstance;
 import com.gameplatform.entity.GameMetadata;
 import com.gameplatform.mapper.GameInstanceMapper;
 import com.gameplatform.mapper.GameMetadataMapper;
+import com.gameplatform.plugin.extension.DeployConfigDeclaration;
+import com.gameplatform.plugin.extension.GameEnhancementExtension;
+import com.gameplatform.plugin.service.PluginFrameworkService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -42,6 +46,7 @@ public class DeployConfigAssembler {
 
     private final GameInstanceMapper instanceMapper;
     private final GameMetadataMapper gameMetadataMapper;
+    private final PluginFrameworkService pluginFrameworkService;
 
     /**
      * 按实例 ID 装配（供 {@code DeployService} 等手头只有 ID 的调用方使用）。
@@ -69,21 +74,32 @@ public class DeployConfigAssembler {
     public Map<String, Object> forInstance(GameInstance instance) {
         Map<String, Object> config = new HashMap<>();
 
-        // 1. 游戏元数据部署类型模板（docker.image、linuxgsm-docker 变量声明等）
+        // 1. 部署类型模板：插件声明的部署配置优先（整节替换），否则回退游戏元数据 deployConfig 的同名节。
+        //    纯元数据 yml（编排归插件）时元数据没有该 deployType 节，也必须能拿到插件声明的 composeTemplate。
         try {
             GameMetadata game = gameMetadataMapper.selectById(instance.getGameId());
-            if (game != null && game.getDeployConfig() != null) {
+            if (game != null) {
                 String deployType = instance.getDeployType();
-                if (deployType != null && !deployType.isEmpty()) {
-                    Object typeConfig = game.getDeployConfig().get(deployType);
-                    if (typeConfig instanceof Map<?, ?> typeMap) {
-                        typeMap.forEach((k, v) -> config.put(String.valueOf(k), v));
+                Map<String, Object> typeConfig = findPluginDeployConfig(game.getGameCode(), deployType);
+                if (typeConfig == null && game.getDeployConfig() != null
+                        && deployType != null && !deployType.isEmpty()) {
+                    Object raw = game.getDeployConfig().get(deployType);
+                    if (raw instanceof Map<?, ?> rawMap) {
+                        typeConfig = new HashMap<>();
+                        for (Map.Entry<?, ?> e : rawMap.entrySet()) {
+                            typeConfig.put(String.valueOf(e.getKey()), e.getValue());
+                        }
                     }
                 }
+                if (typeConfig != null) {
+                    config.putAll(typeConfig);
+                }
                 // defaultPorts：适配器据此判断用户是否改了端口（决定要不要注入端口映射）
-                Object defaultPorts = game.getDeployConfig().get("defaultPorts");
-                if (defaultPorts instanceof Map) {
-                    config.put("defaultPorts", defaultPorts);
+                if (game.getDeployConfig() != null) {
+                    Object defaultPorts = game.getDeployConfig().get("defaultPorts");
+                    if (defaultPorts instanceof Map) {
+                        config.put("defaultPorts", defaultPorts);
+                    }
                 }
             }
         } catch (Exception e) {
@@ -138,6 +154,34 @@ public class DeployConfigAssembler {
         log.debug("装配部署配置完成: instanceId={}, deployType={}, image={}",
                 instance.getId(), instance.getDeployType(), config.get("image"));
         return config;
+    }
+
+    /**
+     * 读取插件声明的部署配置（整节）；无插件 / 未声明该 deployType 时返回 null。
+     */
+    private Map<String, Object> findPluginDeployConfig(String gameCode, String deployType) {
+        if (gameCode == null || gameCode.isBlank() || deployType == null || deployType.isBlank()) {
+            return null;
+        }
+        try {
+            GameEnhancementExtension ext = pluginFrameworkService.getExtensionByGameCode(gameCode);
+            if (ext == null) {
+                return null;
+            }
+            List<DeployConfigDeclaration> decls = ext.getDeployConfigs();
+            if (decls == null) {
+                return null;
+            }
+            for (DeployConfigDeclaration decl : decls) {
+                if (deployType.equals(decl.deployType()) && decl.config() != null) {
+                    return decl.config();
+                }
+            }
+        } catch (Exception e) {
+            log.warn("读取插件声明的部署配置失败: gameCode={}, deployType={}, err={}",
+                    gameCode, deployType, e.getMessage());
+        }
+        return null;
     }
 
     /**

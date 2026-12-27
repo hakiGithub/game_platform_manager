@@ -226,7 +226,10 @@ async function loadPluginMenus() {
 
         menus.push({
           index: `/extensions/app/${gameCode}`,
-          icon: "Compass",
+          // 插件入口图标：优先使用插件自己的游戏图标（manifest.icon，后端已校验资源存在）；
+          // 无图标或图片加载失败时回退 Compass（见 handlePluginIconError）。
+          icon: manifest?.icon || "Compass",
+          iconIsImage: Boolean(manifest?.icon),
           title: plugin.pluginName || manifest?.gameName || gameCode,
           children: children.length
             ? children
@@ -241,6 +244,15 @@ async function loadPluginMenus() {
   } catch (error) {
     console.error("Failed to load plugin menus:", error);
   }
+}
+
+/**
+ * 插件图标加载失败（如旧插件未带图标资源）时回退为 Compass 图标，避免出现裂图。
+ */
+function handlePluginIconError(item) {
+  if (!item) return;
+  item.iconIsImage = false;
+  item.icon = "Compass";
 }
 
 function handleSelect(index) {
@@ -299,7 +311,10 @@ onMounted(loadPluginMenus);
           <template v-for="item in section.items" :key="item.index">
             <el-sub-menu v-if="item.children" :index="item.index">
               <template #title>
-                <el-icon><component :is="item.icon" /></el-icon>
+                <el-icon v-if="item.iconIsImage" class="plugin-entry-icon">
+                  <img :src="item.icon" alt="" @error="handlePluginIconError(item)" />
+                </el-icon>
+                <el-icon v-else><component :is="item.icon" /></el-icon>
                 <span>{{ item.title }}</span>
               </template>
               <!-- 二级嵌套：插件分组（组 → 叶子） -->
@@ -480,6 +495,19 @@ onMounted(loadPluginMenus);
   border-radius: 6px;
   line-height: 40px;
   transition: color var(--transition-duration-fast), background var(--transition-duration-fast), border-color var(--transition-duration-fast);
+}
+
+/* 插件入口图标：用插件自己的游戏图标（<img>），与 Element 图标视觉尺寸对齐 */
+:deep(.plugin-entry-icon) {
+  overflow: visible;
+}
+
+:deep(.plugin-entry-icon img) {
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  object-fit: contain;
 }
 
 :deep(.el-menu-item:hover),

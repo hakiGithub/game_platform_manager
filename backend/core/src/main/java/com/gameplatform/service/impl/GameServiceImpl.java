@@ -182,30 +182,33 @@ public class GameServiceImpl implements GameService {
         if (game == null) {
             throw new BusinessException("游戏不存在: " + gameId);
         }
-        if (game.getDeployConfig() == null) {
-            throw new BusinessException("游戏部署配置为空");
-        }
-
-        Object typeConfig = game.getDeployConfig().get(deployType);
-        if (!(typeConfig instanceof Map)) {
-            throw new BusinessException("不支持的部署类型: " + deployType);
-        }
-
-        @SuppressWarnings("unchecked")
-        Map<String, Object> config = (Map<String, Object>) typeConfig;
-
-        // 插件声明的部署配置整节替换（插件优先，读取时合并）
+        // 插件声明的部署配置优先（整节替换）。
+        // 即使游戏元数据（games/{code}.yml）里没有该 deployType 的配置节（纯元数据 yml，编排归插件），
+        // 只要插件声明了 DeployConfigDeclaration，也应能取到配置——这是「新游戏扩展 SOP」的标准形态。
+        Map<String, Object> config = null;
         for (DeployConfigDeclaration decl : getPluginDeployConfigs(game)) {
             if (deployType.equals(decl.deployType()) && decl.config() != null) {
                 config = decl.config();
                 break;
             }
         }
+        if (config == null) {
+            if (game.getDeployConfig() == null) {
+                throw new BusinessException("游戏部署配置为空");
+            }
+            Object typeConfig = game.getDeployConfig().get(deployType);
+            if (!(typeConfig instanceof Map)) {
+                throw new BusinessException("不支持的部署类型: " + deployType);
+            }
+            @SuppressWarnings("unchecked")
+            Map<String, Object> typeMap = (Map<String, Object>) typeConfig;
+            config = typeMap;
+        }
 
         DeployConfigVO vo = new DeployConfigVO();
         vo.setDeployType(deployType);
         vo.setConfig(config);
-        if (game.getDeployConfig().get("defaultPorts") instanceof Map<?, ?> ports) {
+        if (game.getDeployConfig() != null && game.getDeployConfig().get("defaultPorts") instanceof Map<?, ?> ports) {
             Map<String, Integer> defaultPorts = new LinkedHashMap<>();
             ports.forEach((key, value) -> {
                 if (value instanceof Number number) {
@@ -244,6 +247,14 @@ public class GameServiceImpl implements GameService {
     private GameVO convertToVO(GameMetadata game) {
         GameVO vo = new GameVO();
         BeanUtil.copyProperties(game, vo);
+        // 游戏图标：插件可提供（扩展点 getIcon() 指向的图标资源存在于插件 UI 包内时优先），
+        // 否则沿用游戏元数据（games/{code}.yml）的 iconUrl 兜底。
+        if (game != null && game.getGameCode() != null && !game.getGameCode().isBlank()) {
+            String pluginIconUrl = pluginFrameworkService.getPluginIconUrl(game.getGameCode());
+            if (pluginIconUrl != null) {
+                vo.setIconUrl(pluginIconUrl);
+            }
+        }
         // 合并插件声明的部署方式选项（v3.6.0）：插件声明即选项，
         // 仅合并主应用支持的部署类型 code，未知 code 忽略并告警
         List<DeployConfigDeclaration> decls = getPluginDeployConfigs(game);

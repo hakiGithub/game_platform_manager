@@ -36,6 +36,9 @@ class DeployConfigAssemblerTest {
     @Mock
     private GameMetadataMapper gameMetadataMapper;
 
+    @Mock
+    private com.gameplatform.plugin.service.PluginFrameworkService pluginFrameworkService;
+
     @InjectMocks
     private DeployConfigAssembler assembler;
 

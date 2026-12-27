@@ -134,34 +134,36 @@ public class PluginSpringContextFactory {
         InstanceFileService instanceFileService = mainContext.getBean(InstanceFileService.class);
         InstanceArchiveImportService archiveImportService =
                 mainContext.getBean(InstanceArchiveImportService.class);
-        childContext.getBeanFactory().registerSingleton("instanceQueryService", instanceQueryService);
-        childContext.getBeanFactory().registerSingleton("hostQueryService", hostQueryService);
-        childContext.getBeanFactory().registerSingleton("fileAccessService", fileAccessService);
-        childContext.getBeanFactory().registerSingleton("instanceFileService", instanceFileService);
-        childContext.getBeanFactory().registerSingleton("instanceArchiveImportService", archiveImportService);
+        registerHostService(childContext, "instanceQueryService", InstanceQueryService.class, instanceQueryService);
+        registerHostService(childContext, "hostQueryService", HostQueryService.class, hostQueryService);
+        registerHostService(childContext, "fileAccessService", FileAccessService.class, fileAccessService);
+        registerHostService(childContext, "instanceFileService", InstanceFileService.class, instanceFileService);
+        registerHostService(childContext, "instanceArchiveImportService", InstanceArchiveImportService.class, archiveImportService);
         // 注入 TaskService（ADR-025）：插件通过此接口提交/查询/取消任务
         TaskService taskService = mainContext.getBean(TaskService.class);
-        childContext.getBeanFactory().registerSingleton("taskService", taskService);
+        registerHostService(childContext, "taskService", TaskService.class, taskService);
         // 注入 SshTunnelService（ADR-0009）：绑定 pluginId 的 SSH 隧道能力
         SshTunnelService sshTunnelService = sshTunnelManager.forPlugin(pluginId);
-        childContext.getBeanFactory().registerSingleton("sshTunnelService", sshTunnelService);
+        registerHostService(childContext, "sshTunnelService", SshTunnelService.class, sshTunnelService);
         // 注入 ScheduleService（ADR-0011）：绑定 pluginId+source 的定时计划能力（来源隔离）
         String scheduleSource = extension.getGameCode().toUpperCase();
         ScheduleService scheduleService = new PluginScheduleServiceAdapter(
                 scheduleManagementService, pluginId, scheduleSource);
-        childContext.getBeanFactory().registerSingleton("scheduleService", scheduleService);
+        registerHostService(childContext, "scheduleService", ScheduleService.class, scheduleService);
         // 注入 RconService（ADR-0016）：绑定 pluginId 的 RCON 宿主能力（审计调用方标识）
         RconService rconService = rconServiceFactory.forPlugin(pluginId);
-        childContext.getBeanFactory().registerSingleton("rconService", rconService);
+        registerHostService(childContext, "rconService", RconService.class, rconService);
         // 注入 CloudDriveService（ADR-0024）：绑定 pluginId 的云盘宿主能力（审计调用方标识）
         com.gameplatform.plugin.service.CloudDriveService cloudDriveService =
                 mainContext.getBean(com.gameplatform.clouddrive.CloudDriveServiceFactory.class).forPlugin(pluginId);
-        childContext.getBeanFactory().registerSingleton("cloudDriveService", cloudDriveService);
+        registerHostService(childContext, "cloudDriveService",
+                com.gameplatform.plugin.service.CloudDriveService.class, cloudDriveService);
         // 注入 HostToolingService（ADR-0026）：绑定 pluginId 与插件资源域的工具容器宿主能力。
         com.gameplatform.plugin.service.HostToolingService hostToolingService =
                 mainContext.getBean(com.gameplatform.clouddrive.HostToolingServiceFactory.class)
                         .forPlugin(pluginId, wrapper.getPluginClassLoader());
-        childContext.getBeanFactory().registerSingleton("hostToolingService", hostToolingService);
+        registerHostService(childContext, "hostToolingService",
+                com.gameplatform.plugin.service.HostToolingService.class, hostToolingService);
         log.info("  已注册插件可用服务: InstanceQueryService, HostQueryService, FileAccessService, InstanceFileService, InstanceArchiveImportService, TaskService, SshTunnelService, ScheduleService, RconService, CloudDriveService, HostToolingService");
 
         // 5. 扫描插件包路径
@@ -813,6 +815,20 @@ public class PluginSpringContextFactory {
             if (ctx.getBean(name) == bean) return name;
         }
         return bean.getClass().getName();
+    }
+
+    /**
+     * 向插件子容器注册一个宿主服务实例，并标为 primary（主选）。
+     *
+     * <p>原因：子容器的 bean 名（如 {@code instanceFileService}）与父容器里主应用自己的实现 bean 名
+     * （如 {@code instanceFileServiceImpl}）不同时，子容器按类型注入会同时看到两者；
+     * 若插件构造器参数名又没有恰好等于这里的 bean 名（例如写成 {@code fileService}），
+     * Spring 无法按参数名消歧，会抛 {@code NoUniqueBeanDefinitionException}。
+     * 标 primary 后，按类型注入一律优先选用子容器里的宿主服务实例。
+     */
+    private static <T> void registerHostService(AnnotationConfigApplicationContext ctx,
+                                                String beanName, Class<T> type, T instance) {
+        ctx.registerBean(beanName, type, () -> instance, bd -> bd.setPrimary(true));
     }
 
     /**

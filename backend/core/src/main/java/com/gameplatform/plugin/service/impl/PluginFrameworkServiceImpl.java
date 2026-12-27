@@ -248,7 +248,12 @@ public class PluginFrameworkServiceImpl implements PluginFrameworkService {
             }
 
             String fullPath = "ui/" + resourcePath;
-            InputStream inputStream = plugin.getPluginClassLoader().getResourceAsStream(fullPath);
+            ClassLoader classLoader = plugin.getPluginClassLoader();
+            if (classLoader == null) {
+                // 插件加载器不可用（或测试 mock）时视为资源不存在，避免调用方（如图标解析）被 NPE 打断
+                return null;
+            }
+            InputStream inputStream = classLoader.getResourceAsStream(fullPath);
             if (inputStream == null) {
                 log.warn("插件资源不存在: {} -> {}", pluginId, fullPath);
                 return null;
@@ -329,6 +334,35 @@ public class PluginFrameworkServiceImpl implements PluginFrameworkService {
         return getExtensionByPluginId(pluginId);
     }
 
+    @Override
+    public String getPluginIconUrl(String gameCode) {
+        if (gameCode == null || gameCode.isBlank()) {
+            return null;
+        }
+        GameEnhancementExtension extension = getExtensionByGameCode(gameCode);
+        if (extension == null) {
+            return null;
+        }
+        String icon = extension.getIcon();
+        if (icon == null || icon.isBlank()) {
+            return null;
+        }
+        // 统一成相对 ui/ 的路径（兼容插件填 "assets/icon.png" 或 "/assets/icon.png"）
+        String iconPath = icon.startsWith("/") ? icon.substring(1) : icon;
+        Optional<String> pluginId = getPluginIdByGameCode(gameCode);
+        if (pluginId.isEmpty()) {
+            return null;
+        }
+        // 只有图标资源在插件 JAR 内实际存在才使用插件图标，避免页面出现裂图；
+        // 缺失时返回 null 让调用方回退到游戏元数据的静态图标。
+        byte[] content = getPluginResource(pluginId.get(), iconPath);
+        if (content == null || content.length == 0) {
+            log.debug("插件 [{}] 未携带图标资源 {}，回退游戏元数据图标", pluginId.get(), iconPath);
+            return null;
+        }
+        return PluginUtils.buildResourceUrlPrefix(gameCode) + "/" + iconPath;
+    }
+
     private PluginStatusVO buildPluginStatusVO(PluginWrapper plugin) {
         PluginState state = plugin.getPluginState();
         // MANIFEST.MF 由 maven-jar-plugin 用 UTF-8 写入，但 Java Manifest 类按 ISO-8859-1 读取，
@@ -406,7 +440,9 @@ public class PluginFrameworkServiceImpl implements PluginFrameworkService {
                         .gameName(extension.getGameName())
                         .version(extension.getVersion())
                         .description(extension.getDescription())
-                        .icon("/plugin/" + gameCode + "/ui/" + extension.getIcon())
+                        // 图标 URL 需为可直接加载的完整地址（Sidebar 插件入口、插件卡片等使用）：
+                        // 仅当插件 getIcon() 指向的资源在插件包内真实存在才返回，否则 null（调用方回退默认图标）。
+                        .icon(getPluginIconUrl(gameCode))
                         .frontendEntry(PluginUtils.buildFrontendEntryUrl(gameCode, extension.getFrontendEntry()))
                         .frontend(PluginManifestVO.FrontendConfig.builder()
                                 .entry(PluginUtils.buildFrontendEntryUrl(gameCode, extension.getFrontendEntry()))

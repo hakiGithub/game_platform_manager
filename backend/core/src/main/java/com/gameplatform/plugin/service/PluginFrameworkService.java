@@ -153,4 +153,24 @@ public interface PluginFrameworkService {
      */
     GameEnhancementExtension getExtensionByGameCode(String gameCode);
 
+    /**
+     * 获取插件提供的游戏图标 URL（供游戏目录、实例列表等页面直接作为 {@code <img src>} 使用）。
+     *
+     * <p>解析规则：
+     * <ul>
+     *   <li>该游戏已加载插件，且扩展点 {@link GameEnhancementExtension#getIcon()} 指向的图标资源
+     *       在插件 UI 包里**实际存在**（{@code getPluginResource} 非空）时，返回
+     *       {@code /api/pf4j/plugin/{gameCode}/ui/{icon}}；</li>
+     *   <li>否则返回 {@code null}，调用方回退到游戏元数据（{@code games/{code}.yml}）的
+     *       {@code iconUrl}（平台自带静态图标）。</li>
+     * </ul>
+     *
+     * <p>每次调用实时解析，不缓存——插件热部署 / 卸载后立即生效。
+     * 返回的 URL 位于已放行的插件 UI 静态资源路径下，可被浏览器 {@code <img>} 直接加载（无需鉴权头）。
+     *
+     * @param gameCode 游戏编码
+     * @return 插件图标 URL；无插件、未声明图标或图标资源缺失时返回 null
+     */
+    String getPluginIconUrl(String gameCode);
+
 }

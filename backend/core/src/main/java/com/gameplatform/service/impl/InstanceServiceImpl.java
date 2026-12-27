@@ -21,6 +21,7 @@ import com.gameplatform.mapper.GameMetadataMapper;
 import com.gameplatform.instanceinfo.InstanceInfoService;
 import com.gameplatform.mapper.HostMapper;
 import com.gameplatform.plugin.listener.PluginLifecycleHook;
+import com.gameplatform.plugin.service.PluginFrameworkService;
 import com.gameplatform.rcon.RconConnectionManager;
 import com.gameplatform.service.DeployService;
 import com.gameplatform.service.InstanceService;
@@ -63,6 +64,7 @@ public class InstanceServiceImpl implements InstanceService {
     private final DeploymentAccess deployAccess;
     private final InstanceTransactionService instanceTransactionService;
     private final com.gameplatform.deploy.DeployConfigAssembler deployConfigAssembler;
+    private final PluginFrameworkService pluginFrameworkService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -796,7 +798,9 @@ public class InstanceServiceImpl implements InstanceService {
         GameMetadata game = gameMetadataMapper.selectById(instance.getGameId());
         if (game != null) {
             vo.setGameName(game.getGameName());
-            vo.setIconUrl(game.getIconUrl());
+            // 游戏图标：插件提供的图标（存在时）优先，否则沿用游戏元数据 iconUrl 兜底
+            String pluginIconUrl = pluginFrameworkService.getPluginIconUrl(game.getGameCode());
+            vo.setIconUrl(pluginIconUrl != null ? pluginIconUrl : game.getIconUrl());
         }
 
         // 状态派生统一出自 InstanceStatus 枚举（ADR-0005）：status=wireKey，runStatusDesc=description

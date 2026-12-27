@@ -60,6 +60,9 @@ class DeployServiceTest {
     @Mock
     private GameMetadataMapper gameMetadataMapper;
 
+    @Mock
+    private com.gameplatform.plugin.service.PluginFrameworkService pluginFrameworkService;
+
     private Host testHost;
     private GameInstance testInstance;
 
@@ -87,7 +90,7 @@ class DeployServiceTest {
         setField(deployService, "hostMapper", hostMapper);
         setField(deployService, "remoteHost", remoteHost);
         setField(deployService, "deployConfigAssembler",
-                new com.gameplatform.deploy.DeployConfigAssembler(instanceMapper, gameMetadataMapper));
+                new com.gameplatform.deploy.DeployConfigAssembler(instanceMapper, gameMetadataMapper, pluginFrameworkService));
 
         // 默认 mock 行为
         when(adapterFactory.getAdapter(any(DeployAdapter.DeployType.class))).thenReturn(deployAdapter);
