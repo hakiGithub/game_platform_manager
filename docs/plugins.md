@@ -29,7 +29,7 @@
 | `plugin-l4d2` | `l4d2` | 求生之路2 | `D:\program\ai\gpm-workspace\plugin-l4d2` | 独立 git 仓库（[GitHub](https://github.com/hakiGithub/plugin-l4d2)） | RCON 直连 | `e2e/plugins/l4d2`（28） |
 | `plugin-dst` | `dst` | 饥荒联机版 | `D:\program\ai\gpm-workspace\plugin-dst` | 独立 git 仓库 | tmux send-keys + 日志解析 | `e2e/plugins/dst`（8） |
 | `plugin-dnf-tw` | `dnf_tw` | DNF 台服 | `D:\program\ai\gpm-workspace\plugin-dnf-tw` | 独立 git 仓库 | 直连游戏 MySQL | `e2e/plugins/dnf_tw`（11） |
-| `plugin-sdtd` | `sdtd` | 7 Days to Die | `D:\program\ai\gpm-workspace\plugin-7dtd` | 独立 git 仓库 | 游戏自带 HTTP Web API | `e2e/plugins/sdtd`（8） |
+| `plugin-sdtd` | `sdtd` | 7 Days to Die | `D:\program\ai\gpm-workspace\plugin-7dtd` | 独立 git 仓库（[GitHub](https://github.com/hakiGithub/plugin-7dtd)） | 游戏自带 HTTP Web API | `e2e/plugins/sdtd`（8） |
 
 > E2E 全部放在**主仓库** `frontend/e2e/plugins/{gameCode}/`，不放插件仓库：
 > 测的是"插件被主应用装上之后的样子"（Wujie 容器、宿主侧边栏、平台 REST、
@@ -45,10 +45,10 @@
 
 | plugin.id | gameCode | 游戏 | 仓库位置 | 通信路线 | 状态 |
 |-----------|----------|------|---------|---------|------|
-| `plugin-minecraft` | `minecraft` | 我的世界（Java 版） | `D:\program\ai\gpm-workspace\plugin-minecraft` | RCON + Query | 开发中，尚未登记为已上线 |
-| `plugin-freekill` | `freekill` | FreeKill（新月杀） | `D:\program\ai\gpm-workspace\plugin-freekill` | UDP `fkGetDetail` + 控制台（宿主机 `script` + `docker attach` 容器主 pty） | 开发中，尚未登记为已上线 |
-| `plugin-fivem` | `fivem` | FiveM（GTA V 私服） | `D:\program\ai\gpm-workspace\plugin-fivem` | 只读 HTTP（`/dynamic.json`、`/info.json`）+ stdin 控制台；bridge resource 为二期 | 开发中，尚未登记为已上线 |
-| `plugin-dn` | `dn` | 龙之谷（Dragon Nest） | `D:\program\ai\gpm-workspace\plugin-dn` | 直连 MSSQL 存储过程（5 库） | 开发中，尚未登记为已上线 |
+| `plugin-minecraft` | `minecraft` | 我的世界（Java 版） | `D:\program\ai\gpm-workspace\plugin-minecraft`（[GitHub](https://github.com/hakiGithub/plugin-minecraft)） | RCON + Query | 开发中，尚未登记为已上线 |
+| `plugin-freekill` | `freekill` | FreeKill（新月杀） | `D:\program\ai\gpm-workspace\plugin-freekill`（[GitHub](https://github.com/hakiGithub/plugin-freekill)） | UDP `fkGetDetail` + 控制台（宿主机 `script` + `docker attach` 容器主 pty） | 开发中，尚未登记为已上线 |
+| `plugin-fivem` | `fivem` | FiveM（GTA V 私服） | `D:\program\ai\gpm-workspace\plugin-fivem`（[GitHub](https://github.com/hakiGithub/plugin-fivem)） | 只读 HTTP（`/dynamic.json`、`/info.json`）+ stdin 控制台；bridge resource 为二期 | 开发中，尚未登记为已上线 |
+| `plugin-dn` | `dn` | 龙之谷（Dragon Nest） | `D:\program\ai\gpm-workspace\plugin-dn`（[GitHub](https://github.com/hakiGithub/plugin-dn)） | 直连 MSSQL 存储过程（5 库） | 开发中，尚未登记为已上线 |
 
 > 四个插件的 compose 编排模板均由插件自身（`*DeployConfig`）声明，
 > `games/*.yml` 只保留元数据与默认端口——这是「新游戏扩展 SOP」的标准形态。
