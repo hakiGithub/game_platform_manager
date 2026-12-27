@@ -22,7 +22,7 @@ param(
 
 # === 路径常量 ===
 $SCRIPT_DIR = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
-if (-not $SCRIPT_DIR) { $SCRIPT_DIR = "D:\program\ai\game_platform_manger\backend\scripts" }
+if (-not $SCRIPT_DIR) { $SCRIPT_DIR = "D:\program\ai\gpm-workspace\game_platform_manger\backend\scripts" }
 $BACKEND_DIR = Split-Path -Parent $SCRIPT_DIR
 $PROJECT_DIR = Split-Path -Parent $BACKEND_DIR
 # plugin-l4d2 是独立仓库（默认与主仓库同级，可用 GPM_L4D2_REPO 覆盖）

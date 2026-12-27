@@ -61,7 +61,7 @@
                 <version>${sdk.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.gameplatform</groupId>
+                <groupId>io.github.hakigithub</groupId>
                 <artifactId>gpm-core</artifactId>
                 <version>${project.version}</version>
             </dependency>

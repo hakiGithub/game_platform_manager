@@ -13,7 +13,7 @@
          http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>com.gameplatform</groupId>
+    <groupId>io.github.hakigithub</groupId>
     <artifactId>plugin-mygame</artifactId>
     <version>1.0.0</version>
     <packaging>jar</packaging>
@@ -39,7 +39,7 @@
     <dependencies>
         <!-- 插件扩展点 SDK（GameEnhancementExtension / PluginMenuDeclaration / ExtensionClient / 宿主服务面） -->
         <dependency>
-            <groupId>com.gameplatform</groupId>
+            <groupId>io.github.hakigithub</groupId>
             <artifactId>gpm-plugin</artifactId>
             <version>${gameplatform.version}</version>
             <scope>provided</scope>
@@ -47,7 +47,7 @@
 
         <!-- API 契约（Result / InstanceVO / AbstractExtension 等） -->
         <dependency>
-            <groupId>com.gameplatform</groupId>
+            <groupId>io.github.hakigithub</groupId>
             <artifactId>gpm-api</artifactId>
             <version>${gameplatform.version}</version>
             <scope>provided</scope>
