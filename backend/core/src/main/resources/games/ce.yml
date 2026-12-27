@@ -1,9 +1,9 @@
 game:
-  code: onset
-  name: Onset
-  description: Onset 游戏服务端（基于 LinuxGSM Docker 部署）
+  code: ce
+  name: Conan Exiles
+  description: Conan Exiles 游戏服务端（基于 LinuxGSM Docker 部署）
   version: "latest"
-  icon: /icons/onset.jpg
+  icon: /icons/ce.png
 
   # 支持的部署方式
   deployTypes:
@@ -12,34 +12,35 @@ game:
   # 默认端口
   defaultPorts:
     game: 7777
-    http: 7778
+    rawUdp: 7778
+    query: 27015
 
   # LinuxGSM Docker部署配置
-  # 基于 gameservermanagers/gameserver:onset 镜像
+  # 基于 gameservermanagers/gameserver:ce 镜像
   # 参考: https://github.com/GameServerManagers/docker-gameserver
-  # 特点: 容器内置 LinuxGSM 和 onsetserver 脚本，以 linuxgsm 用户运行，数据持久化在 /data
+  # 特点: 容器内置 LinuxGSM 和 ceserver 脚本，以 linuxgsm 用户运行，数据持久化在 /data
   linuxgsmDocker:
-    shortname: onsetserver
+    shortname: ceserver
     imageRepo: gameservermanagers/gameserver
-    imageTag: onset
+    imageTag: ce
     composeTemplate: |
       services:
-        onsetserver:
-          image: ${IMAGE_REPO:-gameservermanagers/gameserver}:${IMAGE_TAG:-onset}
-          container_name: ${CONTAINER_NAME:-onsetserver-lgsm}
+        ceserver:
+          image: ${IMAGE_REPO:-gameservermanagers/gameserver}:${IMAGE_TAG:-ce}
+          container_name: ${CONTAINER_NAME:-ceserver-lgsm}
           network_mode: host
           restart: unless-stopped
           volumes:
-            - ${DATA_VOLUME:-onset-lgsm-data}:/data
+            - ${DATA_VOLUME:-ce-lgsm-data}:/data
             - /etc/localtime:/etc/localtime:ro
           environment:
-            - LGSM_GAMESERVERNAME=onsetserver
+            - LGSM_GAMESERVERNAME=ceserver
 
     variables:
       - name: CONTAINER_NAME
         label: 容器名称
         type: string
-        defaultValue: "onsetserver-lgsm"
+        defaultValue: "ceserver-lgsm"
         required: false
         description: Docker 容器名称
         hidden: true
@@ -53,17 +54,17 @@ game:
       - name: IMAGE_TAG
         label: 镜像标签
         type: string
-        defaultValue: "onset"
+        defaultValue: "ce"
         required: false
         description: 镜像标签（即 LinuxGSM 游戏服务器简称）
         hidden: true
       - name: DATA_VOLUME
         label: 数据卷名
         type: string
-        defaultValue: "onset-lgsm-data"
+        defaultValue: "ce-lgsm-data"
         required: false
         description: 数据持久化卷名（挂载到容器 /data）
         hidden: true
 
     namedVolumes:
-      - onset-lgsm-data
+      - ce-lgsm-data

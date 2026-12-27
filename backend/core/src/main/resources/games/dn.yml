@@ -1,0 +1,18 @@
+game:
+  code: dn
+  name: 龙之谷
+  description: 龙之谷（Dragon Nest）服务端，由 plugin-dn 插件提供管理台（MSSQL 存储过程）
+  version: "latest"
+  icon: ""
+
+  # 分层约定：元数据只放「这游戏叫什么、默认端口」；
+  # compose 编排模板（db + dndb 两容器）由 plugin-dn 的 DnDeployConfig 声明。
+  deployTypes:
+    - docker-compose
+
+  # 默认端口：玩家侧登录/村庄/游戏服 + 管理面板（MSSQL 的宿主机映射端口由部署模板决定）
+  defaultPorts:
+    game: 14300
+    village: 14400
+    gameServer: 14500
+    panel: 18650

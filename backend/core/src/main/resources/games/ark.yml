@@ -12,9 +12,9 @@ game:
   # 默认端口
   defaultPorts:
     game: 7777
+    rawUdp: 7778
     query: 27015
     rcon: 27020
-    beacon: 7778
 
   # LinuxGSM Docker部署配置
   # 基于 gameservermanagers/gameserver:ark 镜像

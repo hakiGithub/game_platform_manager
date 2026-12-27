@@ -12,12 +12,13 @@ game:
     - docker-compose
     - linuxgsm-docker
 
-  # 默认端口
-  # 注意：Source 引擎（L4D2）的 RCON 端口与游戏端口相同（27015）
+  # 默认端口（与 LinuxGSM l4d2server 官方端口表一致）
+  # 注意：Source 引擎（L4D2）的 Query 与 RCON 端口均与游戏端口相同（27015）
   defaultPorts:
     game: 27015
-    query: 27016
+    query: 27015
     rcon: 27015
+    sourceTV: 27020
     steam: 27005
 
   # 环境依赖

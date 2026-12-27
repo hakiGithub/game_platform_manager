@@ -12,8 +12,7 @@ game:
   # 默认端口
   defaultPorts:
     game: 16261
-    query: 16262
-    rcon: 16263
+    query: 16261
 
   # LinuxGSM Docker部署配置
   # 基于 gameservermanagers/gameserver:pz 镜像

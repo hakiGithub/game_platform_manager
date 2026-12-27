@@ -12,10 +12,10 @@ game:
   # 默认端口
   defaultPorts:
     game: 27015
-    query: 27016
+    query: 27015
     rcon: 27015
-    steam: 27005
     sourceTV: 27020
+    steam: 27005
 
   # LinuxGSM Docker部署配置
   # 基于 gameservermanagers/gameserver:tf2c 镜像

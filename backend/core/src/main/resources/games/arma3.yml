@@ -12,9 +12,11 @@ game:
   # 默认端口
   defaultPorts:
     game: 2302
+    voice: 2302
     query: 2303
-    rcon: 2304
-    steam: 2302
+    steam: 2304
+    voiceUnused: 2305
+    battleEye: 2306
 
   # LinuxGSM Docker部署配置
   # 基于 gameservermanagers/gameserver:arma3 镜像

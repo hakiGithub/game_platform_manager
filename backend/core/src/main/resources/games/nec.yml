@@ -11,10 +11,7 @@ game:
 
   # 默认端口
   defaultPorts:
-    game: 27015
-    query: 27016
-    rcon: 27017
-    steam: 27005
+    game: 14159
 
   # LinuxGSM Docker部署配置
   # 基于 gameservermanagers/gameserver:nec 镜像

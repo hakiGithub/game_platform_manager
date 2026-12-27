@@ -1,0 +1,16 @@
+game:
+  code: freekill
+  name: 新月杀（FreeKill）
+  description: FreeKill（新月杀）开源桌游引擎服务端，由 plugin-freekill 插件提供管理台
+  version: "latest"
+  icon: ""
+
+  # 分层约定：元数据只放「这游戏叫什么、默认端口」；
+  # compose 编排模板由 plugin-freekill 的 FreekillDeployConfig 声明（不再把编排写进 yml）。
+  deployTypes:
+    - docker-compose
+
+  # 默认端口：游戏端口 TCP + UDP 同端口（freekill-asio -p 9527，TCP 登录 + UDP fkGetDetail 查询）
+  defaultPorts:
+    game: 9527
+    query: 9527

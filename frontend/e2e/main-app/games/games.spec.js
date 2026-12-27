@@ -50,7 +50,7 @@ test.describe.serial("游戏元数据", () => {
       headers: { Authorization: `Bearer ${token}` },
     });
     const games = (await res.json()).data ?? [];
-    // 内置元数据目录 139 个 yml；任何键与配置类不同步导致的解析失败都会减员
+    // 内置元数据目录 149 个 yml；任何键与配置类不同步导致的解析失败都会减员
     expect(games.length).toBeGreaterThanOrEqual(100);
     for (const code of ["l4d2", "dst", "sdtd", "minecraft", "ark"]) {
       expect(
@@ -67,7 +67,7 @@ test.describe.serial("游戏元数据", () => {
     await expect(page.getByRole("heading", { name: "游戏目录" })).toBeVisible({
       timeout: 15_000,
     });
-    // 元数据 139 个游戏分页展示，l4d2 未必在第一页——用关键词筛选定位
+    // 元数据 149 个游戏分页展示，l4d2 未必在第一页——用关键词筛选定位
     await page.getByPlaceholder("例如：minecraft").fill("l4d2");
     await page.getByRole("button", { name: "应用筛选" }).click();
     await expect(page.locator(".el-table")).toContainText("l4d2");

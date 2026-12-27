@@ -11,10 +11,12 @@ game:
 
   # 默认端口
   defaultPorts:
-    game: 27015
-    query: 27016
-    rcon: 27017
-    steam: 27005
+    game: 7757
+    querySteam: 28902
+    queryUnreal2: 7758
+    web: 8075
+    lan: 10757
+    steam: 20610
 
   # LinuxGSM Docker部署配置
   # 基于 gameservermanagers/gameserver:ro 镜像

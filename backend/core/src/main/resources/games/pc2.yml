@@ -13,8 +13,7 @@ game:
   defaultPorts:
     game: 27015
     query: 27016
-    rcon: 27017
-    steam: 27005
+    steam: 8766
 
   # LinuxGSM Docker部署配置
   # 基于 gameservermanagers/gameserver:pc2 镜像

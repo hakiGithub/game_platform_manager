@@ -11,8 +11,8 @@ game:
 
   # 默认端口
   defaultPorts:
-    game: 7787
-    query: 7788
+    game: 10027
+    query: 10037
     rcon: 21114
 
   # LinuxGSM Docker部署配置

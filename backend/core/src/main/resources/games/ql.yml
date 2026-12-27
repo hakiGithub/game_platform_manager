@@ -13,7 +13,7 @@ game:
   defaultPorts:
     game: 27960
     query: 27960
-    rcon: 27960
+    rcon: 28960
 
   # LinuxGSM Docker部署配置
   # 基于 gameservermanagers/gameserver:ql 镜像

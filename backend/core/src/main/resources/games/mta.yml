@@ -12,8 +12,8 @@ game:
   # 默认端口
   defaultPorts:
     game: 22003
+    query: 22126
     http: 22005
-    ase: 22126
 
   # LinuxGSM Docker部署配置
   # 基于 gameservermanagers/gameserver:mta 镜像

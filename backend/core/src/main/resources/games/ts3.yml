@@ -13,7 +13,11 @@ game:
   defaultPorts:
     voice: 9987
     query: 10011
+    querySsh: 10022
+    queryHttp: 10080
+    queryHttps: 10443
     file: 30033
+    telnet: 10011
 
   # LinuxGSM Docker部署配置
   # 基于 gameservermanagers/gameserver:ts3 镜像

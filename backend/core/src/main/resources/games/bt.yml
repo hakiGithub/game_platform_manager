@@ -13,9 +13,6 @@ game:
   defaultPorts:
     game: 27015
     query: 27016
-    rcon: 27015
-    steam: 27005
-    sourceTV: 27020
 
   # LinuxGSM Docker部署配置
   # 基于 gameservermanagers/gameserver:bt 镜像

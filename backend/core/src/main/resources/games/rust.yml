@@ -11,12 +11,12 @@ game:
     - linuxgsm
     - linuxgsm-docker
 
-  # 默认端口
+  # 默认端口（与 LinuxGSM rustserver 官方端口表一致）
   defaultPorts:
     game: 28015
-    query: 28016
-    rcon: 28017
-    app: 28018
+    query: 28017
+    rcon: 28016
+    app: 28082
 
   # 环境依赖
   dependencies:

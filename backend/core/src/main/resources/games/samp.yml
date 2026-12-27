@@ -13,7 +13,6 @@ game:
   defaultPorts:
     game: 7777
     rcon: 7777
-    query: 7777
 
   # LinuxGSM Docker部署配置
   # 基于 gameservermanagers/gameserver:samp 镜像

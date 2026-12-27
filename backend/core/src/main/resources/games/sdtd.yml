@@ -12,8 +12,11 @@ game:
   # 默认端口
   defaultPorts:
     game: 26900
-    query: 26901
+    gamePlus2: 26902
+    query: 26900
+    web: 8080
     rcon: 8081
+    # 官方页面将 8081 标为 Telnet；plugin-sdtd 沿用 rcon 键读取该 Web API 端口
 
   # LinuxGSM Docker部署配置
   # 基于 gameservermanagers/gameserver:sdtd 镜像

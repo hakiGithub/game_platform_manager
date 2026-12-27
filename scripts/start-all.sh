@@ -249,7 +249,7 @@ kill_frontend_pid() {
 }
 
 # 端口开始监听后再记录真实 PID，避免把 nohup 包装进程写进 PID 文件。
-# 首次启动需扫描 139 个游戏元数据，20 秒窗口在较慢机器上会裸奔到超时。
+# 首次启动需扫描 149 个游戏元数据，20 秒窗口在较慢机器上会裸奔到超时。
 write_listener_pid() {
   local port="$1"
   local pid_file="$2"
