@@ -94,6 +94,13 @@ public List<PluginConfigField> getConfigFields() {
 @Override public List<String> getDependencies() { return List.of("common-lib"); } // 依赖的 gameCode
 ```
 
+> **游戏图标也由插件提供（getPluginIconUrl）**：`getIcon()` 指向的图标文件（默认 `assets/icon.png`，经前端构建从
+> `frontend/public/assets/icon.png` 拷进插件 UI 包）同时是**游戏目录、实例列表/详情**页面的游戏图标来源。
+> 平台读取游戏/实例时实时解析：插件存在且该图标资源在插件 UI 包里**实际存在**时，返回
+> `/api/pf4j/plugin/{gameCode}/ui/{icon}`（已放行的静态资源路径，`<img>` 可直接加载）；
+> 否则回退 `games/{code}.yml` 的 `icon`（平台静态图标）。
+> 因此新游戏只需在插件里放好 `assets/icon.png`，不必再往平台 `public/icons/` 塞图；插件热部署/卸载后图标实时生效。
+
 ## 6. 菜单声明（getMenus + PluginMenuDeclaration）★ ADR-0001
 
 插件通过 `getMenus()` 返回 `List<PluginMenuDeclaration>` 声明自己的菜单清单，宿主 `PluginFrameworkServiceImpl.buildMenusFromDeclarations()` 负责校验 path 唯一性、补全 `requireInstance` 默认值，并序列化为 `PluginManifestVO.MenuConfig` 列表。

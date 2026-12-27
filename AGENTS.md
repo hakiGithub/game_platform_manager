@@ -103,12 +103,13 @@ game_platform_manger/
 **所有游戏插件都不在本仓库内。** 四个插件均为**独立 git 仓库**，位于本仓库的**同级目录**：
 
 ```
-D:\program\ai\
+D:\program\ai\gpm-workspace\
 ├── game_platform_manger\          # 主平台仓库（本仓库）
 ├── plugin-l4d2\                   # plugin-l4d2     （求生之路2，原 backend/plugin-l4d2）
 ├── plugin-dst\                    # plugin-dst     （饥荒联机版）
 ├── plugin-dnf-tw\                 # plugin-dnf-tw  （DNF 台服 GM 工具）
-└── plugin-7dtd\                   # plugin-sdtd    （7 Days to Die，注意 id 与目录名不同）
+├── plugin-7dtd\                   # plugin-sdtd    （7 Days to Die，注意 id 与目录名不同）
+└── plugin-stardew\                # 开发中插件（尚未登记为已上线）
 ```
 
 四个插件打包后的 jar 都进主仓库的 `backend/plugins/`（构建产物，非源码）。

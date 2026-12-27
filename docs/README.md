@@ -9,6 +9,7 @@ docs/
 ├── architecture/       # 架构文档（系统设计、模块职责、数据流）
 │   └── ARCHITECTURE.md
 ├── plugins.md          # 插件登记表（权威的"游戏 ↔ 插件"映射）
+├── plugins-capability-matrix.md  # 插件能力与 SDK API 使用矩阵（plugins.md 的配套盘点）
 ├── plugin-development/ # 插件开发指南（开源标准文档：README + reference + examples）
 ├── api/                # API 参考文档
 │   └── api-doc.md
@@ -35,6 +36,7 @@ docs/
 |------|------|------|------|
 | 架构 | `architecture/` | 全体开发者 | 系统整体架构、模块划分、数据流 |
 | 插件登记 | `plugins.md` | 全体开发者 | **哪些游戏有插件、插件仓库在哪、走哪条通信路线**。判断游戏有无插件以此表为准 |
+| 插件能力盘点 | `plugins-capability-matrix.md` | 插件开发者 / SDK 维护者 | **每个插件做了什么、用了宿主 SDK 的哪些能力**。新增宿主能力、插件选型时参考 |
 | API 参考 | `api/` | 前后端开发者 | REST API 端点、请求/响应格式 |
 | 设计决策 | `design/adr/` | 架构维护者 | 具有长期影响的技术决策记录（唯一保留的过程决策文档） |
 | UI 设计 | `design/` | 前端开发者 | 界面设计规范与交互稿 |

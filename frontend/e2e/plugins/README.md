@@ -4,7 +4,7 @@
 
 ## 为什么用例在主仓库、不在插件仓库
 
-插件的 Java/前端源码在各自独立仓库（`D:\program\ai\plugin-7dtd`、`plugin-dst`、
+插件的 Java/前端源码在各自独立仓库（`D:\program\ai\gpm-workspace\plugin-7dtd`、`plugin-dst`、
 `plugin-dnf-tw`），但 E2E 全部放在本仓库 `frontend/e2e/plugins/{gameCode}/`：
 
 - E2E 测的是"插件被主应用装上之后的样子"—— Wujie 容器、宿主侧边栏菜单、

@@ -2,6 +2,8 @@
 
 > 本表是**权威的"游戏 ↔ 插件"映射**。新增或移动插件仓库时，必须同步更新本表。
 >
+> **各插件的功能明细与宿主 SDK API 使用情况见 [插件能力与 SDK API 使用矩阵](plugins-capability-matrix.md)。**
+>
 > 存在理由：2026-10-21 的能力盘点调研曾因缺少本表而漏掉三个插件 ——
 > 插件仓库不在主工作区内，而 `games/{gameCode}.yml` 里没有任何字段能看出该游戏有没有插件
 > （`sdtd` / `dst` / `dnf_tw` 的 `configSchema` 与 `customOperations` 全为 0，但各有完整插件）。
@@ -24,10 +26,10 @@
 
 | plugin.id | gameCode | 游戏 | 仓库位置 | 仓库类型 | 通信路线 | E2E 用例包 |
 |-----------|----------|------|---------|---------|---------|-----------|
-| `plugin-l4d2` | `l4d2` | 求生之路2 | `D:\program\ai\plugin-l4d2` | 独立 git 仓库（[GitHub](https://github.com/hakiGithub/plugin-l4d2)） | RCON 直连 | `e2e/plugins/l4d2`（28） |
-| `plugin-dst` | `dst` | 饥荒联机版 | `D:\program\ai\plugin-dst` | 独立 git 仓库 | tmux send-keys + 日志解析 | `e2e/plugins/dst`（8） |
-| `plugin-dnf-tw` | `dnf_tw` | DNF 台服 | `D:\program\ai\plugin-dnf-tw` | 独立 git 仓库 | 直连游戏 MySQL | `e2e/plugins/dnf_tw`（11） |
-| `plugin-sdtd` | `sdtd` | 7 Days to Die | `D:\program\ai\plugin-7dtd` | 独立 git 仓库 | 游戏自带 HTTP Web API | `e2e/plugins/sdtd`（8） |
+| `plugin-l4d2` | `l4d2` | 求生之路2 | `D:\program\ai\gpm-workspace\plugin-l4d2` | 独立 git 仓库（[GitHub](https://github.com/hakiGithub/plugin-l4d2)） | RCON 直连 | `e2e/plugins/l4d2`（28） |
+| `plugin-dst` | `dst` | 饥荒联机版 | `D:\program\ai\gpm-workspace\plugin-dst` | 独立 git 仓库 | tmux send-keys + 日志解析 | `e2e/plugins/dst`（8） |
+| `plugin-dnf-tw` | `dnf_tw` | DNF 台服 | `D:\program\ai\gpm-workspace\plugin-dnf-tw` | 独立 git 仓库 | 直连游戏 MySQL | `e2e/plugins/dnf_tw`（11） |
+| `plugin-sdtd` | `sdtd` | 7 Days to Die | `D:\program\ai\gpm-workspace\plugin-7dtd` | 独立 git 仓库 | 游戏自带 HTTP Web API | `e2e/plugins/sdtd`（8） |
 
 > E2E 全部放在**主仓库** `frontend/e2e/plugins/{gameCode}/`，不放插件仓库：
 > 测的是"插件被主应用装上之后的样子"（Wujie 容器、宿主侧边栏、平台 REST、
@@ -37,7 +39,32 @@
 > **注意命名不一致**：`plugin-sdtd` 的仓库目录名是 `plugin-7dtd`（游戏俗称），
 > 而 `plugin.id` 与 gameCode 用的是 LinuxGSM 短名 `sdtd`。搜索时两个名字都要试。
 
+---
+
+## 开发中插件（4 个）
+
+| plugin.id | gameCode | 游戏 | 仓库位置 | 通信路线 | 状态 |
+|-----------|----------|------|---------|---------|------|
+| `plugin-minecraft` | `minecraft` | 我的世界（Java 版） | `D:\program\ai\gpm-workspace\plugin-minecraft` | RCON + Query | 开发中，尚未登记为已上线 |
+| `plugin-freekill` | `freekill` | FreeKill（新月杀） | `D:\program\ai\gpm-workspace\plugin-freekill` | UDP `fkGetDetail` + 控制台（宿主机 `script` + `docker attach` 容器主 pty） | 开发中，尚未登记为已上线 |
+| `plugin-fivem` | `fivem` | FiveM（GTA V 私服） | `D:\program\ai\gpm-workspace\plugin-fivem` | 只读 HTTP（`/dynamic.json`、`/info.json`）+ stdin 控制台；bridge resource 为二期 | 开发中，尚未登记为已上线 |
+| `plugin-dn` | `dn` | 龙之谷（Dragon Nest） | `D:\program\ai\gpm-workspace\plugin-dn` | 直连 MSSQL 存储过程（5 库） | 开发中，尚未登记为已上线 |
+
+> 四个插件的 compose 编排模板均由插件自身（`*DeployConfig`）声明，
+> `games/*.yml` 只保留元数据与默认端口——这是「新游戏扩展 SOP」的标准形态。
+>
+> 已知边界：
+> - `plugin-minecraft`：基岩版（BDS）暂无插件，原 `games/mcb.yml` 因端口配置错误已移除。
+> - `plugin-freekill`：`tempmute`（禁言）参数个数跨版本不一致，一期不实现。
+> - `plugin-fivem`：bridge resource 未安装时，踢人/封禁等能力显式降级（返回 50101），不伪造数据。
+> - `plugin-dn`：在线列表 / 踢下线通道未确认（调研 R1），恒返回 50101；仅实现 `type=common` 日志。
+
+---
+
 ### 规模与能力面
+
+> 下表规模数据为历史统计，已与当前源码存在偏差（如 dnf-tw 实际 70 个 Java 文件）。
+> **权威数据以 [插件能力与 SDK API 使用矩阵](plugins-capability-matrix.md) 第一节为准。**
 
 | plugin.id | Java 文件 | 后端行数 | 前端页面 | Controller | 菜单 | 部署 jar 位置 |
 |-----------|----------|---------|---------|-----------|------|--------------|
@@ -86,7 +113,7 @@
 
 ---
 
-## 有配置表单但无插件的游戏（4 个）
+## 有配置表单但无插件的游戏（3 个）
 
 这些有 `configSchema` 但**没有插件管理台**，是"半完成"状态：
 
@@ -95,7 +122,10 @@
 | `rust` | Rust | 20 键 | 7（备份 / 更新 / 更新Oxide / 清理实体 / 清理垃圾 / 重启 / 执行RCON命令） |
 | `palworld` | 幻兽帕鲁 | 15 键 | 4（备份存档 / 更新服务器 / 广播消息 / 保存世界） |
 | `valheim` | 英灵神殿 | 11 键 | 5（备份世界 / 更新服务器 / 查看在线玩家 / 保存世界 / 重置世界） |
-| `minecraft` | Minecraft | 9 键 | 4（备份存档 / 清理日志 / 查看在线玩家 / 重启服务器） |
+
+> `minecraft` 原在此表中（9 键 + 4 个 customOperations），已迁出：
+> 其 `configSchema` / `customOperations` 与 compose 编排一并移除，
+> 改由 `plugin-minecraft` 插件提供业务页面与部署模板（见上方「开发中插件」）。
 
 ---
 
@@ -103,12 +133,14 @@
 
 | 指标 | 数量 |
 |------|------|
-| 平台内置游戏 | 139 |
-| 有插件 | 4 |
-| 有配置表单 | 5 |
-| 插件 ∪ 配置表单 | **8**（dnf_tw / dst / l4d2 / minecraft / palworld / rust / sdtd / valheim） |
-| 仅有部署模板 | **131** |
-| 部署方式分布 | 133 个仅 `linuxgsm-docker`，5 个多种，1 个 `docker-compose` |
+| 平台内置游戏 | 149 |
+| 有插件（已上线 + 开发中） | 8（4 已上线 + minecraft / freekill / fivem / dn 开发中） |
+| 有配置表单 | 4 |
+| 有插件或配置表单（按内置游戏去重） | **9**（dnf_tw / dst / fivem / l4d2 / minecraft / palworld / rust / sdtd / valheim） |
+| 仅有部署模板 | **140** |
+| 部署方式分布 | 143 个仅 `linuxgsm-docker`，4 个多种，2 个 `docker-compose` |
+
+> `freekill` / `dn` 已随本轮新增内置 `games/*.yml`（纯元数据，compose 编排由插件声明）；`fivem` 已随最新 LinuxGSM Docker 镜像元数据刷新加入（仅 `linuxgsm-docker`，其插件另声明 `docker-compose`）。`mcb` 维持不内置。
 
 ---
 
