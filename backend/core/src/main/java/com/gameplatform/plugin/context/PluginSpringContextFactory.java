@@ -30,6 +30,7 @@ import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.pf4j.PluginWrapper;
+import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -826,9 +827,16 @@ public class PluginSpringContextFactory {
      * Spring 无法按参数名消歧，会抛 {@code NoUniqueBeanDefinitionException}。
      * 标 primary 后，按类型注入一律优先选用子容器里的宿主服务实例。
      */
-    private static <T> void registerHostService(AnnotationConfigApplicationContext ctx,
-                                                String beanName, Class<T> type, T instance) {
-        ctx.registerBean(beanName, type, () -> instance, bd -> bd.setPrimary(true));
+    static <T> void registerHostService(AnnotationConfigApplicationContext ctx,
+                                        String beanName, Class<T> type, T instance) {
+        ctx.registerBean(beanName, type, () -> instance, bd -> {
+            bd.setPrimary(true);
+            // 宿主服务实例由主容器拥有并管理生命周期，子容器只是引用方。
+            // 若按 singleton 注册，子容器关闭插件时会对其调用 @PreDestroy
+            // （例如 TaskServiceImpl 的超时守护线程池会被关闭，之后所有任务卡在 RUNNING）。
+            // 声明为 prototype 让子容器不接管销毁，插件热卸载不会再破坏主容器服务。
+            bd.setScope(BeanDefinition.SCOPE_PROTOTYPE);
+        });
     }
 
     /**
