@@ -1,0 +1,127 @@
+name: sdk-central
+
+# 发布插件 SDK 到 Maven Central（通过 backend/sdk/pom.xml 的独立 release reactor）：
+#   gpm-sdk-parent (pom) + gpm-api + gpm-plugin + gpm-sdk-bom (pom)
+# 不发布 core、plugin-template 与任何游戏插件。
+#
+# 触发：
+#   - 推送 tag `v*`（tag 必须与 backend/sdk/pom.xml 的 <version> 一致：v1.0.0 <-> 1.0.0）
+#   - workflow_dispatch 手动触发（可选 auto_publish=false，上传到 Portal 后人工确认再 Publish）
+#
+# 仓库 Secrets（Settings → Secrets and variables → Actions）：
+#   MAVEN_CENTRAL_USERNAME   Central Portal User Token 的 username（不是登录邮箱）
+#   MAVEN_CENTRAL_PASSWORD   Central Portal User Token 的 password
+#   GPG_PRIVATE_KEY          ASCII-armored GPG 私钥（`gpg --armor --export-secret-keys <KEYID>`）
+#   GPG_PASSPHRASE           可选：私钥口令；当前发布私钥无口令，无需配置
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      auto_publish:
+        description: '校验通过后自动发布到 Maven Central（false = 上传后停在 Portal 待人工点 Publish）'
+        type: boolean
+        default: true
+
+concurrency:
+  group: sdk-maven-central-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  JAVA_VERSION: '17'
+
+jobs:
+  publish-sdk:
+    name: 编译并发布插件 SDK 到 Maven Central
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify release tag matches SDK pom version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          set -euo pipefail
+          POM_VERSION=$(grep -m1 -oP '(?<=<version>)[^<]+(?=</version>)' backend/sdk/pom.xml)
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          echo "sdk pom version=$POM_VERSION tag=$TAG_VERSION"
+          if [ "$POM_VERSION" != "$TAG_VERSION" ]; then
+            echo "::error::tag v$TAG_VERSION 与 backend/sdk/pom.xml 版本 $POM_VERSION 不一致，先改版本再打 tag"
+            exit 1
+          fi
+
+      - name: Check SDK version is not already published on Central
+        run: |
+          set -euo pipefail
+          POM_VERSION=$(grep -m1 -oP '(?<=<version>)[^<]+(?=</version>)' backend/sdk/pom.xml)
+          URL="https://repo1.maven.org/maven2/io/github/hakigithub/gpm-plugin/${POM_VERSION}/gpm-plugin-${POM_VERSION}.pom"
+          CODE="$(curl -sS -o /dev/null -w '%{http_code}' --retry 2 --retry-delay 3 "$URL" || echo 000)"
+          echo "probe $URL -> HTTP $CODE"
+          if [ "$CODE" = "200" ]; then
+            echo "::error::io.github.hakigithub:gpm-plugin:$POM_VERSION 已存在于 Maven Central（版本不可覆盖）。请修改版本号后再发布。"
+            exit 1
+          fi
+
+      - name: Setup JDK ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+          cache-dependency-path: 'backend/**/pom.xml'
+
+      - name: Import GPG signing key
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GPG_PRIVATE_KEY:-}" ]; then
+            echo "::error::缺少 secret GPG_PRIVATE_KEY（ASCII-armored 私钥）"
+            exit 1
+          fi
+          install -d -m 700 ~/.gnupg
+          echo "$GPG_PRIVATE_KEY" | gpg --batch --import
+          gpg --list-secret-keys --keyid-format=long
+
+      - name: Configure Maven Central credentials
+        env:
+          MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${MAVEN_CENTRAL_USERNAME:-}" ] || [ -z "${MAVEN_CENTRAL_PASSWORD:-}" ]; then
+            echo "::error::缺少 secret MAVEN_CENTRAL_USERNAME / MAVEN_CENTRAL_PASSWORD（Portal User Token）"
+            exit 1
+          fi
+          mkdir -p ~/.m2
+          cat > ~/.m2/settings.xml <<EOF
+          <settings>
+            <servers>
+              <server>
+                <id>central</id>
+                <username>${MAVEN_CENTRAL_USERNAME}</username>
+                <password>${MAVEN_CENTRAL_PASSWORD}</password>
+              </server>
+            </servers>
+          </settings>
+          EOF
+
+      - name: Build, test, sign and deploy SDK to Maven Central
+        env:
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          AUTO_PUBLISH: ${{ inputs.auto_publish || github.event_name == 'push' }}
+        run: |
+          set -euo pipefail
+          echo "autoPublish=$AUTO_PUBLISH"
+          # 无口令私钥不设置 MAVEN_GPG_PASSPHRASE，避免传空串干扰 gpg-agent/loopback
+          if [ -n "${GPG_PASSPHRASE:-}" ]; then
+            export MAVEN_GPG_PASSPHRASE="$GPG_PASSPHRASE"
+          fi
+          mvn -B -ntp -f backend/sdk/pom.xml -Prelease clean deploy \
+            -Dsdk.autoPublish="$AUTO_PUBLISH" \
+            -Dsdk.deploymentName="gpm-sdk-${GITHUB_REF_NAME}"
