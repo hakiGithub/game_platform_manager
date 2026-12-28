@@ -60,6 +60,23 @@ mvn -B -f backend/pom.xml -pl core -am test
 
 ## 发布到 Maven Central
 
+### GitHub Actions（推荐）
+
+工作流：`.github/workflows/sdk-central.yml`（workflow 名称 `sdk-central`），发布集合为 `gpm-sdk-parent` + `gpm-api` + `gpm-plugin` + `gpm-sdk-bom`。
+
+- **触发方式**：
+  - 推送与 SDK 版本一致的 tag，例如 `v1.0.0` ↔ `backend/sdk/pom.xml` 的 `1.0.0`（tag 版本不一致会拒绝执行）；
+  - Actions 页面手动 `Run workflow`（`sdk-central`），可勾选/取消 `auto_publish`（`false` 时上传到 Central Portal 后需人工点 Publish）。
+- **重复发布保护**：发布前探测 Maven Central 上的 `gpm-plugin` 版本，若已存在则直接失败，不会覆盖旧版本。
+- **GitHub Secrets**（与 `cloud_list_platform` 同名）：
+  - `MAVEN_CENTRAL_USERNAME`、`MAVEN_CENTRAL_PASSWORD`：Central Portal User Token（不是登录密码）；
+  - `GPG_PRIVATE_KEY`：`gpg --armor --export-secret-keys <KEYID>` 导出的 ASCII 私钥；
+  - `GPG_PASSPHRASE`：可选，私钥口令；当前发布私钥（指纹 `E8C7AEBC7E0409F6CA668FB636E2EE282A040783`）无口令，无需配置。
+
+> 注意：推送 `v*` tag 同时也会触发 `docker-build.yml`。若只想先发 SDK，可先用 Actions 手动触发 `sdk-central`；SDK 上架 Central 后外部插件仓库才能脱离本地 `mvn install` 直接解析。
+
+### 本地手动发布
+
 发布配置位于 `backend/sdk/pom.xml` 的 `release` profile，使用 Sonatype Central Portal 的 `central-publishing-maven-plugin`（自动发布、等待 `published`）与 `maven-gpg-plugin`。
 
 前置条件（首次或换机时配置一次）：
@@ -79,12 +96,12 @@ MAVEN_GPG_PASSPHRASE='***' mvn -B -f backend/sdk/pom.xml -Prelease clean deploy
 MAVEN_GPG_PASSPHRASE='***' mvn -B -f backend/sdk/pom.xml -Prelease clean verify
 ```
 
-Windows PowerShell（Maven 进程默认 PATH 不含 Git 自带 gpg，需显式指定）：
+Windows PowerShell（确保持有 `E8C7AEBC…` 私钥的 GnuPG/Gpg4win `bin` 目录在 PATH 中；不要改用 Git 自带 `gpg.exe`，它的默认 keyring 路径不同，会报 `No secret key`）：
 
 ```powershell
-$env:MAVEN_GPG_PASSPHRASE = '***'
-mvn -B -f backend/sdk/pom.xml -Prelease clean deploy `
-  '-Dgpg.executable=C:\Program Files\Git\usr\bin\gpg.exe'
+# 私钥无口令时无需设置 MAVEN_GPG_PASSPHRASE；有口令时再设置：
+# $env:MAVEN_GPG_PASSPHRASE = '***'
+mvn -B -f backend/sdk/pom.xml -Prelease clean deploy
 ```
 
 可选指定签名密钥：`-Dgpg.keyname=<KEY_ID>`。切勿把 token、私钥或口令写入仓库。

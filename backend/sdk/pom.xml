@@ -48,6 +48,10 @@
         <jakarta-validation.version>3.0.2</jakarta-validation.version>
         <lombok.version>1.18.30</lombok.version>
         <junit.version>5.10.2</junit.version>
+
+        <!-- Central release defaults; overridable via -Dsdk.autoPublish / -Dsdk.deploymentName. -->
+        <sdk.autoPublish>true</sdk.autoPublish>
+        <sdk.deploymentName>gpm-sdk-${project.version}</sdk.deploymentName>
     </properties>
 
     <!--
@@ -221,6 +225,13 @@
                                 </goals>
                             </execution>
                         </executions>
+                        <configuration>
+                            <!-- Non-interactive signing for CI runners (no pinentry popup). -->
+                            <gpgArguments>
+                                <arg>--pinentry-mode</arg>
+                                <arg>loopback</arg>
+                            </gpgArguments>
+                        </configuration>
                     </plugin>
                     <plugin>
                         <groupId>org.sonatype.central</groupId>
@@ -228,7 +239,8 @@
                         <extensions>true</extensions>
                         <configuration>
                             <publishingServerId>central</publishingServerId>
-                            <autoPublish>true</autoPublish>
+                            <autoPublish>${sdk.autoPublish}</autoPublish>
+                            <deploymentName>${sdk.deploymentName}</deploymentName>
                             <waitUntil>published</waitUntil>
                         </configuration>
                     </plugin>
