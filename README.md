@@ -1,132 +1,172 @@
 # Game Platform Manager
 
-> 游戏服务器统一管理平台 — 面向个人游戏服运维场景的轻量级管理后台
+> 面向个人游戏服运维场景的轻量级游戏服务器统一管理平台 —— 多主机纳管、多游戏部署与插件化增强管理。
 
-采用前后端分离 + 插件化架构，支持多游戏、多主机的统一管理。当前前端已按“工作台 / 资源 / 服务 / 扩展 / 系统”重组信息架构，页面数据通过真实 REST API 获取。
+[![Java](https://img.shields.io/badge/Java-17-blue)](https://openjdk.org/projects/jdk/17/)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2.5-brightgreen)](https://spring.io/projects/spring-boot)
+[![Vue](https://img.shields.io/badge/Vue-3.4-42b883)](https://vuejs.org/)
+[![PF4J](https://img.shields.io/badge/PF4J-3.10.0-orange)](https://pf4j.org/)
+
+Game Platform Manager（GPM）采用前后端分离与插件化架构：平台负责主机、容器、实例生命周期等通用运维能力，具体游戏的 Web 管理台由独立插件通过 **PF4J（Spring 子容器）+ Wujie 微前端** 注入。前端按"工作台 / 资源 / 服务 / 扩展 / 系统"组织信息架构，所有页面数据均来自真实 REST API（仓库不含运行时 mock）。
 
 ## 核心特性
 
-- **主机纳管** — SSH 连接管理、资源监控、Web 终端
-- **游戏部署** — 支持 LinuxGSM / Docker / Docker Compose / LinuxGSM Docker 四种部署方式
-- **实例管理** — 全生命周期、配置管理、文件管理、状态同步
-- **插件扩展** — 基于 PF4J 的插件框架，支持游戏增强扩展点与 Wujie 微前端集成
-- **RCON 控制台** — 游戏服务器远程命令控制
-- **备份还原** — 实例数据备份与恢复
-- **操作审计** — 操作日志记录与导出
+- **主机纳管**：SSH 连接池管理、资源监控、Web SSH 终端、主机环境工具安装
+- **多形态部署**：支持 LinuxGSM、Docker、Docker Compose、LinuxGSM Docker 四种部署方式，游戏元数据支持外置扩展与热重载
+- **实例全生命周期管理**：部署向导、启停重启、配置与文件管理、状态同步、备份还原、归档导入
+- **插件化扩展**：基于 PF4J 的 Java 插件框架 + Wujie 微前端子应用，支持热部署（免重启后端）与实例动态信息（`InstanceInfoProvider`）
+- **宿主能力面**：统一向插件开放 RCON（Source 协议）、SSH 隧道、实例文件、云盘与主机工具等宿主服务
+- **任务与调度**：异步任务中心（重试 / 互斥 / 进度追踪）与定时计划调度，支持插件任务处理器
+- **安全与审计**：JWT + Spring Security 认证、BCrypt 密码哈希、敏感信息 AES 加密存储、操作审计日志与导出
 
 ## 技术栈
 
-| 层 | 技术 |
-|----|------|
-| 后端 | Java 17 · Spring Boot 3.2.5 · MyBatis-Plus · SQLite · Apache MINA SSHD · Docker Java · PF4J |
-| 前端 | Vue 3.4 · Vite 5 · Element Plus 2.6 · Pinia · XTerm.js · Wujie 微前端 |
-| 数据库 | SQLite（嵌入式，零安装） |
-
-## 页面与路由
-
-| 工作区 | 主要路由 | 页面 |
-|--------|----------|------|
-| 工作台 | `/workspace/overview` | 运行总览 |
-| 资源管理 | `/resources/hosts/list` | 主机列表、主机详情、主机终端 |
-| 资源管理 | `/resources/containers/list` | 容器列表、容器详情 |
-| 服务编排 | `/services/instances/list` | 实例列表、实例详情、实例部署 |
-| 服务编排 | `/services/games/list` | 游戏目录 |
-| 服务编排 | `/services/tasks/list` | 任务列表、任务详情 |
-| 扩展中心 | `/extensions/plugins/list` | 插件列表与插件工作区 |
-| 系统设置 | `/system/configuration` | 系统配置 |
-| 系统设置 | `/system/audit` | 审计日志 |
-
-旧版 `/dashboard`、`/host`、`/instance`、`/game`、`/task`、`/docker`、`/plugins` 和 `/system/settings` 等路径仍保留兼容重定向。
+| 层 | 技术选型 |
+|---|---|
+| 后端 | Java 17 · Spring Boot 3.2.5 · Spring Security 6 · MyBatis-Plus 3.5.6 · Apache MINA SSHD 2.12 · Docker Java 3.3 · PF4J 3.10 · JWT 0.12 |
+| 前端 | Vue 3.4 · Vite 5.2 · Element Plus 2.6 · Pinia 2.1 · Vue Router 4 · XTerm.js 5.3 · Wujie 微前端 · Vitest · Playwright |
+| 数据库 | SQLite（默认，嵌入式零安装）/ MySQL 8.4（兼容 MariaDB）/ PostgreSQL 16 —— 由数据源元数据自动识别方言（ADR-0015） |
 
 ## 快速开始
 
 ### 环境要求
 
 - JDK 17+
-- Node.js 18+
 - Maven 3.8+
+- Node.js 18+
+- （可选）Docker / Docker Compose：用于容器形态部署与运行游戏实例
+- 目标 Linux 主机需具备 SSH 访问权限
 
-### 一键启动（全栈）
+### 一键启动（推荐）
+
+Windows PowerShell：
 
 ```powershell
 .\scripts\rebuild-restart-all.ps1
+# 常用参数：-SkipBackendCompile / -SkipPlugins / -SkipFrontend / -FrontendPort <端口> / -SkipVerify
 ```
 
-支持参数：`-SkipBackendCompile` / `-SkipPlugins` / `-SkipFrontend`。
-
-bash 版：
+Linux / macOS / Git Bash：
 
 ```bash
 bash scripts/start-all.sh
+# 常用参数：--backend-only / --frontend-only / --skip-compile / --skip-plugins / --port 3001 / --db /path/to/db.sqlite
 ```
 
-支持参数：`--backend-only` / `--frontend-only` / `--skip-compile` / `--skip-plugins` / `--port` / `--db`。
+脚本会自动完成后端编译、同级目录默认插件打包（如存在 `../plugin-l4d2`）与前后端进程重启，PID 记录于 `logs/` 目录。
 
 ### 分别启动
 
-**后端**（默认 8080 端口）
+1. **启动后端**（默认端口 `8080`）：
 
-```bash
-cd backend
-mvn spring-boot:run
+   ```powershell
+   Set-Location backend
+   mvn spring-boot:run
+   ```
+
+2. **启动前端**（默认端口 `3000`，自动代理 `/api` 与 WebSocket 到 `http://localhost:8080`）：
+
+   ```powershell
+   Set-Location frontend
+   npm install
+   npm run dev
+   ```
+
+3. 浏览器访问 <http://localhost:3000>。默认初始管理员账号为 `admin` / `admin123`（**首次登录后请立即修改密码**）。开发模式下必须先启动后端。
+
+### 切换数据库
+
+默认使用嵌入式 SQLite，开箱即用。如需切换 MySQL / PostgreSQL，只需在 `backend/core/src/main/resources/application.yml`（或环境变量）中替换标准 `spring.datasource` 连接配置（URL、用户名、密码、驱动），启动时会自动识别方言并执行对应 `db/schema-{方言}.sql` 与 `db/data-{方言}.sql` 初始化脚本；`db/migration/` 增量迁移目前仅对 SQLite 生效。详见 [ADR-0015](docs/design/adr/0015-multi-database-dialect-support.md)。
+
+## 系统架构与项目结构
+
+```text
+game_platform_manger/
+├── backend/                          # Spring Boot 多模块后端（parent: gpm-parent）
+│   ├── api/                          # SDK API 契约模块（gpm-api，随 SDK 发布）
+│   ├── plugin/                       # PF4J 插件 SDK：扩展点、宿主能力 SPI、任务 API（gpm-plugin）
+│   ├── sdk/                          # 独立 SDK 发布父 POM（gpm-sdk-parent，含 Central 发布配置）
+│   ├── sdk-bom/                      # SDK 版本对齐 BOM
+│   ├── core/                         # 主应用：启动类、控制器、业务服务、WebSocket、Docker/SSH/RCON 实现
+│   ├── plugin-template/              # 插件工程脚手架模板（gpm-plugin-template）
+│   └── plugins/                      # 运行时插件 JAR 存放目录（构建产物，非源码）
+├── frontend/                         # 主前端（Vue 3 + Vite），含 Wujie 容器与插件管理页
+│   └── e2e/plugins/                  # 各游戏插件的 E2E 测试包（统一放在主仓库维护）
+├── scripts/                          # 全栈启动、重启、插件热部署、E2E 与元数据刷新脚本
+├── docs/                             # 项目文档（架构 / API / ADR / 测试 / 插件开发 / 插件登记）
+└── AGENTS.md                         # AI Agent 协作与工程约定指南
 ```
 
-**前端**（默认 3000 端口，proxy 转发 `/api` 到 8080）
+### 插件仓库不在本仓库内
 
-```bash
-cd frontend
-npm install
-npm run dev
+所有游戏插件均已拆分为独立 Git 仓库，位于本仓库的**同级目录**（如 `../plugin-l4d2`、`../plugin-dst` 等）。打包后的插件 JAR 放入 `backend/plugins/` 加载。
+
+- 权威"游戏 ↔ 插件"映射、通信路线与上线状态：见 [插件登记表](docs/plugins.md)。
+- 插件能力与宿主 SDK 使用情况：见 [插件能力与 SDK API 使用矩阵](docs/plugins-capability-matrix.md)。
+
+## 插件开发与热部署
+
+平台通过 PF4J + Spring 子容器运行插件后端，通过 Wujie 加载插件前端子应用。完整指南见 [docs/plugin-development/](docs/plugin-development/README.md)。
+
+核心约定：
+
+- 插件通过 `provided` 依赖 `io.github.hakigithub:gpm-api:1.0.0` 与 `gpm-plugin:1.0.0`；独立仓库构建前先执行 `mvn -f backend/sdk/pom.xml install -DskipTests`（继承 `gpm-parent` 的插件还需先执行 `mvn -f backend/pom.xml -N install`）。
+- 菜单由 `getMenus()` 唯一声明（ADR-0001），前端路由 `path` 必须与菜单 path 严格一致；仅支持 Wujie 与 dev 两种前端模式（ADR-0003）。
+- 改动插件代码后使用热部署脚本，无需重启后端：
+
+  ```bash
+  # 默认针对 ../plugin-l4d2（支持 --skip-frontend / --skip-build / --jar /path/to/plugin.jar）
+  bash scripts/deploy-plugin.sh
+
+  # 部署其他独立仓库构建好的 JAR
+  PLUGIN_ID=plugin-dst JAR_NAME=plugin-dst-1.0.0.jar \
+    bash scripts/deploy-plugin.sh --skip-build --jar /abs/path/plugin-dst-1.0.0.jar
+  ```
+
+## 页面路由
+
+| 工作区 | 主要路由 | 功能 |
+|---|---|---|
+| 工作台 | `/workspace/overview` | 运行总览 |
+| 资源管理 | `/resources/hosts/list`、`/resources/containers/list` | 主机列表 / 详情 / Web 终端，容器列表 / 详情 |
+| 服务编排 | `/services/instances/list`、`/services/games/list`、`/services/tasks/list` | 实例管理 / 部署 / 详情，游戏目录，任务中心 |
+| 扩展中心 | `/extensions/plugins/list` | 插件安装与管理、插件工作区（Wujie 子应用挂载） |
+| 系统设置 | `/system/configuration`、`/system/audit` | 系统配置、审计日志 |
+
+旧版 `/dashboard`、`/host`、`/instance` 等路径保留兼容重定向。
+
+## 测试与代码质量
+
+```powershell
+# 后端单元测试（含 JaCoCo 覆盖率报告：mvn jacoco:report）
+Set-Location backend; mvn test
+
+# 前端单元测试与代码检查
+Set-Location frontend
+npm run test:run
+npm run lint
+
+# 前端 E2E（Playwright，含冒烟分组 smoke）
+npm run e2e:smoke
 ```
 
-访问 http://localhost:3000 即可使用。前端开发服务器会将 `/api` 和 WebSocket 请求转发到 `http://localhost:8080`；开发时必须先启动真实后端，仓库不包含运行时 mock API。
-
-## 项目结构
-
-```
-game_platform_manager/
-├── backend/          # Spring Boot 多模块后端
-│   ├── api/           # 插件 SDK API 契约（随 Maven Central 发布）
-│   ├── core/          # 主应用、控制器、服务与数据库访问
-│   ├── plugin/        # PF4J 插件 SDK（扩展点与宿主 SPI）
-│   ├── sdk/           # SDK 独立发布父 POM（Central 签名/发布配置）
-│   └── sdk-bom/       # SDK 版本对齐 BOM
-├── frontend/          # Vue 3 + Vite 主前端
-├── docs/              # 项目文档（分层组织）
-│   └── plugin-development/  # 插件开发指南（开源标准文档：README + reference + examples）
-├── scripts/           # 全栈启动与重启脚本
-├── .trae/skills/      # AI 辅助技能副本（插件开发等，权威文档见 docs/plugin-development/）
-└── AGENTS.md          # AI Agent 协作指南
-```
-
-`plugin-l4d2` 已拆为独立仓库 [hakiGithub/plugin-l4d2](https://github.com/hakiGithub/plugin-l4d2)，源码不再位于本仓库。
-插件 SDK 发布坐标见 [backend/sdk/README.md](backend/sdk/README.md)。
+测试策略与发布验收清单见 [docs/testing/](docs/testing/)。
 
 ## 文档导航
 
 | 文档 | 说明 |
-|------|------|
-| [AI Agent 协作指南](AGENTS.md) | 项目总览、工程约定、安全规范（开发者必读） |
-| [架构文档](docs/architecture/ARCHITECTURE.md) | 系统架构、模块职责、数据流 |
+|---|---|
+| [文档总览](docs/README.md) | `docs/` 目录分层索引 |
+| [AI Agent 协作指南](AGENTS.md) | 工程约定、关键架构决策与安全规范 |
+| [架构文档](docs/architecture/ARCHITECTURE.md) | 系统架构、模块职责与数据流 |
 | [API 接口文档](docs/api/api-doc.md) | REST API 规范与端点说明 |
-| [插件开发指南](docs/plugin-development/README.md) | PF4J 插件开发完整指南（含示例与参考实现） |
-| [UI/UE 设计规范](docs/design/ui-design-spec.md) | 界面设计与交互规范 |
-| [ADR 决策记录](docs/design/adr/README.md) | 架构决策记录 |
-| [测试文档](docs/testing/) | UI 测试策略、用例模板、E2E 清单 |
-| [后端开发指南](backend/AGENTS.md) | 后端模块开发约定 |
-| [前端开发指南](frontend/AGENTS.md) | 前端模块开发约定 |
-
-## 插件开发
-
-本平台采用 PF4J 插件框架，支持为不同游戏开发独立的增强插件。完整的插件开发指南位于 [docs/plugin-development/](docs/plugin-development/README.md)，包含：
-
-- 快速开始与项目结构规范
-- 扩展点（`GameEnhancementExtension`）与菜单声明（ADR-0001）
-- `ExtensionClient` 持久化与宿主服务面
-- 任务中心 SDK（`TaskHandler` / `TaskHandlerExtension`）
-- Wujie 微前端集成与开发 / Wujie 两种运行模式
-- 参考实现 `examples/plugin-mygame`
+| [插件开发指南](docs/plugin-development/README.md) | PF4J + Wujie 插件开发完整指南与示例 |
+| [插件登记表](docs/plugins.md) | 权威的"游戏 ↔ 插件"映射与通信路线 |
+| [UI/UE 设计规范](docs/design/ui-design-spec.md) | 界面与交互设计规范（Night Ops） |
+| [ADR 决策记录](docs/design/adr/README.md) | 架构决策记录（ADR-0001 ~ 最新） |
+| [后端开发指南](backend/AGENTS.md) / [前端开发指南](frontend/AGENTS.md) | 各端开发细则 |
+| [SDK 发布说明](backend/sdk/README.md) | 插件 SDK Maven Central 发布坐标与说明 |
 
 ## 许可证
 
-本项目为个人使用，未指定开源许可证。
+插件 SDK 发布 POM（`backend/sdk/pom.xml`）声明为 Apache License 2.0；主应用仓库根目录暂未附带独立的 `LICENSE` 文件，商业使用或二次分发前请先与项目作者确认授权。
