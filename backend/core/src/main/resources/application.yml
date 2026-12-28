@@ -142,6 +142,16 @@ game-platform:
     hot-reload: true
     # 扫描间隔(秒)
     scan-interval: 30
+
+  # 平台插件商店（ADR-0038）
+  plugin-store:
+    max-artifact-size: 536870912
+    max-releases-per-source: 100
+    max-inspection-candidates: 100
+    inspection-concurrency: 2
+    api-timeout-seconds: 20
+    download-timeout-seconds: 600
+    retry-attempts: 3
   
   # SSH配置
   ssh:

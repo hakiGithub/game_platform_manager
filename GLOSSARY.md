@@ -110,26 +110,6 @@ AUTO 模式的分流依据：优先经 RCON 重启还是优先命令重启。插
 
 ---
 
-## 运行资源预算领域
-
-### 服务内存预算（Service Memory Budget）
-平台部署态全部自启服务的计费常驻内存硬上限，包含后端、静态前端入口及平台自身拉起的辅助进程；不包含浏览器、被管游戏实例和本地开发工具。当前总预算为 256 MiB，日常稳态目标不超过约 220 MiB，以留出波动余量。
-_Avoid_: JVM 堆上限、`-Xmx` 达标、把工作集瞬时低点当作预算
-
-### 流畅基线（Responsiveness Baseline）
-日常运维负载画像及在该负载下约定的冷启动、请求延迟、GC 停顿与持续运行验收线；大文件上传、下载和解压只要求内存有界，不按同一延迟线验收。
-_Avoid_: 空载不卡、瞬时工作集低、仅看平均值
-
-### 本地开发内存预算（Local Development Memory Budget）
-Windows 本地开发态下，后端、Vite 和 esbuild 在交互使用期间的工作集软目标，当前为 384 MiB，不包含浏览器，也不是容器硬上限。
-_Avoid_: 把生产服务内存预算直接套到开发工具、为压低数字牺牲热更新
-
-### 插件内存账本（Plugin Memory Ledger）
-把核心主应用的常驻内存与各游戏插件的增量分开计量的账目。首验组为核心主应用加 `plugin-l4d2`，其余插件分别记录增量；零插件样本不能代表带插件验收。
-_Avoid_: 用空载代替带插件验收、默认四个插件全开也不超预算
-
----
-
 ## UI 页面术语（对齐 docs/design/ui-design-spec.md）
 
 ### 页面标准命名
@@ -149,22 +129,6 @@ _Avoid_: 用空载代替带插件验收、默认四个插件全开也不超预�
 
 ### YAML 导入（Metadata Import）
 游戏元数据支持上传 YAML 文件零代码新增游戏（后端 `/games/import`，上传前自动校验格式）。
-
----
-
-## UI 主题领域（ADR-0037）
-
-### 主题（Theme）
-平台视觉风格的一套完整取值：表面色阶、文字色、语义色、间距、字体、形状。以 CSS 变量表达，运行时切换。**主题不是亮暗模式** —— "亮/暗"只是主题预设的取值属性，不是概念本身。
-
-### 主题预设（Theme Preset）
-一组具名的主题取值，由 `<html data-theme>` 标识。当前三套：`dark`（Night Operations）、`light`（Daylight）、`contrast`（Graphite）。预设之间锁定色相关系，只调明度——状态色的色相不随主题漂移。
-
-### 风格旋钮（Style Knob）
-可独立调节的视觉维度，与主题预设正交。共六个：色板、密度、边角、边框、字体、动效强度。其中只有**色板（即主题）、密度、边角**暴露给用户；其余由预设整体决定。旋钮的存在是为了避免"每加一种风格就要新增一整套主题"。
-
-### 密度（Density）
-风格旋钮之一，控制同一布局的信息疏密：卡片内距、表格单元格内距、表单项间距。取值 `舒适（comfortable）` / `紧凑（compact）`。密度不改变信息层级与元素顺序，只压缩留白——因此它不影响任何页面的结构与交互路径。
 
 ---
 
@@ -263,7 +227,7 @@ CI 门禁自动执行的无主机 E2E 子集：登录认证、路由守卫、全
 ## 云盘能力领域（ADR-0024）
 
 ### 云盘传输层（Cloud Drive Transport Layer）
-主应用嵌入 clp-sdk 提供的通用网盘能力：多 Provider（baidu/bdpan/quark/uc/aliyun/cloud189/xunlei/yun139/openlist）凭证执行、列目录、直链解析（url 与 headers 连带）、流式下载、同步转存、分享只读预览与选择转存、文件整理（mkdir/rename/move/remove）；OpenList 聚合实例与同步账号由宿主管理（同步账号在扩展表只存只读镜像）。只认"凭证 + 路径 + 操作"，不理解任何游戏/地图语义。语义层（哪些地图、转存到哪、下载到主机何处）归插件。
+主应用嵌入 clp-sdk 提供的通用网盘能力：多 Provider（baidu/quark/aliyun/cloud189/xunlei/openlist）凭证执行、列目录、直链解析（url 与 headers 连带）、流式下载、同步转存。只认"凭证 + 路径 + 操作"，不理解任何游戏/地图语义。语义层（哪些地图、转存到哪、下载到主机何处）归插件。
 
 ### 云盘账号（Cloud Account）
 平台级网盘凭证资产：providerType + 加密凭证（Cookie/token），落既有 `extensions` 共享表（`group="platform"`、`kind="cloud_account"`），管理员经主前端"云盘账号"页（`/system/accounts`）管理。凭证任何接口不回显明文。
@@ -278,7 +242,7 @@ core 以保留 pluginId `"platform"` 使用 ExtensionClient；插件绑定的 pl
 `transfer(account, shareUrl, targetPath, timeout)` 阻塞契约：完成返回目标路径，超时尽力取消底层 Job（不留"调用方以为失败、网盘侧却成功"的脏状态）。任务状态机/重试/进度归业务方（插件 TaskHandler），SDK 异步 TransferJob 体系不使用。
 
 ### clp-sdk
-本地姊妹项目 cloud_list_platform 的进程内 SDK（`io.github.hakigithub:clp-sdk:0.2.0`，与平台 SDK 同一坐标域），零 Spring、OkHttp/Jackson。主应用同时显式依赖 `clp-provider-aliyun`/`cloud189`/`xunlei`/`yun139`/`openlist`、以及 `clp-storage-file`（0.2.0 起这些在 clp-sdk 中是 runtime scope，仅传递、不进编译类路径，故显式声明）。索引/搜索/订阅能力被本平台明确排除（会引入索引表）。
+本地姊妹项目 cloud_list_platform 的进程内 SDK（`com.haki.clouddrive:clp-sdk`），零 Spring、OkHttp/Jackson。索引/搜索/订阅能力被本平台明确排除（会引入索引表）。
 
 ---
 
@@ -323,6 +287,46 @@ platform-tools 镜像（unrar/p7zip/bsdtar 预装）+ `docker run --rm` 临时�
 
 ### 传输错误（Transport Error）
 WebSocket 底层断链。正常断开（EOF、通道关闭、connection reset）记 debug，异常才记 warn——这条判定同样只有一份。
+
+---
+
+## 平台插件商店领域（ADR-0038，准入修订 ADR-0039）
+
+### 平台插件商店（Platform Plugin Store）
+主应用面向 PF4J 插件 JAR 的发现与安装工作区。它与游戏内插件市场（如 L4D2 的 SourceMod 插件市场）是两个领域：前者改变平台主 JVM 已安装的扩展包，后者改变某个游戏实例内的游戏侧插件。
+
+### 商店源（Store Source）
+一个管理员配置的 GitHub 或 Gitee 仓库地址，是目录刷新与来源标注的单位。一个源只对应一个仓库；同一仓库可以被配置为多个源，平台不跨源合并条目。禁用或删除源只影响发现，不影响已经安装的插件包。
+
+### 目录快照（Catalog Snapshot）
+某个商店源最后一次**完整校验成功**得到的有效资产及其插件元数据。页面加载读取目录快照；新一轮校验期间继续显示旧快照，刷新失败、取消或应用重启都不以半轮结果替换它，也不以空列表冒充“没有插件”。
+
+### JAR 候选资源（JAR Candidate）
+Release 附件中的一个 `.jar` 文件，只是待检查对象。它的文件名、Release 标签和发布时间是来源信息，不代表它是平台插件，也不进入商店列表。来源被过滤的明显 sources/javadoc/tests 包不成为候选资源。
+
+### 平台插件包（Platform Plugin Package）
+符合 GamePlatform 插件规范的 JAR，而非任意 JAR 或普通 PF4J 插件。静态规范要求根目录 `plugin.properties` 声明身份，入口类真实存在且继承 PF4J `Plugin`，并由扩展索引恰好发现一个实现 `GameEnhancementExtension` 的 `@Extension`；前端 UI 可省略，但声明了 `ui/` 就必须有入口 `ui/index.html`。命名前缀、`gameCode` 与 `basePackage` 的省略与否、运行时返回的菜单与 `gameCode` 语义不由静态校验证明。
+
+### 有效资产（Eligible Asset）
+已下载字节并确认是平台插件包的商店资产，是列表展示、安装计划与安装的最小单位。每个有效资产携带解析出的插件 ID、版本、声明元数据与内容摘要。
+
+### 已过滤 JAR（Filtered JAR）
+经完整检查确定不是平台插件包的候选资源。它不进入列表、不能安装，只按原因与数量留作仓库维护诊断；“下载失败、无法得出结论”不属于已过滤。
+
+### 校验结论缓存（Inspection Cache）
+按来源范围与候选资产签名保存的确定结论：有效或已过滤、原因、插件元数据与摘要。签名未变时重复校验复用结论而不重复下载；无效结论同样复用。它是内部证据，不是目录快照，也不直接等于可安装列表。
+
+### 商店包（Store Package）
+由有效资产经管理员确认替换（如需要）、安装时重新下载与平台规范复核后，写入已安装记录并加载的 PF4J 插件包。只有商店包有来源、版本、摘要与安装时间台账；由部署脚本直接放入插件目录的称为本地安装插件。
+
+### 接管（Adoption）
+管理员明确确认后，用商店资产替换同 `plugin.id` 的本地安装插件，并把后续版本切换与卸载纳入商店台账。接管不改变该插件的业务数据。
+
+### 版本切换（Version Switch）
+管理员显式选择任一兼容的已发布版本安装，方向可以是升级、降级或同版本重装。是否允许由描述符、依赖约束与确认决定，不由 Release 标签的字符串顺序或发布时间自动决定。
+
+### 包级卸载（Package Uninstall）
+卸载运行时、删除安装目录中的 JAR、删除商店台账记录，但保留插件业务数据、扩展表数据和历史任务/日志。它与现有插件页仅卸载运行时、保留 JAR 的“卸载”不同；后者不是包级卸载。
 
 ---
 

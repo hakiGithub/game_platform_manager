@@ -169,6 +169,12 @@ const routes = [
             ]
           },
           {
+            path: 'store',
+            name: 'PluginStore',
+            component: () => import('@/views/pluginStore/index.vue'),
+            meta: { title: '插件商店', navPath: '/extensions/store', requiresAuth: true }
+          },
+          {
             path: 'app/:gameCode/:menuPath(.*)?',
             name: 'PluginApp',
             component: () => import('@/plugins/components/PluginTab.vue'),
