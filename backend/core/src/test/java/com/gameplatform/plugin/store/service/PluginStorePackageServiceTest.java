@@ -71,6 +71,7 @@ class PluginStorePackageServiceTest {
 
     PluginStorePaths paths;
     PluginStoreProperties properties;
+    PluginStoreArtifactCache artifactCache;
     PluginStoreOperationRegistry registry;
     PluginStorePackageService service;
     Asset asset;
@@ -86,9 +87,11 @@ class PluginStorePackageServiceTest {
         paths = new PluginStorePaths(config);
         paths.ensureDirectories();
         properties = new PluginStoreProperties();
+        artifactCache = new PluginStoreArtifactCache(paths);
         registry = new PluginStoreOperationRegistry();
         service = new PluginStorePackageService(repository, remoteClient, jarInspector, registry,
-                paths, properties, pluginManager, pluginFrameworkService, taskService, new ObjectMapper());
+                artifactCache, paths, properties, pluginManager, pluginFrameworkService, taskService,
+                new ObjectMapper());
         asset = asset("plugin-demo", "2.0.0", "asset-row-1", "plugin-demo-2.0.0.jar");
         source = new Source("source-1", "Demo Source", Provider.GITHUB, "https://github.com/acme/demo",
                 "acme", "demo", null, true, 1L, 1L, null, 1, 0, false, false,
@@ -191,6 +194,41 @@ class PluginStorePackageServiceTest {
         assertEquals("2.0.0", pkg.getValue().version());
         assertEquals(asset.sha256(), pkg.getValue().sha256());
         assertEquals(PluginStoreOperation.Status.COMPLETED, op.getStatus());
+        verify(jarInspector).inspect(any(Path.class));
+    }
+
+    @Test
+    void reusesDigestVerifiedCachedArtifactWithoutDownloadingAgain() throws Exception {
+        Path cachedBytes = temp.resolve("cached-bytes.jar");
+        Files.writeString(cachedBytes, "cached-bytes");
+        String sha = PluginJarInspector.sha256(cachedBytes);
+        Asset cachedAsset = new Asset("asset-row-1", "source-1", "rel-1", "v2.0.0", "Release 2.0.0", false,
+                "remote-2.0.0", "plugin-demo-2.0.0.jar", 100L, "application/java-archive",
+                "https://api.github.com/repos/acme/demo/releases/assets/1", 2000L,
+                "plugin-demo", "2.0.0", "Demo Plugin", "com.acme.DemoPlugin",
+                "demo_game", "com.acme", "Acme", true, sha, ">=0.1.0");
+        asset = cachedAsset;
+        Path cacheFile = paths.artifactCacheRoot().resolve(sha + ".jar");
+        Files.copy(cachedBytes, cacheFile);
+        stubNewAsset();
+        stubValidCandidate(List.of());
+        AtomicBoolean loaded = new AtomicBoolean(false);
+        Path target = paths.pluginsDir().resolve("plugin-demo-2.0.0.jar");
+        PluginWrapper wrapper = startedWrapper("plugin-demo", "2.0.0", target);
+        when(pluginManager.getPlugin("plugin-demo")).thenAnswer(i -> loaded.get() ? wrapper : null);
+        when(pluginManager.getPlugins()).thenReturn(List.of());
+        when(pluginFrameworkService.loadPlugin(anyString())).thenAnswer(i -> {
+            loaded.set(true);
+            return "plugin-demo";
+        });
+        when(taskService.submit(any(TaskSubmitRequest.class))).thenReturn("task-1");
+        InstallPlan plan = service.getInstallPlan("asset-row-1");
+        PluginStoreOperation op = service.submitInstall("asset-row-1", false, plan.fingerprint(), "admin");
+
+        service.executeInstall(op.getId(), taskContext);
+
+        assertEquals(PluginStoreOperation.Status.COMPLETED, op.getStatus());
+        verify(remoteClient, never()).download(any(), any(Asset.class), any(), any(Path.class), any(), any());
         verify(jarInspector).inspect(any(Path.class));
     }
 

@@ -56,6 +56,7 @@ public class PluginStoreCatalogValidationService {
     private final PluginJarInspector jarInspector;
     private final PluginStorePaths paths;
     private final PluginStoreProperties properties;
+    private final PluginStoreArtifactCache artifactCache;
 
     public void validateSource(String sourceId, long repoGeneration, String runId, TaskContext context) {
         Path runDir = paths.stagingRoot().resolve("validation-" + runId).normalize();
@@ -266,6 +267,9 @@ public class PluginStoreCatalogValidationService {
             }
             if (!repository.saveInspectionIfCurrent(inspection, runId)) {
                 throw new SupersededException();
+            }
+            if (inspection.eligible()) {
+                artifactCache.store(part, inspection.sha256());
             }
             return new Outcome(index, inspection);
         } catch (IOException e) {

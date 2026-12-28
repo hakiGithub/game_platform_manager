@@ -68,6 +68,7 @@ public class PluginStorePackageService {
     private final PluginStoreRemoteClient remoteClient;
     private final PluginJarInspector jarInspector;
     private final PluginStoreOperationRegistry operationRegistry;
+    private final PluginStoreArtifactCache artifactCache;
     private final PluginStorePaths paths;
     private final PluginStoreProperties properties;
     private final PluginManager pluginManager;
@@ -185,20 +186,29 @@ public class PluginStorePackageService {
             Path candidateFile = stagingDir.resolve("candidate.jar");
             Path partFile = stagingDir.resolve("download.part");
 
-            op.update(PluginStoreOperation.Status.PREPARING, 1, "开始下载 JAR 资产");
-            context.reportProgress(1, "开始下载 JAR 资产");
-            long totalHint = asset.sizeBytes();
-            remoteClient.download(source.provider(), asset, token, partFile, received -> {
-                int percent;
-                if (totalHint > 0) {
-                    percent = (int) Math.min(45, received * 45 / totalHint);
-                } else {
-                    percent = 20;
-                }
-                op.progress(Math.max(1, percent), "正在下载 " + asset.assetName());
-                context.reportProgress(Math.max(1, percent), "下载资产 " + formatSize(received));
-            }, () -> context.isCancelled() || context.isTimeout());
-            moveReplace(partFile, candidateFile);
+            Optional<Path> cachedArtifact = artifactCache.findVerified(asset.sha256());
+            if (cachedArtifact.isPresent()) {
+                // 目录校验已下载并验证过该制品；安装阶段重新核对摘要后直接复用。
+                op.update(PluginStoreOperation.Status.PREPARING, 5, "复用本地已验证制品 " + asset.assetName());
+                context.reportProgress(5, "复用本地已验证制品");
+                context.log("命中本地已验证制品，跳过远端下载: sha256=" + asset.sha256());
+                Files.copy(cachedArtifact.get(), candidateFile, StandardCopyOption.REPLACE_EXISTING);
+            } else {
+                op.update(PluginStoreOperation.Status.PREPARING, 1, "开始下载 JAR 资产");
+                context.reportProgress(1, "开始下载 JAR 资产");
+                long totalHint = asset.sizeBytes();
+                remoteClient.download(source.provider(), asset, token, partFile, received -> {
+                    int percent;
+                    if (totalHint > 0) {
+                        percent = (int) Math.min(45, received * 45 / totalHint);
+                    } else {
+                        percent = 20;
+                    }
+                    op.progress(Math.max(1, percent), "正在下载 " + asset.assetName());
+                    context.reportProgress(Math.max(1, percent), "下载资产 " + formatSize(received));
+                }, () -> context.isCancelled() || context.isTimeout());
+                moveReplace(partFile, candidateFile);
+            }
             if (context.isCancelled()) {
                 throw new OperationCancelledException("操作已取消");
             }
@@ -214,6 +224,8 @@ public class PluginStorePackageService {
                     || !candidate.sha256().equals(asset.sha256())) {
                 throw new PluginStoreException("JAR 内容与目录校验结果不一致，请刷新插件源并重新确认安装");
             }
+            // 安装时也回填缓存，后续替换无需为同一摘要再次下载。
+            artifactCache.store(candidateFile, candidate.sha256());
             op.candidate(candidate);
             op.progress(49, "正在校验依赖约束");
             validateCandidateDependencies(candidate);

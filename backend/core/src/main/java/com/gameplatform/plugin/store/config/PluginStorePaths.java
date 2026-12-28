@@ -37,12 +37,20 @@ public class PluginStorePaths {
         return storeRoot().resolve("journal");
     }
 
+    /**
+     * 已通过目录校验的 JAR 制品缓存；文件名是 SHA-256，仅供安装时加速复用。
+     */
+    public Path artifactCacheRoot() {
+        return storeRoot().resolve("artifacts");
+    }
+
     public void ensureDirectories() {
         try {
             Files.createDirectories(pluginsDir());
             Files.createDirectories(stagingRoot());
             Files.createDirectories(backupRoot());
             Files.createDirectories(journalRoot());
+            Files.createDirectories(artifactCacheRoot());
         } catch (IOException e) {
             throw new IllegalStateException("无法创建插件商店目录: " + e.getMessage(), e);
         }

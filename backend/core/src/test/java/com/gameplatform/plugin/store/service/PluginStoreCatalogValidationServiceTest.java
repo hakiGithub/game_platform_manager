@@ -76,7 +76,8 @@ class PluginStoreCatalogValidationServiceTest {
         paths.ensureDirectories();
         properties = new PluginStoreProperties();
         properties.setInspectionConcurrency(1);
-        service = new PluginStoreCatalogValidationService(repository, remoteClient, jarInspector, paths, properties);
+        service = new PluginStoreCatalogValidationService(repository, remoteClient, jarInspector, paths, properties,
+                new PluginStoreArtifactCache(paths));
         source = new Source("s1", "Demo", Provider.GITHUB, "https://github.com/acme/demo", "acme", "demo",
                 null, true, null, null, null, 0, 0, false, false, ValidationStatus.VALIDATING,
                 5, "准备校验", 0, 2, "run-1", "task-1", 2L, List.of(), 1L, 1L);
