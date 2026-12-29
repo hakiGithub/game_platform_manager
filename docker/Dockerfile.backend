@@ -4,15 +4,19 @@ FROM maven:3.9-eclipse-temurin-17 AS build
 WORKDIR /build
 
 # 先拷贝 pom 利用 Docker 层缓存下载依赖
-COPY pom.xml ./
-COPY api/pom.xml api/
-COPY plugin/pom.xml plugin/
-COPY core/pom.xml core/
+COPY backend/pom.xml ./
+COPY backend/api/pom.xml api/
+COPY backend/plugin/pom.xml plugin/
+COPY backend/core/pom.xml core/
+# backend/pom.xml 的 <modules> 声明了 sdk，sdk/pom.xml 又聚合 api/plugin/sdk-bom；
+# 缺任一 POM 都会在读取工程模型阶段直接失败（Child module does not exist）。
+COPY backend/sdk/pom.xml sdk/
+COPY backend/sdk-bom/pom.xml sdk-bom/
 RUN mvn -B -q dependency:go-offline || true
 
-COPY api/ api/
-COPY plugin/ plugin/
-COPY core/ core/
+COPY backend/api/ api/
+COPY backend/plugin/ plugin/
+COPY backend/core/ core/
 RUN mvn -B -pl core -am package -DskipTests
 
 FROM eclipse-temurin:17-jre

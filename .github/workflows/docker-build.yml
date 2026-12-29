@@ -106,7 +106,9 @@ jobs:
       matrix:
         include:
           - name: backend
-            context: backend
+            # 两个 Dockerfile 的构建上下文都是仓库根目录（与 docker/README 一致），
+            # Dockerfile.backend 内部使用 backend/ 前缀复制源码
+            context: .
             dockerfile: docker/Dockerfile.backend
           - name: frontend
             context: .

@@ -6,7 +6,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gameplatform.config.GameYamlConfig;
 import com.gameplatform.entity.GameMetadata;
 import com.gameplatform.mapper.GameMetadataMapper;
-import jakarta.annotation.PostConstruct;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -84,21 +83,6 @@ public class GameMetadataScanner {
         /** 内容与库中一致，跳过写库（热扫描周期内免无谓 UPDATE） */
         public void addSkipped(String gameCode) {
             skippedCount++;
-        }
-    }
-
-    /**
-     * 应用启动时扫描
-     */
-    @PostConstruct
-    public void init() {
-        log.info("开始初始化游戏元数据扫描...");
-        ScanResult result = scanAndLoad();
-        log.info("游戏元数据扫描完成: 总计={}, 成功={}, 更新={}, 失败={}",
-                result.getTotalFiles(), result.getSuccessCount(),
-                result.getUpdateCount(), result.getErrorCount());
-        if (!result.getErrors().isEmpty()) {
-            result.getErrors().forEach(error -> log.warn("扫描错误: {}", error));
         }
     }
 

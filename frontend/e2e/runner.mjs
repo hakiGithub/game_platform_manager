@@ -129,13 +129,14 @@ async function waitForBackendLogin(backendUrl, timeoutMs = 240_000) {
         );
         if (!token) return "登录响应无 token";
 
-        // ApplicationReadyEvent 监听器会在端口可访问后扫描并写入游戏元数据。
-        // 此时登录已成功，但 SQLite 仍可能持有写锁；以元数据可读作为业务就绪信号。
+        // 游戏元数据在端口绑定前完成扫描写库（见 GameMetadataInitListener）；
+        // 种子脚本只有少量游戏，这里以「内置元数据已全量入库」（与 games.spec
+        // 的 >=100 守护一致）作为业务就绪信号，避免启动期写库与登录事务交错。
         const api = createApi(backendUrl, token);
         const games = await api.get("/api/games/list");
         const list = games.body?.data;
         actual = `login=ok, gamesHttp=${games.status}, games=${Array.isArray(list) ? list.length : "n/a"}`;
-        if (games.status !== 200 || !Array.isArray(list) || list.length === 0) {
+        if (games.status !== 200 || !Array.isArray(list) || list.length < 100) {
           return `游戏元数据尚未就绪（HTTP ${games.status}, count=${Array.isArray(list) ? list.length : "n/a"}）`;
         }
         return null;
