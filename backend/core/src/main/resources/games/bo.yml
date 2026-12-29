@@ -1,7 +1,7 @@
 game:
   code: bo
   name: Ballistic Overkill
-  description: Ballistic Overkill 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: Ballistic Overkill 是 Aquiris Game Studio 开发的快节奏多人竞技场射击游戏，玩家可从多个职业中选择，使用各职业的武器与装备在多种模式中对战，该作现已从 Steam 下架。
   version: "latest"
   icon: /icons/bo.jpg
 

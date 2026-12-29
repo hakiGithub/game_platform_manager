@@ -1,7 +1,7 @@
 game:
   code: sof2
   name: "Soldier Of Fortune 2: Gold Edition"
-  description: "Soldier Of Fortune 2: Gold Edition 游戏服务端（基于 LinuxGSM Docker 部署）"
+  description: "《命运战士2：黄金版》（Soldier Of Fortune 2: Gold Edition）是 Raven Software 开发的第一人称射击游戏，以部位伤害与写实武器为特色，包含单人战役与多人对战。"
   version: "latest"
   icon: /icons/sof2.png
 

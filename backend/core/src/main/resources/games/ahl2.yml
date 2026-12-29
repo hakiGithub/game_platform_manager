@@ -1,7 +1,7 @@
 game:
   code: ahl2
   name: "Action: Source"
-  description: "Action: Source 游戏服务端（基于 LinuxGSM Docker 部署）"
+  description: "Action: Source 是免费的 Source 引擎多人模组，也是 Action Half-Life 的精神续作，主打「电影式写实」，玩家可借助特技动作、双持手枪与多种武器在快节奏 PvP 中对战。"
   version: "latest"
   icon: /icons/ahl2.jpg
 

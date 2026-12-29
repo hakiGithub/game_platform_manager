@@ -1,7 +1,7 @@
 game:
   code: mh
   name: MORDHAU
-  description: MORDHAU 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: 雷霆一击（MORDHAU）是 Triternion 开发的中世纪题材多人冷兵器格斗游戏，玩家扮演雇佣兵，以第一人称或第三人称挥舞刀剑、长柄武器并格挡招架，支持大规模攻城与团队对抗。
   version: "latest"
   icon: /icons/mh.jpg
 

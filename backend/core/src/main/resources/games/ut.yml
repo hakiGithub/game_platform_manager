@@ -1,7 +1,7 @@
 game:
   code: ut
   name: Unreal Tournament
-  description: Unreal Tournament 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: Unreal Tournament 是 Epic Games 采用 Unreal Engine 4 重启的竞技场第一人称射击游戏，延续系列快节奏的移动与标志性武器，玩家可在死亡竞赛、夺旗等模式中多人联机对战。
   version: "latest"
   icon: /icons/ut.jpg
 

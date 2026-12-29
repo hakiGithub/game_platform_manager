@@ -1,7 +1,7 @@
 game:
   code: luanti
   name: Luanti
-  description: Luanti 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: Luanti（原名 Minetest）是一款开源体素沙盒引擎，玩家可在方块世界中挖掘、建造与探索，支持用 Lua 脚本扩展内容，并可联机游玩社区制作的多种游戏模式。
   version: "latest"
   icon: /icons/luanti.png
 

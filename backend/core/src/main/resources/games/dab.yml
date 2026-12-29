@@ -1,7 +1,7 @@
 game:
   code: dab
   name: "Double Action: Boogaloo"
-  description: "Double Action: Boogaloo 游戏服务端（基于 LinuxGSM Docker 部署）"
+  description: "Double Action: Boogaloo 是一款免费的多人在线射击游戏，玩家在 Source 引擎打造的关卡中以俯冲、翻滚、滑铲等动作演绎动作电影般的枪战场面，并可通过创意工坊扩展地图与模式。"
   version: "latest"
   icon: /icons/dab.jpg
 

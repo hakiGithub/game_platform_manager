@@ -1,7 +1,7 @@
 game:
   code: jk3
   name: "Jedi Knight: Jedi Academy"
-  description: "Jedi Knight: Jedi Academy 游戏服务端（基于 LinuxGSM Docker 部署）"
+  description: "星球大战 绝地武士：绝地学院（Star Wars Jedi Knight: Jedi Academy）是 Raven Software 开发的动作游戏，玩家自建绝地学徒在卢克·天行者的学院修行，可选用单剑、双刃或双持光剑，并支持多人对战。"
   version: "latest"
   icon: /icons/jk3.png
 

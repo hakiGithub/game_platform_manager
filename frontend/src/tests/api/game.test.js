@@ -116,7 +116,7 @@ describe("game API", () => {
         gameCode: "minecraft",
         gameName: "Minecraft",
         gameIcon: "https://example.com/minecraft.png",
-        gameDesc: "Minecraft是一款沙盒游戏",
+        description: "Minecraft是一款沙盒游戏",
         supportDeployType: '["vanilla", "forge", "fabric"]',
         defaultPort: 25565,
         defaultDependences: '["java17", "screen"]',
@@ -152,7 +152,7 @@ describe("game API", () => {
         gameCode: "valheim",
         gameName: "Valheim",
         gameIcon: "https://example.com/valheim.png",
-        gameDesc: "维京题材生存游戏",
+        description: "维京题材生存游戏",
         supportDeployType: '["dedicated"]',
         defaultPort: 2456,
         defaultDependences: '["steamcmd"]',
@@ -219,7 +219,7 @@ describe("game API", () => {
     it("应该正确更新游戏信息", async () => {
       const updateData = {
         gameName: "Minecraft Updated",
-        gameDesc: "更新后的描述",
+        description: "更新后的描述",
         defaultPort: 25566,
         status: 1,
       };

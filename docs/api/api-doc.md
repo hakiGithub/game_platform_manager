@@ -819,7 +819,7 @@
 | gameCode | String | 游戏唯一编码 |
 | gameName | String | 游戏名称 |
 | gameIcon | String | 游戏图标URL |
-| gameDesc | String | 游戏描述 |
+| description | String | 游戏介绍（面向玩家的游戏本身说明：题材、类型、核心玩法与联机方式） |
 | supportDeployType | String | 支持的部署方式(JSON数组) |
 | defaultPort | Integer | 默认端口 |
 | status | Integer | 状态：0-禁用，1-启用 |
@@ -838,7 +838,7 @@
       "gameCode": "palworld",
       "gameName": "幻兽帕鲁",
       "gameIcon": "/icons/palworld.png",
-      "gameDesc": "幻兽帕鲁是一款支持多人在线的生存游戏",
+      "description": "幻兽帕鲁（Palworld）是 Pocketpair 开发的开放世界生存建造游戏，玩家在广阔岛屿上捕获并培养名为帕鲁的生物，让它们协助战斗、劳作与生产，支持单人游玩及多人联机合作或对战。",
       "supportDeployType": "[1, 2, 3]",
       "defaultPort": 2456,
       "status": 1,
@@ -850,7 +850,7 @@
       "gameCode": "mc",
       "gameName": "Minecraft",
       "gameIcon": "/icons/minecraft.png",
-      "gameDesc": "Minecraft是一款沙盒建造游戏",
+      "description": "我的世界（Minecraft）是 Mojang 开发的沙盒建造游戏，玩家在由方块构成的开放世界中采集资源、合成工具、建造建筑并探索冒险，可通过多人服务器与好友合作生存或参与各类小游戏。",
       "supportDeployType": "[1, 2, 3]",
       "defaultPort": 25565,
       "status": 1,
@@ -886,7 +886,7 @@
 | gameCode | String | 游戏唯一编码 |
 | gameName | String | 游戏名称 |
 | gameIcon | String | 游戏图标URL |
-| gameDesc | String | 游戏描述 |
+| description | String | 游戏介绍（面向玩家的游戏本身说明：题材、类型、核心玩法与联机方式） |
 | supportDeployType | String | 支持的部署方式(JSON数组，字符串编码)：linuxgsm(LinuxGSM)、docker(Docker)、docker-compose(Docker Compose)、linuxgsm-docker(LinuxGSM Docker) |
 | defaultPort | Integer | 默认端口 |
 | defaultDependences | String | 环境依赖列表(JSON数组) |
@@ -909,7 +909,7 @@
     "gameCode": "palworld",
     "gameName": "幻兽帕鲁",
     "gameIcon": "/icons/palworld.png",
-    "gameDesc": "幻兽帕鲁是一款支持多人在线的生存游戏",
+    "description": "幻兽帕鲁（Palworld）是 Pocketpair 开发的开放世界生存建造游戏，玩家在广阔岛屿上捕获并培养名为帕鲁的生物，让它们协助战斗、劳作与生产，支持单人游玩及多人联机合作或对战。",
     "supportDeployType": "[1, 2, 3]",
     "defaultPort": 2456,
     "defaultDependences": "[\"steamcmd\"]",
@@ -942,7 +942,7 @@
 | gameCode | String | 是 | 游戏唯一编码 |
 | gameName | String | 是 | 游戏名称 |
 | gameIcon | String | 否 | 游戏图标URL |
-| gameDesc | String | 否 | 游戏描述 |
+| description | String | 否 | 游戏介绍（仅描述游戏本身；缺失时前端显示「暂无游戏介绍」） |
 | supportDeployType | String | 是 | 支持的部署方式(JSON数组) |
 | defaultPort | Integer | 否 | 默认端口 |
 | defaultDependences | String | 否 | 环境依赖列表(JSON数组) |
@@ -958,7 +958,7 @@
   "gameCode": "l4d2",
   "gameName": "求生之路2",
   "gameIcon": "/icons/l4d2.png",
-  "gameDesc": "Left 4 Dead 2是一款合作生存恐怖游戏",
+  "description": "求生之路2（Left 4 Dead 2）是 Valve 推出的四人合作生存射击游戏，以美国南部丧尸疫情为背景，新增近战武器与特殊感染者，支持战役、对抗、生存与清道夫等模式。",
   "supportDeployType": "[1, 2]",
   "defaultPort": 27015,
   "defaultDependences": "[\"steamcmd\"]",

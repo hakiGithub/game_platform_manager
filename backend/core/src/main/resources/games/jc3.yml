@@ -1,7 +1,7 @@
 game:
   code: jc3
   name: Just Cause 3
-  description: Just Cause 3 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: 正当防卫3（Just Cause 3）是 Avalanche Studios 开发的开放世界动作游戏，舞台移至地中海岛国梅迪奇，新增翼装飞行与多段抓钩，可破坏据点、推翻独裁统治，并借助多人模组联机游玩。
   version: "latest"
   icon: /icons/jc3.jpg
 

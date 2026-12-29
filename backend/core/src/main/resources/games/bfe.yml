@@ -1,7 +1,7 @@
 game:
   code: bfe
   name: Battlefront Eternal
-  description: Battlefront Eternal 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: Battlefront Eternal 是免费开源的粉丝自制引擎项目，可读取玩家自有的《星球大战：前线》2004 与 2005 两代原版数据，游玩经典征服等战场，并支持最多 64 人在线对战。
   version: "latest"
   icon: /icons/bfe.png
 

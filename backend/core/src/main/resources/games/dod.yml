@@ -1,7 +1,7 @@
 game:
   code: dod
   name: Day of Defeat
-  description: Day of Defeat 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: Day of Defeat 是 Valve 在 GoldSrc 引擎上推出的二战题材团队第一人称射击游戏，玩家扮演不同阵营的步兵，在团队对抗中争夺据点或完成破坏目标。
   version: "latest"
   icon: /icons/dod.jpg
 

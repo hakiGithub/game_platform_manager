@@ -1,7 +1,7 @@
 game:
   code: wurm
   name: Wurm Unlimited
-  description: Wurm Unlimited 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: Wurm Unlimited 是 Code Club 开发的沙盒生存角色扮演游戏，源自其 MMORPG《Wurm Online》，玩家可以在广阔大陆上采集、制作、改造地形、建造家园与耕种，支持自建世界与好友联机。
   version: "latest"
   icon: /icons/wurm.jpg
 

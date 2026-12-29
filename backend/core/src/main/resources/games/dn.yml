@@ -1,7 +1,7 @@
 game:
   code: dn
   name: 龙之谷
-  description: 龙之谷（Dragon Nest）服务端，由 plugin-dn 插件提供管理台（MSSQL 存储过程）
+  description: 《龙之谷》（Dragon Nest）是韩国 Eyedentity Games 开发的 3D 奇幻动作 MMORPG，以无锁定连招战斗和多人副本刷图为特色，支持组队挑战与竞技场对战。
   version: "latest"
   icon: ""
 

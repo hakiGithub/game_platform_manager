@@ -1,7 +1,7 @@
 game:
   code: l4d
   name: Left 4 Dead
-  description: Left 4 Dead 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: 求生之路（Left 4 Dead）是 Valve 开发的四人合作生存射击游戏，玩家扮演初代四名幸存者在丧尸疫情中突围，由 AI 导演动态调整关卡，支持战役与对抗模式。
   version: "latest"
   icon: /icons/l4d.jpg
 

@@ -1,7 +1,7 @@
 game:
   code: etl
   name: "ET: Legacy"
-  description: "ET: Legacy 游戏服务端（基于 LinuxGSM Docker 部署）"
+  description: "ET: Legacy 是《Wolfenstein: Enemy Territory》开源代码的社区延续版本，保留二战团队射击与工程兵、医疗兵等兵种协作，玩家围绕目标点展开攻防。"
   version: "latest"
   icon: /icons/etl.jpg
 

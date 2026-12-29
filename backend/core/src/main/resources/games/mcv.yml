@@ -1,7 +1,7 @@
 game:
   code: mcv
   name: "Military Conflict: Vietnam"
-  description: "Military Conflict: Vietnam 游戏服务端（基于 LinuxGSM Docker 部署）"
+  description: "Military Conflict: Vietnam 是以越南战争为背景的多人第一人称射击游戏，玩家可选择越共或美军阵营，使用步枪、机枪等武器在经典战场上进行快节奏团队对抗，并可通过创意工坊获取额外内容。"
   version: "latest"
   icon: /icons/mcv.png
 

@@ -1,7 +1,7 @@
 game:
   code: samp
   name: San Andreas Multiplayer
-  description: San Andreas Multiplayer 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: "San Andreas Multiplayer（SA-MP）是《侠盗猎车手：圣安地列斯》（GTA: San Andreas）的多人联机模组，玩家能进入由社区搭建的服务器，在开放世界中体验角色扮演、竞速与帮派对战等自定义玩法。"
   version: "latest"
   icon: /icons/samp.jpg
 

@@ -1,7 +1,7 @@
 game:
   code: sfc
   name: SourceForts Classic
-  description: SourceForts Classic 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: SourceForts Classic 是基于 Source 引擎的多人团队对抗模组，玩家在建造阶段用金属板搭建工事，再在战斗阶段用物理武器攻入敌方基地夺取旗帜。
   version: "latest"
   icon: /icons/sfc.png
 

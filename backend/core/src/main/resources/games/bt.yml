@@ -1,7 +1,7 @@
 game:
   code: bt
   name: Barotrauma
-  description: Barotrauma 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: 《潜渊症》（Barotrauma）是 FakeFish 与 Undertow Games 开发的 2D 合作潜艇模拟游戏，背景设在木星卫星欧罗巴的冰下海洋，玩家分工驾驶潜艇、完成任务、修补漏洞并对抗深海怪物。
   version: "latest"
   icon: /icons/bt.jpg
 

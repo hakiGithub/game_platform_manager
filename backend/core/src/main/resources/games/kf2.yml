@@ -1,7 +1,7 @@
 game:
   code: kf2
   name: Killing Floor 2
-  description: Killing Floor 2 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: 杀戮空间2（Killing Floor 2）是 Tripwire Interactive 推出的合作生存射击续作，玩家在尸潮中抵御变异生物，拥有慢镜头特写、职业成长与多人合作，也可扮演怪物进行对抗。
   version: "latest"
   icon: /icons/kf2.jpg
 

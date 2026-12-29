@@ -1,7 +1,7 @@
 game:
   code: vpmc
   name: Velocity Proxy MC
-  description: Velocity Proxy MC 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: Velocity Proxy MC 即 Velocity，是 PaperMC 团队开发的 Minecraft 代理服务器工具，可将多个后端服务器统一到一个入口，实现玩家跨服切换与统一登录，常用于搭建多人服务器网络。
   version: "latest"
   icon: /icons/vpmc.png
 

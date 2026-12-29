@@ -1,7 +1,7 @@
 game:
   code: xnt
   name: Xonotic
-  description: Xonotic 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: Xonotic 是开源免费的第一人称竞技场射击游戏，脱胎于 Nexuiz 项目，基于改良的 DarkPlaces 引擎，强调高速移动与枪法，提供死亡竞赛、团队夺旗、冻结标签和竞速等模式。
   version: "latest"
   icon: /icons/xnt.png
 

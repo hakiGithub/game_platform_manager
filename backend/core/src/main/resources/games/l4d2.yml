@@ -1,7 +1,7 @@
 game:
   code: l4d2
   name: 求生之路2
-  description: Left 4 Dead 2 是一款经典的多人合作生存射击游戏
+  description: 求生之路2（Left 4 Dead 2）是 Valve 推出的四人合作生存射击游戏，以美国南部丧尸疫情为背景，新增近战武器与特殊感染者，支持战役、对抗、生存与清道夫等模式。
   version: "latest"
   icon: /icons/l4d2.jpg
 

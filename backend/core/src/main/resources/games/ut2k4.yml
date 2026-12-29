@@ -1,7 +1,7 @@
 game:
   code: ut2k4
   name: Unreal Tournament 2004
-  description: Unreal Tournament 2004 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: Unreal Tournament 2004 是系列于 2004 年推出的续作，在快节奏竞技场射击中加入载具和 Onslaught 等模式，并保留夺旗、突袭、双占点等玩法，支持大规模多人联机对战。
   version: "latest"
   icon: /icons/ut2k4.jpg
 

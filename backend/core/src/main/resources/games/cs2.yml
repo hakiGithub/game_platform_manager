@@ -1,7 +1,7 @@
 game:
   code: cs2
   name: Counter-Strike 2
-  description: Counter-Strike 2 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: 反恐精英2（Counter-Strike 2）是 Valve 基于 Source 2 引擎打造的第一人称射击游戏，延续 5v5 回合制拆弹对抗，并重构了烟雾、光照与画面表现，支持官方匹配与社区对战。
   version: "latest"
   icon: /icons/cs2.png
 

@@ -1,7 +1,7 @@
 game:
   code: ahl
   name: Action Half-Life
-  description: Action Half-Life 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: Action Half-Life 是 The A-team 为《半条命》制作的 GoldSrc 模组，以动作电影为灵感，玩家可选择武器与道具，借助飞扑、翻滚等特技在多人死斗中展开快节奏枪战。
   version: "latest"
   icon: /icons/ahl.png
 

@@ -1,7 +1,7 @@
 game:
   code: wet
   name: "Wolfenstein: Enemy Territory"
-  description: "Wolfenstein: Enemy Territory 游戏服务端（基于 LinuxGSM Docker 部署）"
+  description: "Wolfenstein: Enemy Territory 是免费的多人在线二战第一人称射击游戏，玩家可选择工程师、医护兵、士兵、战地支援与特工等五种兵种，在目标明确的地图上协作攻防。"
   version: "latest"
   icon: /icons/wet.png
 

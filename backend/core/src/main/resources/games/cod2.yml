@@ -1,7 +1,7 @@
 game:
   code: cod2
   name: Call of Duty 2
-  description: Call of Duty 2 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: 使命召唤2（Call of Duty 2）是二战题材第一人称射击游戏，战役横跨北非、苏联与诺曼底等战场，采用自动恢复生命的设定，多人模式支持多张地图的团队对战。
   version: "latest"
   icon: /icons/cod2.jpg
 

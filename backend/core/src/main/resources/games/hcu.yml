@@ -1,7 +1,7 @@
 game:
   code: hcu
   name: "HYPERCHARGE: Unboxed"
-  description: "HYPERCHARGE: Unboxed 游戏服务端（基于 LinuxGSM Docker 部署）"
+  description: "HYPERCHARGE: Unboxed 是 Digital Cybercherries 开发的玩具题材合作射击游戏，玩家操控小人偶在房间场景中布置炮塔、抵御波次敌人，支持单人与四人联机。"
   version: "latest"
   icon: /icons/hcu.jpg
 

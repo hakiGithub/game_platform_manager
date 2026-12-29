@@ -1,7 +1,7 @@
 game:
   code: rust
   name: Rust
-  description: Rust是一款多人生存游戏，玩家需要在荒野中收集资源、建造基地并生存下去
+  description: 《腐蚀》（Rust）是 Facepunch Studios 开发的多人开放世界生存游戏，玩家在荒岛上采集资源、制作工具、建造基地并与他人争夺物资，PvP 冲突与周期性重置是主要特色。
   version: "latest"
   icon: /icons/rust.jpg
 

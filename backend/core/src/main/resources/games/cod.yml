@@ -1,7 +1,7 @@
 game:
   code: cod
   name: Call of Duty
-  description: Call of Duty 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: 使命召唤（Call of Duty）是以二战为背景的第一人称射击游戏，单人战役让玩家随美军、英军与苏军士兵经历二战各大战役，多人模式提供团队死斗、爆破等经典对战玩法。
   version: "latest"
   icon: /icons/cod.jpg
 

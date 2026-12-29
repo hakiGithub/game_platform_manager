@@ -1,7 +1,7 @@
 game:
   code: ins
   name: Insurgency
-  description: Insurgency 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: 叛乱（Insurgency）是 New World Interactive 开发的战术第一人称射击游戏，以中东冲突为背景，强调高致命性、无生命恢复的写实交火，支持多人对抗与合作模式。
   version: "latest"
   icon: /icons/ins.jpg
 

@@ -1,7 +1,7 @@
 game:
   code: ql
   name: Quake Live
-  description: Quake Live 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: Quake Live 是 id Software 在《雷神之锤3：竞技场》基础上打造的在线竞技场第一人称射击游戏，以高节奏移动与精准射击为核心，提供个人、团队和对决等多种匹配对战模式。
   version: "latest"
   icon: /icons/ql.jpg
 

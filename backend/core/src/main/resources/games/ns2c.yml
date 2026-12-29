@@ -1,7 +1,7 @@
 game:
   code: ns2c
   name: "NS2: Combat"
-  description: "NS2: Combat 游戏服务端（基于 LinuxGSM Docker 部署）"
+  description: "NS2: Combat 是脱胎于 Natural Selection 2 模组社区的独立多人射击游戏，取消了指挥官与基地经营，玩家自行选择兵种、武器与技能，在两支队伍的快节奏对抗中依靠操作与配合取胜。"
   version: "latest"
   icon: /icons/ns2c.jpg
 

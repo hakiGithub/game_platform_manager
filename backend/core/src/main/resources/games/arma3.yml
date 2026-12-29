@@ -1,7 +1,7 @@
 game:
   code: arma3
   name: ARMA 3
-  description: ARMA 3 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: 《武装突袭3》（ARMA 3）是 Bohemia Interactive 打造的写实军事战术射击游戏，以广阔岛屿上的大规模联合兵种作战、载具与任务编辑器为核心，支持单人战役和多种多人模式。
   version: "latest"
   icon: /icons/arma3.jpg
 

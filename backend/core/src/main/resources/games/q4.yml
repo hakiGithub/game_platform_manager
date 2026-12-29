@@ -1,7 +1,7 @@
 game:
   code: q4
   name: Quake 4
-  description: Quake 4 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: 《雷神之锤4》（Quake 4）是 id Software 与 Raven Software 合作的科幻第一人称射击游戏，延续《雷神之锤2》的 Strogg 战争剧情，并包含单人剧情战役与多种多人对战模式。
   version: "latest"
   icon: /icons/q4.png
 

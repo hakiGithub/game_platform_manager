@@ -1,7 +1,7 @@
 game:
   code: cod4
   name: Call of Duty 4
-  description: Call of Duty 4 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: "使命召唤4：现代战争（Call of Duty 4: Modern Warfare）将系列带到现代反恐战场，单人战役围绕英国特种空勤团与美国海军陆战队的行动展开，多人模式有连杀奖励、技能与自定义配装。"
   version: "latest"
   icon: /icons/cod4.jpg
 

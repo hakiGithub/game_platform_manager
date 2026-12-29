@@ -1,7 +1,7 @@
 game:
   code: jbep3
   name: "Jabroni Brawl: Episode 3"
-  description: "Jabroni Brawl: Episode 3 游戏服务端（基于 LinuxGSM Docker 部署）"
+  description: "Jabroni Brawl: Episode 3 是基于 Source 引擎的免费社区模组，需拥有 Half-Life 2 Episode 2，汇集大量致敬经典半条命模组的搞怪武器、地图与多种对战模式。"
   version: "latest"
   icon: /icons/jbep3.png
 

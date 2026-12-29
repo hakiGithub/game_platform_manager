@@ -11,6 +11,10 @@ left untouched.  `mcb` is intentionally excluded to preserve the deliberate
 removal of the old Minecraft Bedrock metadata (see docs/plugins.md; Bedrock has
 no plugin yet and plugin-minecraft only covers the Java edition).
 
+Existing `game.description` values are preserved when regenerating, so curated
+game introductions survive a refresh; brand-new entries fall back to a generic
+default description until an introduction is written.
+
 Requirements: Python 3.10+, requests, beautifulsoup4, PyYAML.
 
 Usage:
@@ -287,9 +291,16 @@ def yaml_scalar(value: str) -> str:
 
 
 def render_metadata(
-    game: UpstreamGame, ports: dict[str, int], icon: str, *, newline: str
+    game: UpstreamGame,
+    ports: dict[str, int],
+    icon: str,
+    *,
+    newline: str,
+    existing_description: str | None = None,
 ) -> str:
-    description = f"{game.name} 游戏服务端（基于 LinuxGSM Docker 部署）"
+    default_description = f"{game.name} 游戏服务端（基于 LinuxGSM Docker 部署）"
+    # 保留已有人工撰写的游戏介绍，仅新条目使用默认描述
+    description = (existing_description or "").strip() or default_description
     lines = [
         "game:",
         f"  code: {game.tag}",
@@ -506,7 +517,14 @@ def refresh(args: argparse.Namespace) -> int:
         path = owned.get(tag, GAMES_DIR / f"{tag}.yml")
         existing_raw = path.read_bytes() if path.is_file() else b""
         newline = "\r\n" if b"\r\n" in existing_raw else "\n"
-        rendered[tag] = render_metadata(game, ports, icon, newline=newline)
+        existing_description = previous.get("description") if previous else None
+        rendered[tag] = render_metadata(
+            game,
+            ports,
+            icon,
+            newline=newline,
+            existing_description=existing_description,
+        )
         # Guard against emitting invalid YAML or an unexpected shape.
         parsed = yaml.safe_load(rendered[tag])
         assert parsed["game"]["code"] == tag

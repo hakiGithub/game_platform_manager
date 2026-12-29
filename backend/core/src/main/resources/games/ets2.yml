@@ -1,7 +1,7 @@
 game:
   code: ets2
   name: Euro Truck Simulator 2
-  description: Euro Truck Simulator 2 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: 《欧洲卡车模拟2》（Euro Truck Simulator 2）是 SCS Software 开发的卡车驾驶模拟游戏，玩家驾驶卡车在欧洲各地运送货物、经营车队，并可在联机模式中结伴行驶。
   version: "latest"
   icon: /icons/ets2.jpg
 

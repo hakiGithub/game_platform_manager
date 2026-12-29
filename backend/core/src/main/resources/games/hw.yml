@@ -1,7 +1,7 @@
 game:
   code: hw
   name: Hurtworld
-  description: Hurtworld 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: 伤害世界（Hurtworld）是 Bankroll Studios 开发的硬核多人生存射击游戏，玩家在开放沙盒世界中采集资源、建造基地、制作载具与武器，并与其他玩家争夺地盘。
   version: "latest"
   icon: /icons/hw.jpg
 

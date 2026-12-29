@@ -1,7 +1,7 @@
 game:
   code: pvkii
   name: Pirates Vikings & Knights II
-  description: Pirates Vikings & Knights II 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: Pirates, Vikings, & Knights II 是基于 Source 引擎的免费多人对战游戏，海盗、维京人与骑士三方在夺宝、圣杯争夺等模式中展开第三人称近战对抗。
   version: "latest"
   icon: /icons/pvkii.jpg
 

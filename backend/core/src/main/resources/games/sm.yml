@@ -1,7 +1,7 @@
 game:
   code: sm
   name: Soulmask
-  description: Soulmask 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: 《灵魂面甲》（Soulmask）是一款开放世界生存建造游戏，玩家扮演部落幸存者，在原始荒野中采集资源、建造据点并招募族人，借助面具能力探索遗迹，支持单人与多人联机。
   version: "latest"
   icon: /icons/sm.jpg
 

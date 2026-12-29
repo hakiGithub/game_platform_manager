@@ -1,7 +1,7 @@
 game:
   code: sol
   name: Soldat
-  description: Soldat 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: Soldat 是 Michał Marcinkowski 开发的 2D 横版多人射击游戏，玩家操控士兵在平台地图中跳跃、持枪对战，支持多种对战模式和添加电脑对手。
   version: "latest"
   icon: /icons/sol.jpg
 

@@ -1,7 +1,7 @@
 game:
   code: qw
   name: Quake World
-  description: Quake World 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: QuakeWorld 是 id Software 为初代《雷神之锤》推出的多人联机客户端，借助客户端预测技术改善互联网对战体验，主打快节奏死亡竞赛，也催生了 Team Fortress 等经典模组。
   version: "latest"
   icon: /icons/qw.jpg
 

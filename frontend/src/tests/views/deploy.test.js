@@ -284,4 +284,35 @@ describe("instance deploy compose variables", () => {
 
     wrapper.unmount();
   });
+
+  it("shows the game description in the game detail panel and falls back when it is empty", async () => {
+    api.getDeployConfig.mockResolvedValue({ variables: [] });
+    api.getGameList.mockResolvedValue([
+      {
+        ...games[0],
+        description:
+          "Compose A 是一款用于验证游戏介绍展示的测试游戏，玩家可以协作完成部署演练。",
+      },
+      { ...games[1], description: "" },
+    ]);
+
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.find(".host-card").trigger("click");
+    await clickButton(wrapper, "下一步");
+
+    await wrapper.findAll(".game-item")[0].trigger("click");
+    await flushPromises();
+    expect(wrapper.find(".game-detail .game-desc").text().trim()).toBe(
+      "Compose A 是一款用于验证游戏介绍展示的测试游戏，玩家可以协作完成部署演练。",
+    );
+
+    await wrapper.findAll(".game-item")[1].trigger("click");
+    await flushPromises();
+    expect(wrapper.find(".game-detail .game-desc").text().trim()).toBe(
+      "暂无游戏介绍",
+    );
+
+    wrapper.unmount();
+  });
 });

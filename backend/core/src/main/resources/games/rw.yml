@@ -1,7 +1,7 @@
 game:
   code: rw
   name: Rising World
-  description: Rising World 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: Rising World 是一款体素风格的开放世界沙盒生存游戏，世界由程序生成，玩家可以自由挖掘与搭建方块、采集资源、制作工具并探索地下洞穴，支持单人和多人联机游玩。
   version: "latest"
   icon: /icons/rw.jpg
 

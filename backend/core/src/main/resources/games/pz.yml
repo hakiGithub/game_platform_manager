@@ -1,7 +1,7 @@
 game:
   code: pz
   name: Project Zomboid
-  description: Project Zomboid 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: 《僵尸毁灭工程》（Project Zomboid）是 The Indie Stone 开发的等距视角僵尸生存游戏，玩家在开放世界中搜刮物资、建造庇护所并设法在尸潮中活下去，支持多人合作与对抗。
   version: "latest"
   icon: /icons/pz.jpg
 

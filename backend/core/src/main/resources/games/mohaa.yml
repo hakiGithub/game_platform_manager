@@ -1,7 +1,7 @@
 game:
   code: mohaa
   name: "Medal of Honor: Allied Assault"
-  description: "Medal of Honor: Allied Assault 游戏服务端（基于 LinuxGSM Docker 部署）"
+  description: "荣誉勋章：联合袭击（Medal of Honor: Allied Assault）是 EA 发行的二战第一人称射击游戏，玩家扮演美军士兵深入敌后执行战役任务，并支持最多 32 人的多人团队对战。"
   version: "latest"
   icon: /icons/mohaa.jpg
 

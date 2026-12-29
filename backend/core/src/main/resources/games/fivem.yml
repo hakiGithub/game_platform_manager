@@ -1,7 +1,7 @@
 game:
   code: fivem
   name: FiveM
-  description: FiveM 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: FiveM 是基于《侠盗猎车手5》的多人联机平台，玩家可加入不同服务器体验角色扮演、竞速、生存与自由探索等玩法，服务器还能载入社区自制的车辆、地图和多种游戏模式。
   version: "latest"
   icon: /icons/fivem.png
 

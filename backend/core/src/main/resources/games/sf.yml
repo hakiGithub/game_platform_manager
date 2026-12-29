@@ -1,7 +1,7 @@
 game:
   code: sf
   name: Satisfactory
-  description: Satisfactory 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: 《幸福工厂》（Satisfactory）是 Coffee Stain Studios 推出的第一人称工厂建造游戏，玩家在异星采集资源、搭建自动化生产线与运输网络，可单人游玩或与好友合作建设工厂。
   version: "latest"
   icon: /icons/sf.jpg
 

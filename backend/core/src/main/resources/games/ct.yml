@@ -1,7 +1,7 @@
 game:
   code: ct
   name: Craftopia
-  description: Craftopia 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: 创世理想乡（Craftopia）是一款融合多种玩法的开放世界生存动作游戏，玩家在广阔世界中狩猎、农耕、采矿、建造并探索迷宫，还能搭建自动化生产线并与好友联机冒险。
   version: "latest"
   icon: /icons/ct.jpg
 

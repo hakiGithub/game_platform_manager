@@ -1,7 +1,7 @@
 game:
   code: zmr
   name: "Zombie Master: Reborn"
-  description: "Zombie Master: Reborn 游戏服务端（基于 LinuxGSM Docker 部署）"
+  description: "Zombie Master: Reborn 是经典 Source 模组 Zombie Master 的社区重制版，采用非对称的 FPS/RTS 玩法，一名玩家担任僵尸主宰，召唤并指挥尸群、布置陷阱，其余幸存者则搜刮物资并设法求生。"
   version: "latest"
   icon: /icons/zmr.png
 

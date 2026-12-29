@@ -1,7 +1,7 @@
 game:
   code: dst
   name: Don't Starve Together
-  description: Don't Starve Together 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: 《饥荒：联机版》（Don't Starve Together）是 Klei Entertainment 推出的多人合作生存游戏，玩家在哥特手绘风荒野中采集、制作与探险，共同应对饥饿、黑夜和怪物威胁。
   version: "latest"
   icon: /icons/dst.jpg
 

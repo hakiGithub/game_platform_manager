@@ -1,7 +1,7 @@
 game:
   code: sb
   name: Starbound
-  description: Starbound 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: 《星界边境》（Starbound）是 Chucklefish 开发的 2D 沙盒冒险游戏，玩家在程序生成的宇宙中探索不同星球、采集资源、建造基地与飞船，并跟随剧情展开冒险，支持单人及多人合作。
   version: "latest"
   icon: /icons/sb.jpg
 

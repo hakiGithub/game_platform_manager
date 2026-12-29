@@ -1,7 +1,7 @@
 game:
   code: ro
   name: "Red Orchestra: Ostfront 41-45"
-  description: "Red Orchestra: Ostfront 41-45 游戏服务端（基于 LinuxGSM Docker 部署）"
+  description: "《红色管弦乐队：东线41-45》（Red Orchestra: Ostfront 41-45）是 Tripwire Interactive 开发的二战战术第一人称射击游戏，以苏德东线战场为背景，强调真实弹道、载具配合与团队战术，仅提供多人对战。"
   version: "latest"
   icon: /icons/ro.jpg
 
