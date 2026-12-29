@@ -5,9 +5,12 @@ import { getPluginList, getPluginManifestByPluginId } from "@/api/plugin";
 import { sendPluginNavigate } from "@/plugins/communication/pluginCommunication";
 import { generateWujieAppName } from "@/plugins/wujie/apps.config";
 import { useUserStore } from "@/stores/user";
-// 部分游戏插件（较早发布的 l4d2 / stardew）插件包内没有携带图标资源，
-// 由宿主提供内置兜底图标；manifest.icon 存在时仍然优先使用插件自己的图标。
-import { HOST_PLUGIN_ICON_FALLBACKS } from "@/utils/pluginIcons";
+// 宿主主导航图标（运行总览 / 主机资源 / … / 系统设置）统一使用内置 SVG 图标集，
+// 不再混用 Element Plus 的实心与线框图标；插件入口仍使用游戏图标。
+import SidebarNavIcon from "@/components/SidebarNavIcon.vue";
+// 9 个游戏插件统一使用宿主内置的 256×256 高清图标；未收录的插件仍使用
+// manifest.icon，宿主图标加载失败时也会回退到 manifest.icon。
+import { hostPluginIconUrl } from "@/utils/pluginIcons";
 
 defineProps({
   collapsed: {
@@ -23,7 +26,8 @@ const userStore = useUserStore();
 const workspaceMenuItems = [
   {
     index: "/workspace/overview",
-    icon: "Odometer",
+    icon: "overview",
+    iconKind: "nav",
     title: "运行总览",
   },
 ];
@@ -31,13 +35,15 @@ const workspaceMenuItems = [
 const resourceMenuItems = [
   {
     index: "/resources/hosts",
-    icon: "Monitor",
+    icon: "hosts",
+    iconKind: "nav",
     title: "主机资源",
     children: [{ index: "/resources/hosts/list", title: "主机列表" }],
   },
   {
     index: "/resources/containers",
-    icon: "Box",
+    icon: "containers",
+    iconKind: "nav",
     title: "容器资源",
     children: [{ index: "/resources/containers/list", title: "容器列表" }],
   },
@@ -46,34 +52,34 @@ const resourceMenuItems = [
 const serviceMenuItems = [
   {
     index: "/services/instances",
-    icon: "Grid",
+    icon: "instances",
+    iconKind: "nav",
     title: "实例服务",
     children: [{ index: "/services/instances/list", title: "实例列表" }],
   },
   {
     index: "/services/games",
-    icon: "TrendCharts",
+    icon: "games",
+    iconKind: "nav",
     title: "游戏目录",
     children: [{ index: "/services/games/list", title: "游戏列表" }],
   },
   {
     index: "/services/tasks",
-    icon: "List",
+    icon: "tasks",
+    iconKind: "nav",
     title: "任务中心",
     children: [{ index: "/services/tasks/list", title: "任务列表" }],
   },
 ];
 
+// 扩展中心只保留插件商店与各游戏插件入口；“插件扩展台”页面仍保留路由以兼容
+// 直接链接，但不再占用侧边栏菜单。
 const staticExtensionMenuItems = [
   {
-    index: "/extensions/plugins",
-    icon: "MagicStick",
-    title: "插件扩展",
-    children: [{ index: "/extensions/plugins/list", title: "插件列表" }],
-  },
-  {
     index: "/extensions/store",
-    icon: "ShoppingBag",
+    icon: "store",
+    iconKind: "nav",
     title: "插件商店",
   },
 ];
@@ -81,7 +87,8 @@ const staticExtensionMenuItems = [
 const systemMenuItems = computed(() => [
   {
     index: "/system",
-    icon: "Setting",
+    icon: "settings",
+    iconKind: "nav",
     title: "系统设置",
     children: [
       { index: "/system/configuration", title: "系统配置" },
@@ -231,16 +238,18 @@ async function loadPluginMenus() {
         const backendMenus = manifest?.frontend?.menus || [];
         // 按 parent 建树（插件菜单声明支持二级分组，parent 指向分组父节点 path）
         const children = buildMenuTree(backendMenus, gameCode);
-        const fallbackIcon = HOST_PLUGIN_ICON_FALLBACKS[gameCode] || "";
-        const icon = manifest?.icon || fallbackIcon;
+        const hostIcon = hostPluginIconUrl(gameCode);
+        const manifestIcon = manifest?.icon || "";
+        const icon = hostIcon || manifestIcon;
 
         menus.push({
           index: `/extensions/app/${gameCode}`,
-          // 插件入口图标：优先使用插件自己的游戏图标（manifest.icon，后端已校验资源存在），
-          // 其次使用宿主内置的游戏图标，两者都不可用时回退 Compass。
+          // 插件入口图标：优先使用宿主内置的高清游戏图标；未收录的 gameCode
+          // 使用插件自己的 manifest.icon；两者都不可用时回退 Compass。
           icon: icon || "Compass",
           iconIsImage: Boolean(icon),
-          fallbackIcon,
+          // 宿主图标加载失败时回退到插件自带图标（若有），再失败回退 Compass。
+          fallbackIcon: hostIcon ? manifestIcon : "",
           title: plugin.pluginName || manifest?.gameName || gameCode,
           children: children.length
             ? children
@@ -258,8 +267,8 @@ async function loadPluginMenus() {
 }
 
 /**
- * 图标加载失败时避免出现裂图：插件图标失败先用宿主内置图标兜底，
- * 内置图标也失败（或该游戏没有内置图标）再回退为 Compass。
+ * 图标加载失败时避免出现裂图：宿主图标失败先回退到插件自带图标，
+ * 两者都不可用（或该插件没有自带图标）时再回退为 Compass。
  */
 function handlePluginIconError(item) {
   if (!item) return;
@@ -330,6 +339,9 @@ onMounted(loadPluginMenus);
                 <el-icon v-if="item.iconIsImage" class="plugin-entry-icon">
                   <img :src="item.icon" alt="" @error="handlePluginIconError(item)" />
                 </el-icon>
+                <el-icon v-else-if="item.iconKind === 'nav'" class="sidebar-nav-icon-wrap">
+                  <SidebarNavIcon :name="item.icon" />
+                </el-icon>
                 <el-icon v-else><component :is="item.icon" /></el-icon>
                 <span>{{ item.title }}</span>
               </template>
@@ -353,7 +365,10 @@ onMounted(loadPluginMenus);
             </el-sub-menu>
 
             <el-menu-item v-else :index="item.index">
-              <el-icon><component :is="item.icon" /></el-icon>
+              <el-icon v-if="item.iconKind === 'nav'" class="sidebar-nav-icon-wrap">
+                <SidebarNavIcon :name="item.icon" />
+              </el-icon>
+              <el-icon v-else><component :is="item.icon" /></el-icon>
               <template #title>{{ item.title }}</template>
             </el-menu-item>
           </template>
@@ -518,12 +533,18 @@ onMounted(loadPluginMenus);
   overflow: visible;
 }
 
+/* 宿主主导航图标：统一 20px，与 20px 插件入口图标视觉对齐；
+   Element 菜单图标盒宽 24px、默认字号 18px，这里只把字号提到 20px 让 1em 的 SVG 居中放大。 */
+:deep(.el-icon.sidebar-nav-icon-wrap) {
+  font-size: 20px;
+}
+
 :deep(.plugin-entry-icon img) {
   display: block;
   width: 20px;
   height: 20px;
   border-radius: 5px;
-  object-fit: contain;
+  object-fit: cover;
 }
 
 :deep(.el-menu-item:hover),

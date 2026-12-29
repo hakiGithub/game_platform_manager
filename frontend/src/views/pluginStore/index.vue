@@ -12,7 +12,7 @@ import { ElMessage, ElMessageBox } from "element-plus";
 import dayjs from "dayjs";
 import { useUserStore } from "@/stores/user";
 import { getPluginList } from "@/api/plugin";
-import { runtimePluginIconUrl } from "@/utils/pluginIcons";
+import { runtimePluginIconCandidates } from "@/utils/pluginIcons";
 import {
   createPluginStoreSource,
   deletePluginStoreSource,
@@ -49,7 +49,8 @@ const installed = ref([]);
 const installedLoading = ref(false);
 // 运行时插件列表只用于把 pluginId 映射到 gameCode，进而取到插件图标与游戏名。
 const runtimePlugins = ref([]);
-const failedIconKeys = reactive({});
+// 记录每张卡片图标已失败的候选数量：宿主高清图标失败后回退插件 JAR 图标，再失败回退占位。
+const failedIconCounts = reactive({});
 
 const keyword = ref("");
 const prereleaseFilter = ref("all");
@@ -316,15 +317,18 @@ function entryRepoName(entry) {
   return entryRepoUrl(entry).replace(/^https?:\/\/(www\.)?/, "");
 }
 
-/** 卡片图标：按运行时插件清单的 gameCode 解析；未安装的源或清单缺失时用占位图标。 */
+/**
+ * 卡片图标：按运行时插件清单的 gameCode 解析，优先宿主高清图标，
+ * 加载失败时逐级回退到插件 JAR 图标；未安装的源或清单缺失时用占位图标。
+ */
 function entryIconUrl(entry) {
-  if (failedIconKeys[entry.key]) return "";
   const gameCode = runtimePluginById.value.get(entryPluginId(entry))?.gameCode;
-  return runtimePluginIconUrl(gameCode);
+  const candidates = runtimePluginIconCandidates(gameCode);
+  return candidates[failedIconCounts[entry.key] || 0] || "";
 }
 
 function handleEntryIconError(entry) {
-  failedIconKeys[entry.key] = true;
+  failedIconCounts[entry.key] = (failedIconCounts[entry.key] || 0) + 1;
 }
 
 function entryRuntimeLabel(entry) {
@@ -381,7 +385,7 @@ async function fetchRuntimePlugins() {
     const list = await getPluginList();
     runtimePlugins.value = Array.isArray(list) ? list : [];
     // 插件状态可能已变化（例如刚安装/卸载），清掉图标加载失败记录以便重试。
-    for (const key of Object.keys(failedIconKeys)) delete failedIconKeys[key];
+    for (const key of Object.keys(failedIconCounts)) delete failedIconCounts[key];
   } catch {
     // 图标与游戏名只是展示增强，运行时列表不可用时继续使用占位图标。
     runtimePlugins.value = [];

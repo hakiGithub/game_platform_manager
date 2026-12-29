@@ -311,7 +311,7 @@ describe("插件商店页", () => {
     expect(card.text()).toContain("官方插件仓库");
     expect(card.text()).toContain("v1.0.0");
     expect(card.find(".plugin-avatar img").attributes("src")).toBe(
-      "/api/pf4j/plugin/sdtd/ui/assets/icon.png",
+      "/icons/plugins/sdtd.png",
     );
     expect(mockGetPluginList).toHaveBeenCalled();
 
@@ -325,7 +325,7 @@ describe("插件商店页", () => {
     wrapper.unmount();
   });
 
-  it("l4d2 / stardew 已安装卡片使用宿主内置兜底图标", async () => {
+  it("l4d2 已安装卡片使用宿主高清图标", async () => {
     api.getInstalledPluginStorePackages.mockResolvedValue([
       {
         pluginId: "plugin-l4d2",
@@ -358,6 +358,54 @@ describe("插件商店页", () => {
     expect(card.find(".plugin-avatar img").attributes("src")).toBe(
       "/icons/plugins/l4d2.png",
     );
+    wrapper.unmount();
+  });
+
+  it("宿主图标加载失败时回退插件 JAR 图标，再失败回退占位图标", async () => {
+    api.getInstalledPluginStorePackages.mockResolvedValue([
+      {
+        pluginId: "plugin-l4d2",
+        version: "1.0.0",
+        pluginName: "L4D2 游戏服务器增强插件",
+        provider: "GITHUB",
+        sourceId: "s1",
+        sourceName: "官方插件仓库",
+        repoUrl: "https://github.com/acme/demo",
+        releaseTag: "v1.0.0",
+        sha256: "d".repeat(64),
+        jarName: "plugin-l4d2-1.0.0.jar",
+        installedAt: 1760000000000,
+        runtimeState: "STARTED",
+        runtimeLoaded: true,
+        jarExists: true,
+      },
+    ]);
+    mockGetPluginList.mockResolvedValue([
+      {
+        pluginId: "plugin-l4d2",
+        gameCode: "l4d2",
+        pluginName: "求生之路2",
+        running: true,
+      },
+    ]);
+    const wrapper = await mountView();
+
+    const card = wrapper.find('.plugin-card[data-source-id="s1"]');
+    let img = card.find(".plugin-avatar img");
+    expect(img.attributes("src")).toBe("/icons/plugins/l4d2.png");
+
+    await img.trigger("error");
+    await nextTick();
+    img = card.find(".plugin-avatar img");
+    expect(img.exists()).toBe(true);
+    expect(img.attributes("src")).toBe(
+      "/api/pf4j/plugin/l4d2/ui/assets/icon.png",
+    );
+
+    await img.trigger("error");
+    await nextTick();
+    expect(card.find(".plugin-avatar img").exists()).toBe(false);
+    expect(card.find(".plugin-avatar .el-icon").exists()).toBe(true);
     wrapper.unmount();
   });
 

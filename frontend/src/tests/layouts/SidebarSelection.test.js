@@ -78,11 +78,8 @@ function mountSidebar(collapsed = false) {
       stubs: {
         "el-scrollbar": slotStub,
         "el-icon": slotStub,
+        // 顶部 Logo 仍使用 Element 的 Monitor；插件图标失败时回退 Compass。
         Monitor: slotStub,
-        Odometer: slotStub,
-        Grid: slotStub,
-        Setting: slotStub,
-        MagicStick: slotStub,
         Compass: slotStub,
       },
     },
@@ -90,6 +87,37 @@ function mountSidebar(collapsed = false) {
 }
 
 describe("Sidebar active selection", () => {
+  it("renders all 8 host menu entries with the built-in nav icon set", async () => {
+    const wrapper = mountSidebar();
+    await flushMenuLoad();
+
+    const icons = wrapper.findAll("svg.sidebar-nav-icon");
+    expect(icons.map((icon) => icon.attributes("data-icon"))).toEqual([
+      "overview",
+      "hosts",
+      "containers",
+      "instances",
+      "games",
+      "tasks",
+      "store",
+      "settings",
+    ]);
+    for (const icon of icons) {
+      expect(icon.attributes("viewBox")).toBe("0 0 24 24");
+      expect(icon.attributes("stroke")).toBe("currentColor");
+    }
+  });
+
+  it("removes the legacy 插件扩展 menu but keeps 插件商店 and plugin entries", async () => {
+    const wrapper = mountSidebar();
+    await flushMenuLoad();
+
+    expect(wrapper.text()).toContain("插件商店");
+    expect(wrapper.text()).not.toContain("插件扩展");
+    expect(wrapper.text()).not.toContain("插件列表");
+    expect(wrapper.text()).toContain("求生之路2");
+  });
+
   it("marks only the current leaf as active", async () => {
     const wrapper = mountSidebar();
     await flushMenuLoad();
@@ -135,7 +163,7 @@ describe("Sidebar active selection", () => {
 });
 
 describe("Sidebar plugin entry icon", () => {
-  it("renders the plugin-provided game icon as an image when manifest.icon is set", async () => {
+  it("prefers the host high-resolution icon over the plugin manifest icon", async () => {
     getPluginManifestByPluginId.mockResolvedValue({
       gameCode: "minecraft",
       gameName: "我的世界",
@@ -147,16 +175,14 @@ describe("Sidebar plugin entry icon", () => {
 
     const img = wrapper.find(".plugin-entry-icon img");
     expect(img.exists()).toBe(true);
-    expect(img.attributes("src")).toBe(
-      "/api/pf4j/plugin/minecraft/ui/assets/icon.png"
-    );
+    expect(img.attributes("src")).toBe("/icons/plugins/minecraft.png");
   });
 
   it.each([
     ["l4d2", "求生之路2"],
     ["stardew", "星露谷物语"],
   ])(
-    "uses the host fallback icon when %s ships no manifest.icon",
+    "uses the host high-resolution icon when %s ships no manifest.icon",
     async (gameCode, pluginName) => {
       getPluginList.mockResolvedValue([
         { pluginId: `plugin-${gameCode}`, pluginName, running: true },
@@ -178,7 +204,7 @@ describe("Sidebar plugin entry icon", () => {
     }
   );
 
-  it("falls back to the host icon when a plugin-provided icon fails to load", async () => {
+  it("falls back to the manifest icon when the host icon fails, then to Compass", async () => {
     getPluginManifestByPluginId.mockResolvedValue({
       gameCode: "l4d2",
       gameName: "求生之路2",
@@ -190,26 +216,26 @@ describe("Sidebar plugin entry icon", () => {
 
     let img = wrapper.find(".plugin-entry-icon img");
     expect(img.exists()).toBe(true);
-    expect(img.attributes("src")).toBe(
-      "/api/pf4j/plugin/l4d2/ui/assets/icon.png"
-    );
+    expect(img.attributes("src")).toBe("/icons/plugins/l4d2.png");
     await img.trigger("error");
     await nextTick();
 
     img = wrapper.find(".plugin-entry-icon img");
     expect(img.exists()).toBe(true);
-    expect(img.attributes("src")).toBe("/icons/plugins/l4d2.png");
+    expect(img.attributes("src")).toBe(
+      "/api/pf4j/plugin/l4d2/ui/assets/icon.png"
+    );
 
     await img.trigger("error");
     await nextTick();
     expect(wrapper.find(".plugin-entry-icon").exists()).toBe(false);
   });
 
-  it("falls back to the Compass icon when the plugin icon fails and no host icon exists", async () => {
+  it("uses manifest.icon for a game without a host icon and falls back to Compass on failure", async () => {
     getPluginManifestByPluginId.mockResolvedValue({
-      gameCode: "minecraft",
-      gameName: "我的世界",
-      icon: "/api/pf4j/plugin/minecraft/ui/assets/icon.png",
+      gameCode: "fixture_game",
+      gameName: "示例游戏",
+      icon: "/api/pf4j/plugin/fixture_game/ui/assets/icon.png",
       frontend: { menus: [{ path: "/dashboard", title: "图标回退测试页", order: 1 }] },
     });
     const wrapper = mountSidebar(false);
@@ -217,6 +243,9 @@ describe("Sidebar plugin entry icon", () => {
 
     const img = wrapper.find(".plugin-entry-icon img");
     expect(img.exists()).toBe(true);
+    expect(img.attributes("src")).toBe(
+      "/api/pf4j/plugin/fixture_game/ui/assets/icon.png"
+    );
     await img.trigger("error");
     await nextTick();
 
