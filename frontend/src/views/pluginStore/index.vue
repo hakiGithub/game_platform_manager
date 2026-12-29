@@ -11,6 +11,8 @@ import { useRouter } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
 import dayjs from "dayjs";
 import { useUserStore } from "@/stores/user";
+import { getPluginList } from "@/api/plugin";
+import { runtimePluginIconUrl } from "@/utils/pluginIcons";
 import {
   createPluginStoreSource,
   deletePluginStoreSource,
@@ -45,6 +47,9 @@ const assetsLoading = ref(false);
 const assetsError = ref("");
 const installed = ref([]);
 const installedLoading = ref(false);
+// 运行时插件列表只用于把 pluginId 映射到 gameCode，进而取到插件图标与游戏名。
+const runtimePlugins = ref([]);
+const failedIconKeys = reactive({});
 
 const keyword = ref("");
 const prereleaseFilter = ref("all");
@@ -109,6 +114,59 @@ const pagedAssets = computed(() => {
 const operationActive = computed(
   () => !!operation.value && !isTerminal(operation.value.status),
 );
+
+const runtimePluginById = computed(() => {
+  const map = new Map();
+  for (const plugin of runtimePlugins.value) {
+    if (plugin?.pluginId) map.set(plugin.pluginId, plugin);
+  }
+  return map;
+});
+
+/**
+ * 插件源与已安装商店包合并为一份列表：
+ * - 一个源下已安装的插件包各自成卡（通常一源一包），卡片沿用源的校验状态与操作；
+ * - 尚未安装的源以“未安装”卡片出现；
+ * - 安装台账里 sourceId 已不在源列表中的包作为“来源已移除”卡片保留，仍可卸载。
+ * 关联只按 sourceId 进行：源名与 pluginId 不一定相同（如 plugin-7dtd 源安装 plugin-sdtd）。
+ */
+const pluginEntries = computed(() => {
+  const packagesBySource = new Map();
+  for (const source of sources.value) packagesBySource.set(source.id, []);
+  const orphans = [];
+  for (const pkg of installed.value) {
+    const list = pkg.sourceId ? packagesBySource.get(pkg.sourceId) : null;
+    if (list) {
+      list.push(pkg);
+    } else {
+      orphans.push(pkg);
+    }
+  }
+
+  const entries = [];
+  for (const source of sources.value) {
+    const packages = packagesBySource.get(source.id) || [];
+    if (!packages.length) {
+      entries.push({ key: `source-${source.id}`, source, pkg: null });
+      continue;
+    }
+    for (const pkg of packages) {
+      entries.push({
+        key: `installed-${pkg.pluginId || pkg.id || source.id}`,
+        source,
+        pkg,
+      });
+    }
+  }
+  for (const pkg of orphans) {
+    entries.push({
+      key: `installed-${pkg.pluginId || pkg.id}`,
+      source: null,
+      pkg,
+    });
+  }
+  return entries;
+});
 
 watch([keyword, prereleaseFilter, pageSize], () => {
   page.value = 1;
@@ -215,6 +273,74 @@ function operationProgressStatus(status) {
   return undefined;
 }
 
+function runtimeStateLabel(state) {
+  if (state === "STARTED") return "运行中";
+  if (state === "NOT_LOADED") return "未加载";
+  if (state === "FAILED") return "加载失败";
+  return state;
+}
+
+function runtimeStateType(state) {
+  if (state === "STARTED") return "success";
+  if (state === "FAILED") return "danger";
+  return "info";
+}
+
+function entryPluginId(entry) {
+  return entry.pkg?.pluginId || entry.source?.name || "";
+}
+
+function entryTitle(entry) {
+  const runtime = runtimePluginById.value.get(entryPluginId(entry));
+  return (
+    entry.pkg?.pluginName ||
+    runtime?.pluginName ||
+    entry.source?.name ||
+    entry.pkg?.pluginId ||
+    "—"
+  );
+}
+
+function entryProvider(entry) {
+  return entry.source?.provider || entry.pkg?.provider || "";
+}
+
+function entryRepoUrl(entry) {
+  return entry.source?.repoUrl || entry.pkg?.repoUrl || "";
+}
+
+function entryRepoName(entry) {
+  if (entry.source?.owner && entry.source?.repo) {
+    return `${entry.source.owner}/${entry.source.repo}`;
+  }
+  return entryRepoUrl(entry).replace(/^https?:\/\/(www\.)?/, "");
+}
+
+/** 卡片图标：按运行时插件清单的 gameCode 解析；未安装的源或清单缺失时用占位图标。 */
+function entryIconUrl(entry) {
+  if (failedIconKeys[entry.key]) return "";
+  const gameCode = runtimePluginById.value.get(entryPluginId(entry))?.gameCode;
+  return runtimePluginIconUrl(gameCode);
+}
+
+function handleEntryIconError(entry) {
+  failedIconKeys[entry.key] = true;
+}
+
+function entryRuntimeLabel(entry) {
+  if (!entry.pkg) return "未安装";
+  return runtimeStateLabel(entry.pkg.runtimeState);
+}
+
+function entryRuntimeType(entry) {
+  if (!entry.pkg) return "info";
+  return runtimeStateType(entry.pkg.runtimeState);
+}
+
+function selectEntry(entry) {
+  if (entry?.source) selectSource(entry.source);
+}
+
 function isRowOperation(assetId) {
   return operation.value?.assetId === assetId;
 }
@@ -248,6 +374,30 @@ async function fetchInstalled() {
   } finally {
     installedLoading.value = false;
   }
+}
+
+async function fetchRuntimePlugins() {
+  try {
+    const list = await getPluginList();
+    runtimePlugins.value = Array.isArray(list) ? list : [];
+    // 插件状态可能已变化（例如刚安装/卸载），清掉图标加载失败记录以便重试。
+    for (const key of Object.keys(failedIconKeys)) delete failedIconKeys[key];
+  } catch {
+    // 图标与游戏名只是展示增强，运行时列表不可用时继续使用占位图标。
+    runtimePlugins.value = [];
+  }
+}
+
+async function refreshEntries() {
+  await fetchSources();
+  await Promise.all([
+    fetchInstalled(),
+    fetchRuntimePlugins(),
+    selectedSourceId.value
+      ? loadAssets(selectedSourceId.value)
+      : Promise.resolve(),
+  ]);
+  syncValidationPolling();
 }
 
 async function loadAssets(sourceId) {
@@ -527,7 +677,11 @@ async function finishOperation(op) {
   } else {
     ElMessage.error(op.error || op.message || "操作失败");
   }
-  await Promise.all([fetchInstalled(), fetchSources({ silent: true })]);
+  await Promise.all([
+    fetchInstalled(),
+    fetchSources({ silent: true }),
+    fetchRuntimePlugins(),
+  ]);
   if (selectedSourceId.value) {
     await loadAssets(selectedSourceId.value);
   }
@@ -687,6 +841,7 @@ onMounted(async () => {
   await fetchSources();
   await Promise.all([
     fetchInstalled(),
+    fetchRuntimePlugins(),
     selectedSourceId.value
       ? loadAssets(selectedSourceId.value)
       : Promise.resolve(),
@@ -717,305 +872,424 @@ onBeforeUnmount(() => {
       </el-button>
     </div>
 
-    <div class="store-layout">
-      <section class="source-panel">
-        <div class="panel-head">
-          <div>
-            <h2>插件源</h2>
-            <span class="panel-subtitle">{{ sources.length }} 个仓库源</span>
-          </div>
-          <el-button
-            v-if="isAdmin"
-            circle
-            size="small"
-            title="刷新源列表"
-            :loading="sourcesLoading"
-            @click="fetchSources"
-          >
-            <el-icon><Refresh /></el-icon>
-          </el-button>
+    <section class="store-panel plugin-panel">
+      <div class="panel-head">
+        <div class="panel-heading">
+          <h2>插件列表</h2>
+          <span class="panel-subtitle">
+            {{ sources.length }} 个仓库源 · 已安装 {{ installed.length }} 个 ·
+            点击卡片查看下方有效插件包
+          </span>
         </div>
+        <el-button
+          size="small"
+          :loading="sourcesLoading || installedLoading"
+          @click="refreshEntries"
+        >
+          <el-icon><Refresh /></el-icon>
+          刷新
+        </el-button>
+      </div>
 
-        <div v-loading="sourcesLoading" class="source-list">
-          <el-empty
-            v-if="!sources.length && !sourcesLoading"
-            description="还没有插件源"
+      <div v-loading="sourcesLoading || installedLoading" class="plugin-grid">
+        <el-empty
+          v-if="
+            !pluginEntries.length && !sourcesLoading && !installedLoading
+          "
+          description="还没有插件源"
+          class="store-empty"
+        >
+          <el-button v-if="isAdmin" type="primary" @click="openAddSource"
+            >添加第一个源</el-button
           >
-            <el-button v-if="isAdmin" type="primary" @click="openAddSource"
-              >添加第一个源</el-button
-            >
-            <span v-else class="empty-note">请联系管理员添加插件源</span>
-          </el-empty>
+          <span v-else class="empty-note">请联系管理员添加插件源</span>
+        </el-empty>
 
-          <article
-            v-for="source in sources"
-            :key="source.id"
-            class="source-item"
-            :class="{
-              'is-selected': selectedSourceId === source.id,
-              'is-disabled': !source.enabled,
-            }"
-            :data-source-id="source.id"
-            @click="selectSource(source)"
-          >
-            <div class="source-main">
-              <div class="source-title-row">
-                <strong class="source-name">{{ source.name }}</strong>
+        <article
+          v-for="entry in pluginEntries"
+          :key="entry.key"
+          class="plugin-card"
+          :class="{
+            'is-selected': entry.source && selectedSourceId === entry.source.id,
+            'is-disabled': entry.source && !entry.source.enabled,
+            'is-selectable': entry.source && entry.source.enabled,
+            'is-installed': !!entry.pkg,
+          }"
+          :data-source-id="entry.source?.id"
+          :data-plugin-id="entryPluginId(entry)"
+          @click="selectEntry(entry)"
+        >
+          <header class="plugin-card-head">
+            <div class="plugin-avatar">
+              <img
+                v-if="entryIconUrl(entry)"
+                :src="entryIconUrl(entry)"
+                alt=""
+                @error="handleEntryIconError(entry)"
+              />
+              <el-icon v-else :size="22"><Connection /></el-icon>
+            </div>
+            <div class="plugin-identity">
+              <strong class="plugin-title" :title="entryTitle(entry)">{{
+                entryTitle(entry)
+              }}</strong>
+              <div class="plugin-sub">
+                <code class="plugin-id-chip" :title="entryPluginId(entry)">{{
+                  entryPluginId(entry)
+                }}</code>
                 <el-tag
                   size="small"
                   effect="plain"
-                  :type="providerTagType(source.provider)"
+                  :type="providerTagType(entryProvider(entry))"
                 >
-                  {{ providerLabel(source.provider) }}
+                  {{ providerLabel(entryProvider(entry)) }}
                 </el-tag>
-              </div>
-              <div class="source-repo">
-                {{ source.owner }}/{{ source.repo }}
-              </div>
-              <div class="source-meta">
+                <span
+                  v-if="!entry.pkg && entry.source"
+                  class="plugin-repo"
+                  :title="entryRepoUrl(entry)"
+                  >{{ entryRepoName(entry) }}</span
+                >
                 <el-tag
+                  v-if="!entry.source"
                   size="small"
-                  :type="sourceStatusType(source)"
-                  effect="dark"
+                  type="warning"
+                  effect="plain"
+                  >来源已移除</el-tag
                 >
-                  {{ sourceStatusText(source) }}
-                </el-tag>
-                <span>有效 {{ source.cachedAssetCount }}</span>
-                <span>已过滤 {{ source.filteredCount }}</span>
-                <span
-                  v-if="source.truncated"
-                  class="truncate-note"
-                  title="仅收录最近 100 个已发布 Release"
-                >
-                  仅最近 100 个 Release
-                </span>
-                <span
-                  v-if="source.validationTruncated"
-                  class="truncate-note"
-                  title="本轮最多检查最近 100 个候选 JAR，其余不计入已过滤"
-                >
-                  校验已截断
-                </span>
-              </div>
-              <el-progress
-                v-if="source.validationStatus === 'VALIDATING'"
-                :percentage="source.validationProgress || 0"
-                :stroke-width="5"
-                class="source-progress"
-              />
-              <details
-                v-if="source.filteredGroups?.length"
-                class="filtered-details"
-                @click.stop
-              >
-                <summary>查看已过滤 JAR 原因</summary>
-                <div
-                  v-for="group in source.filteredGroups"
-                  :key="group.reasonCode"
-                  class="filtered-group"
-                >
-                  <strong
-                    >{{ group.reasonMessage }}（{{ group.count }}）</strong
-                  >
-                  <code
-                    v-for="name in group.assetNames"
-                    :key="name"
-                    class="filtered-name"
-                    >{{ name }}</code
-                  >
-                </div>
-              </details>
-              <div class="source-time">
-                上次成功：{{ formatDate(source.lastSuccessAt) }}
-              </div>
-              <div
-                v-if="
-                  source.lastError && source.validationStatus !== 'CANCELLED'
-                "
-                class="source-error"
-                :title="source.lastError"
-              >
-                {{ source.lastError }}
               </div>
             </div>
+            <div class="plugin-card-side">
+              <el-tag
+                size="small"
+                :type="entryRuntimeType(entry)"
+                effect="dark"
+              >
+                {{ entryRuntimeLabel(entry) }}
+              </el-tag>
+              <span
+                v-if="entry.source && selectedSourceId === entry.source.id"
+                class="source-current"
+              >
+                <span class="source-current-dot"></span>当前查看
+              </span>
+            </div>
+          </header>
 
-            <div v-if="isAdmin" class="source-actions" @click.stop>
+          <dl v-if="entry.pkg" class="plugin-facts">
+            <div class="plugin-fact">
+              <dt>版本</dt>
+              <dd>
+                <code>{{ entry.pkg.version }}</code>
+              </dd>
+            </div>
+            <div class="plugin-fact">
+              <dt>安装时间</dt>
+              <dd>{{ formatDate(entry.pkg.installedAt) }}</dd>
+            </div>
+            <div class="plugin-fact is-wide">
+              <dt>摘要</dt>
+              <dd>
+                <code :title="entry.pkg.sha256">{{
+                  shortSha(entry.pkg.sha256)
+                }}</code>
+              </dd>
+            </div>
+            <div class="plugin-fact is-wide">
+              <dt>来源</dt>
+              <dd class="plugin-source-line">
+                <span class="plugin-source-name">{{
+                  entry.pkg.sourceName || entry.source?.name || "—"
+                }}</span>
+                <span
+                  class="muted plugin-source-repo"
+                  :title="entryRepoUrl(entry)"
+                  >{{ entryRepoUrl(entry) || "—" }}</span
+                >
+                <span class="muted plugin-release-tag"
+                  >@ {{ entry.pkg.releaseTag || "—" }}</span
+                >
+              </dd>
+            </div>
+          </dl>
+          <div v-else class="plugin-install-hint">
+            <el-icon :size="16"><Download /></el-icon>
+            <span
+              >尚未安装此源中的插件包，可在下方“有效插件包”中选择版本安装。</span
+            >
+          </div>
+
+          <div
+            v-if="entry.pkg && !entry.pkg.jarExists"
+            class="source-error plugin-error"
+          >
+            活动 JAR 文件缺失
+          </div>
+
+          <template v-if="entry.source">
+            <div class="plugin-source-status">
+              <el-tag
+                size="small"
+                :type="sourceStatusType(entry.source)"
+                effect="plain"
+              >
+                {{ sourceStatusText(entry.source) }}
+              </el-tag>
+              <span>有效 {{ entry.source.cachedAssetCount }}</span>
+              <span>已过滤 {{ entry.source.filteredCount }}</span>
+              <span
+                v-if="entry.source.truncated"
+                class="truncate-note"
+                title="仅收录最近 100 个已发布 Release"
+              >
+                仅最近 100 个 Release
+              </span>
+              <span
+                v-if="entry.source.validationTruncated"
+                class="truncate-note"
+                title="本轮最多检查最近 100 个候选 JAR，其余不计入已过滤"
+              >
+                校验已截断
+              </span>
+              <span class="plugin-source-time"
+                >上次成功：{{ formatDate(entry.source.lastSuccessAt) }}</span
+              >
+            </div>
+
+            <el-progress
+              v-if="entry.source.validationStatus === 'VALIDATING'"
+              :percentage="entry.source.validationProgress || 0"
+              :stroke-width="5"
+              class="source-progress"
+            />
+
+            <details
+              v-if="entry.source.filteredGroups?.length"
+              class="filtered-details"
+              @click.stop
+            >
+              <summary>查看已过滤 JAR 原因</summary>
+              <div
+                v-for="group in entry.source.filteredGroups"
+                :key="group.reasonCode"
+                class="filtered-group"
+              >
+                <strong>{{ group.reasonMessage }}（{{ group.count }}）</strong>
+                <code
+                  v-for="name in group.assetNames"
+                  :key="name"
+                  class="filtered-name"
+                  >{{ name }}</code
+                >
+              </div>
+            </details>
+
+            <div
+              v-if="
+                entry.source.lastError &&
+                entry.source.validationStatus !== 'CANCELLED'
+              "
+              class="source-error"
+              :title="entry.source.lastError"
+            >
+              {{ entry.source.lastError }}
+            </div>
+          </template>
+
+          <div v-else class="plugin-orphan-note">
+            该插件包的来源仓库已不在插件源列表中，仍可查看安装信息或卸载。
+          </div>
+
+          <footer v-if="isAdmin" class="plugin-card-actions" @click.stop>
+            <el-button
+              v-if="entry.pkg"
+              type="danger"
+              plain
+              size="small"
+              :disabled="operationActive"
+              @click="uninstallPackage(entry.pkg)"
+            >
+              卸载
+            </el-button>
+            <div v-if="entry.source" class="plugin-source-actions">
               <el-button
                 size="small"
                 link
-                :loading="actionLoading[`refresh-${source.id}`]"
+                :loading="actionLoading[`refresh-${entry.source.id}`]"
                 :disabled="
-                  !source.enabled || source.validationStatus === 'VALIDATING'
+                  !entry.source.enabled ||
+                  entry.source.validationStatus === 'VALIDATING'
                 "
-                @click="refreshSource(source)"
+                @click="refreshSource(entry.source)"
               >
                 <el-icon><Refresh /></el-icon>
                 刷新
               </el-button>
-              <el-button size="small" link @click="openEditSource(source)"
+              <el-button size="small" link @click="openEditSource(entry.source)"
                 >编辑</el-button
               >
               <el-button
                 size="small"
                 link
-                :loading="actionLoading[`toggle-${source.id}`]"
-                @click="toggleSource(source)"
+                :loading="actionLoading[`toggle-${entry.source.id}`]"
+                @click="toggleSource(entry.source)"
               >
-                {{ source.enabled ? "禁用" : "启用" }}
+                {{ entry.source.enabled ? "禁用" : "启用" }}
               </el-button>
               <el-button
                 size="small"
                 link
                 type="danger"
-                :loading="actionLoading[`delete-${source.id}`]"
-                @click="removeSource(source)"
+                :loading="actionLoading[`delete-${entry.source.id}`]"
+                @click="removeSource(entry.source)"
               >
                 删除
               </el-button>
             </div>
-          </article>
-        </div>
-      </section>
+          </footer>
+        </article>
+      </div>
+    </section>
 
-      <section class="catalog-panel">
-        <template v-if="selectedSource">
-          <div class="catalog-toolbar">
-            <div class="catalog-title">
-              <div class="catalog-title-row">
-                <h2>{{ selectedSource.name }} 的有效插件包</h2>
-                <el-tag size="small" effect="plain">{{
-                  providerLabel(selectedSource.provider)
-                }}</el-tag>
-              </div>
-              <span class="panel-subtitle">
-                {{ selectedSource.repoUrl }} ·
-                仅显示通过平台插件包静态规范校验的 Release JAR
+    <section class="store-panel catalog-panel">
+      <template v-if="selectedSource">
+        <div class="catalog-toolbar">
+          <div class="catalog-title">
+            <div class="catalog-title-row">
+              <h2>{{ selectedSource.name }} 的有效插件包</h2>
+              <el-tag size="small" effect="plain">{{
+                providerLabel(selectedSource.provider)
+              }}</el-tag>
+            </div>
+            <span class="panel-subtitle">
+              {{ selectedSource.repoUrl }} ·
+              仅显示通过平台插件包静态规范校验的 Release JAR
+            </span>
+          </div>
+          <el-button
+            v-if="isAdmin"
+            :loading="actionLoading[`refresh-${selectedSource.id}`]"
+            :disabled="selectedSource.validationStatus === 'VALIDATING'"
+            @click="refreshSource(selectedSource)"
+          >
+            <el-icon><Refresh /></el-icon>
+            刷新目录
+          </el-button>
+        </div>
+
+        <div class="catalog-filters">
+          <el-input
+            v-model="keyword"
+            clearable
+            placeholder="搜索插件 ID、名称、gameCode、Release tag 或 JAR 文件名"
+            class="keyword-input"
+          >
+            <template #prefix
+              ><el-icon><Search /></el-icon
+            ></template>
+          </el-input>
+          <el-radio-group v-model="prereleaseFilter" size="small">
+            <el-radio-button value="all">全部版本</el-radio-button>
+            <el-radio-button value="stable">仅正式版</el-radio-button>
+            <el-radio-button value="prerelease">仅预发布</el-radio-button>
+          </el-radio-group>
+        </div>
+
+        <el-alert
+          v-if="selectedSource.truncated"
+          type="info"
+          :closable="false"
+          show-icon
+          title="该源仅展示最近 100 个已发布 Release，更早版本未收录。"
+          class="store-alert"
+        />
+        <el-alert
+          v-if="selectedSource.validationTruncated"
+          type="info"
+          :closable="false"
+          show-icon
+          title="本轮校验已截断：最多检查最近 100 个候选 JAR，未检查资产不计入已过滤。"
+          class="store-alert"
+        />
+        <el-alert
+          v-if="selectedSource.validationStatus === 'VALIDATING'"
+          type="info"
+          :closable="false"
+          show-icon
+          :title="`正在校验目录：已检查 ${selectedSource.validationDone}/${selectedSource.validationTotal} 个候选 JAR。${selectedSource.lastSuccessAt ? '当前仍显示上次有效目录。' : ''}`"
+          class="store-alert"
+        />
+        <el-alert
+          v-if="
+            selectedSource.lastError &&
+            selectedSource.validationStatus !== 'VALIDATING'
+          "
+          :type="
+            selectedSource.validationStatus === 'CANCELLED'
+              ? 'info'
+              : 'warning'
+          "
+          :closable="false"
+          show-icon
+          :title="validationAlertTitle(selectedSource)"
+          class="store-alert"
+        />
+
+        <div
+          v-if="operation"
+          class="operation-strip"
+          :class="`is-${operation.status.toLowerCase()}`"
+        >
+          <div class="operation-top">
+            <div class="operation-summary">
+              <el-tag
+                :type="operationStatusType(operation.status)"
+                effect="dark"
+                size="small"
+              >
+                {{ operationStatusLabel(operation.status) }}
+              </el-tag>
+              <span class="operation-text">
+                {{
+                  operation.action === "UNINSTALL"
+                    ? "包级卸载"
+                    : "安装 / 切换版本"
+                }}：
+                {{ operation.message || operation.error || "处理中" }}
               </span>
             </div>
             <el-button
-              v-if="isAdmin"
-              :loading="actionLoading[`refresh-${selectedSource.id}`]"
-              :disabled="selectedSource.validationStatus === 'VALIDATING'"
-              @click="refreshSource(selectedSource)"
+              v-if="operation.taskId"
+              link
+              type="primary"
+              @click="openTask"
+              >查看任务中心</el-button
             >
-              <el-icon><Refresh /></el-icon>
-              刷新目录
-            </el-button>
           </div>
-
-          <div class="catalog-filters">
-            <el-input
-              v-model="keyword"
-              clearable
-              placeholder="搜索插件 ID、名称、gameCode、Release tag 或 JAR 文件名"
-              class="keyword-input"
-            >
-              <template #prefix
-                ><el-icon><Search /></el-icon
-              ></template>
-            </el-input>
-            <el-radio-group v-model="prereleaseFilter" size="small">
-              <el-radio-button value="all">全部版本</el-radio-button>
-              <el-radio-button value="stable">仅正式版</el-radio-button>
-              <el-radio-button value="prerelease">仅预发布</el-radio-button>
-            </el-radio-group>
-          </div>
-
-          <el-alert
-            v-if="selectedSource.truncated"
-            type="info"
-            :closable="false"
-            show-icon
-            title="该源仅展示最近 100 个已发布 Release，更早版本未收录。"
-            class="store-alert"
+          <el-progress
+            v-if="operationActive"
+            :percentage="operation.progress || 0"
+            :status="operationProgressStatus(operation.status)"
+            :stroke-width="6"
           />
-          <el-alert
-            v-if="selectedSource.validationTruncated"
-            type="info"
-            :closable="false"
-            show-icon
-            title="本轮校验已截断：最多检查最近 100 个候选 JAR，未检查资产不计入已过滤。"
-            class="store-alert"
-          />
-          <el-alert
-            v-if="selectedSource.validationStatus === 'VALIDATING'"
-            type="info"
-            :closable="false"
-            show-icon
-            :title="`正在校验目录：已检查 ${selectedSource.validationDone}/${selectedSource.validationTotal} 个候选 JAR。${selectedSource.lastSuccessAt ? '当前仍显示上次有效目录。' : ''}`"
-            class="store-alert"
-          />
-          <el-alert
-            v-if="
-              selectedSource.lastError &&
-              selectedSource.validationStatus !== 'VALIDATING'
-            "
-            :type="
-              selectedSource.validationStatus === 'CANCELLED'
-                ? 'info'
-                : 'warning'
-            "
-            :closable="false"
-            show-icon
-            :title="validationAlertTitle(selectedSource)"
-            class="store-alert"
-          />
-
           <div
-            v-if="operation"
-            class="operation-strip"
-            :class="`is-${operation.status.toLowerCase()}`"
+            v-if="operation.error && operation.status === 'FAILED'"
+            class="operation-error"
           >
-            <div class="operation-top">
-              <div class="operation-summary">
-                <el-tag
-                  :type="operationStatusType(operation.status)"
-                  effect="dark"
-                  size="small"
-                >
-                  {{ operationStatusLabel(operation.status) }}
-                </el-tag>
-                <span class="operation-text">
-                  {{
-                    operation.action === "UNINSTALL"
-                      ? "包级卸载"
-                      : "安装 / 切换版本"
-                  }}：
-                  {{ operation.message || operation.error || "处理中" }}
-                </span>
-              </div>
-              <el-button
-                v-if="operation.taskId"
-                link
-                type="primary"
-                @click="openTask"
-                >查看任务中心</el-button
-              >
-            </div>
-            <el-progress
-              v-if="operationActive"
-              :percentage="operation.progress || 0"
-              :status="operationProgressStatus(operation.status)"
-              :stroke-width="6"
-            />
-            <div
-              v-if="operation.error && operation.status === 'FAILED'"
-              class="operation-error"
-            >
-              {{ operation.error }}
-            </div>
+            {{ operation.error }}
           </div>
+        </div>
 
-          <el-table
-            v-loading="assetsLoading"
-            :data="pagedAssets"
-            class="store-table"
-            row-key="id"
-            empty-text=" "
-          >
-            <el-table-column label="平台插件包" min-width="270">
-              <template #default="{ row }">
-                <div class="release-cell">
+        <div v-loading="assetsLoading" class="asset-area">
+          <div v-if="pagedAssets.length" class="asset-grid">
+            <article
+              v-for="row in pagedAssets"
+              :key="row.id"
+              class="asset-card"
+              :class="{ 'is-installed': row.exactInstalled }"
+            >
+              <header class="asset-head">
+                <div class="asset-title">
                   <div class="release-title">
                     <strong class="plugin-id">{{ row.pluginId }}</strong>
                     <el-tag
@@ -1027,51 +1301,50 @@ onBeforeUnmount(() => {
                     >
                   </div>
                   <span class="plugin-name">{{ row.pluginName || "—" }}</span>
-                  <div class="release-meta">
-                    <el-tag
-                      v-if="row.gameCode"
-                      size="small"
-                      type="success"
-                      effect="plain"
-                      >{{ row.gameCode }}</el-tag
-                    >
-                    <span v-else>gameCode 由扩展运行时提供</span>
-                    <span>{{ row.hasUi ? "含前端 UI" : "纯后端插件" }}</span>
-                  </div>
                 </div>
-              </template>
-            </el-table-column>
-            <el-table-column label="版本 / Release" min-width="230">
-              <template #default="{ row }">
-                <div class="release-cell">
-                  <div class="release-title">
+                <div class="release-meta asset-badges">
+                  <el-tag
+                    v-if="row.gameCode"
+                    size="small"
+                    type="success"
+                    effect="plain"
+                    >{{ row.gameCode }}</el-tag
+                  >
+                  <span v-else>gameCode 由扩展运行时提供</span>
+                  <span>{{ row.hasUi ? "含前端 UI" : "纯后端插件" }}</span>
+                </div>
+              </header>
+
+              <dl class="asset-facts">
+                <div class="asset-fact">
+                  <dt>版本 / Release</dt>
+                  <dd class="fact-main">
                     <code>{{ row.pluginVersion }}</code>
                     <span class="release-name">{{
                       row.releaseName || row.releaseTag
                     }}</span>
-                  </div>
-                  <div class="release-meta">
+                  </dd>
+                  <dd class="fact-sub">
                     <code>{{ row.releaseTag }}</code>
                     <span>{{ formatDate(row.publishedAt) }}</span>
-                  </div>
+                  </dd>
                 </div>
-              </template>
-            </el-table-column>
-            <el-table-column label="JAR 资产 / 摘要" min-width="260">
-              <template #default="{ row }">
-                <div class="asset-cell">
-                  <span class="asset-name" :title="row.assetName">{{
-                    row.assetName
-                  }}</span>
-                  <span class="asset-size">
-                    {{ formatSize(row.sizeBytes) }} ·
+                <div class="asset-fact">
+                  <dt>JAR 资产 / 摘要</dt>
+                  <dd class="fact-main">
+                    <span class="asset-name" :title="row.assetName">{{
+                      row.assetName
+                    }}</span>
+                  </dd>
+                  <dd class="fact-sub">
+                    <span>{{ formatSize(row.sizeBytes) }}</span>
+                    <span aria-hidden="true">·</span>
                     <code :title="row.sha256">{{ shortSha(row.sha256) }}</code>
-                  </span>
+                  </dd>
                 </div>
-              </template>
-            </el-table-column>
-            <el-table-column label="状态" min-width="160">
-              <template #default="{ row }">
+              </dl>
+
+              <footer class="asset-footer">
                 <div class="status-cell">
                   <el-tag
                     v-if="row.exactInstalled"
@@ -1094,24 +1367,15 @@ onBeforeUnmount(() => {
                     >未安装</span
                   >
                 </div>
-              </template>
-            </el-table-column>
-            <el-table-column
-              v-if="isAdmin"
-              label="操作"
-              width="170"
-              fixed="right"
-            >
-              <template #default="{ row }">
                 <el-tooltip
+                  v-if="isAdmin"
                   :disabled="!operationActive || isRowOperation(row.id)"
                   content="当前有插件商店操作进行中，请等待完成"
                   placement="top"
                 >
-                  <span>
+                  <span class="asset-action">
                     <el-button
                       type="primary"
-                      size="small"
                       :loading="startingAssetId === row.id"
                       :disabled="operationActive && !isRowOperation(row.id)"
                       :data-testid="`install-${row.id}`"
@@ -1121,230 +1385,130 @@ onBeforeUnmount(() => {
                     </el-button>
                   </span>
                 </el-tooltip>
-              </template>
-            </el-table-column>
-            <template #empty>
-              <div class="table-empty">
-                <template v-if="assetsError">
-                  <el-icon :size="28"><WarningFilled /></el-icon>
-                  <strong>读取缓存目录失败</strong>
-                  <p>{{ assetsError }}</p>
-                  <el-button size="small" @click="loadAssets(selectedSource.id)"
-                    >重试</el-button
-                  >
-                </template>
-                <template
-                  v-else-if="
-                    selectedSource.validationStatus === 'VALIDATING' &&
-                    !assets.length
-                  "
-                >
-                  <el-icon :size="28" class="is-loading"><Loading /></el-icon>
-                  <strong>正在下载并校验平台插件包</strong>
-                  <p>
-                    已检查 {{ selectedSource.validationDone }}/{{
-                      selectedSource.validationTotal
-                    }}
-                    个候选 JAR。只有通过规范校验的有效资产才会出现在列表。
-                  </p>
-                  <el-progress
-                    :percentage="selectedSource.validationProgress || 0"
-                    :stroke-width="6"
-                    class="empty-progress"
-                  />
-                </template>
-                <template
-                  v-else-if="
-                    selectedSource.validationStatus === 'FAILED' &&
-                    !assets.length
-                  "
-                >
-                  <el-icon :size="28"><WarningFilled /></el-icon>
-                  <strong>目录校验失败，尚无有效目录</strong>
-                  <p>{{ selectedSource.lastError || "请稍后重试刷新" }}</p>
-                  <el-button
-                    v-if="isAdmin"
-                    size="small"
-                    type="primary"
-                    @click="refreshSource(selectedSource)"
-                    >重试校验</el-button
-                  >
-                </template>
-                <template
-                  v-else-if="
-                    selectedSource.validationStatus === 'CANCELLED' &&
-                    !assets.length
-                  "
-                >
-                  <el-icon :size="28"><WarningFilled /></el-icon>
-                  <strong>目录校验已取消</strong>
-                  <p>
-                    {{
-                      selectedSource.validationMessage ||
-                      "尚未形成有效目录，可稍后刷新。"
-                    }}
-                  </p>
-                  <el-button
-                    v-if="isAdmin"
-                    size="small"
-                    @click="refreshSource(selectedSource)"
-                    >重新校验</el-button
-                  >
-                </template>
-                <template v-else-if="!assetsLoading && !assets.length">
-                  <el-icon :size="28"><Box /></el-icon>
-                  <strong>这个源没有符合平台插件包规范的有效资产</strong>
-                  <p>
-                    最近 100 个已发布 Release 的候选 JAR 已检查完成，其中
-                    {{ selectedSource.filteredCount }}
-                    个被过滤；可展开左侧来源查看原因。
-                  </p>
-                </template>
-                <template v-else-if="!assetsLoading">
-                  <el-icon :size="28"><Search /></el-icon>
-                  <strong>没有匹配当前筛选条件的资产</strong>
-                  <p>调整关键词或版本类型后再试。</p>
-                </template>
-              </div>
-            </template>
-          </el-table>
-
-          <div v-if="total > 0" class="table-footer">
-            <span
-              >共 {{ total }} 条有效资产 ·
-              每条均已通过平台插件包静态规范校验，安装时重新下载复核</span
-            >
-            <el-pagination
-              v-model:current-page="page"
-              v-model:page-size="pageSize"
-              :page-sizes="[10, 20, 50]"
-              :total="total"
-              layout="sizes, prev, pager, next"
-              size="small"
-            />
+              </footer>
+            </article>
           </div>
-        </template>
 
-        <div v-else class="catalog-empty">
-          <el-empty
-            :description="
-              sources.length
-                ? '没有启用的插件源'
-                : '先添加一个 GitHub 或 Gitee 仓库源'
-            "
-          >
-            <el-button
-              v-if="isAdmin && !sources.length"
-              type="primary"
-              @click="openAddSource"
+          <div v-else class="table-empty">
+            <template v-if="assetsError">
+              <el-icon :size="28"><WarningFilled /></el-icon>
+              <strong>读取缓存目录失败</strong>
+              <p>{{ assetsError }}</p>
+              <el-button size="small" @click="loadAssets(selectedSource.id)"
+                >重试</el-button
+              >
+            </template>
+            <template
+              v-else-if="
+                selectedSource.validationStatus === 'VALIDATING' &&
+                !assets.length
+              "
             >
-              添加第一个源
-            </el-button>
-            <p class="empty-note">
-              添加源后，平台在后台下载候选 JAR
-              并按平台插件包静态规范校验；只有有效资产会进入列表。
-            </p>
-          </el-empty>
-        </div>
-      </section>
-    </div>
-
-    <section class="installed-panel">
-      <div class="panel-head installed-head">
-        <div>
-          <h2>已安装商店包</h2>
-          <span class="panel-subtitle"
-            >由平台从商店资产安装并纳入台账的 PF4J 插件包</span
-          >
-        </div>
-        <el-button
-          size="small"
-          :loading="installedLoading"
-          @click="fetchInstalled"
-        >
-          <el-icon><Refresh /></el-icon>
-          刷新
-        </el-button>
-      </div>
-      <el-table
-        v-loading="installedLoading"
-        :data="installed"
-        class="store-table"
-        empty-text="还没有由商店安装的插件包"
-      >
-        <el-table-column label="插件" min-width="240">
-          <template #default="{ row }">
-            <div class="installed-plugin">
-              <strong>{{ row.pluginId }}</strong>
-              <span>{{ row.pluginName || "—" }}</span>
-            </div>
-          </template>
-        </el-table-column>
-        <el-table-column label="版本" width="130">
-          <template #default="{ row }"
-            ><code>{{ row.version }}</code></template
-          >
-        </el-table-column>
-        <el-table-column label="来源" min-width="230">
-          <template #default="{ row }">
-            <div class="installed-source">
-              <span
-                >{{ row.sourceName }} · {{ providerLabel(row.provider) }}</span
-              >
-              <span class="muted"
-                >{{ row.repoUrl }} @ {{ row.releaseTag || "—" }}</span
-              >
-            </div>
-          </template>
-        </el-table-column>
-        <el-table-column label="摘要" width="150">
-          <template #default="{ row }">
-            <code :title="row.sha256">{{ shortSha(row.sha256) }}</code>
-          </template>
-        </el-table-column>
-        <el-table-column label="运行时 / 安装时间" min-width="210">
-          <template #default="{ row }">
-            <div class="installed-runtime">
-              <el-tag
-                size="small"
-                :type="
-                  row.runtimeState === 'STARTED'
-                    ? 'success'
-                    : row.runtimeState === 'FAILED'
-                      ? 'danger'
-                      : 'info'
-                "
-                effect="plain"
-              >
-                {{
-                  row.runtimeState === "STARTED"
-                    ? "运行中"
-                    : row.runtimeState === "NOT_LOADED"
-                      ? "未加载"
-                      : row.runtimeState
+              <el-icon :size="28" class="is-loading"><Loading /></el-icon>
+              <strong>正在下载并校验平台插件包</strong>
+              <p>
+                已检查 {{ selectedSource.validationDone }}/{{
+                  selectedSource.validationTotal
                 }}
-              </el-tag>
-              <span>{{ formatDate(row.installedAt) }}</span>
-            </div>
-            <span v-if="!row.jarExists" class="source-error"
-              >活动 JAR 文件缺失</span
+                个候选 JAR。只有通过规范校验的有效资产才会出现在列表。
+              </p>
+              <el-progress
+                :percentage="selectedSource.validationProgress || 0"
+                :stroke-width="6"
+                class="empty-progress"
+              />
+            </template>
+            <template
+              v-else-if="
+                selectedSource.validationStatus === 'FAILED' && !assets.length
+              "
             >
-          </template>
-        </el-table-column>
-        <el-table-column v-if="isAdmin" label="操作" width="120" fixed="right">
-          <template #default="{ row }">
-            <el-button
-              type="danger"
-              plain
-              size="small"
-              :disabled="operationActive"
-              @click="uninstallPackage(row)"
+              <el-icon :size="28"><WarningFilled /></el-icon>
+              <strong>目录校验失败，尚无有效目录</strong>
+              <p>{{ selectedSource.lastError || "请稍后重试刷新" }}</p>
+              <el-button
+                v-if="isAdmin"
+                size="small"
+                type="primary"
+                @click="refreshSource(selectedSource)"
+                >重试校验</el-button
+              >
+            </template>
+            <template
+              v-else-if="
+                selectedSource.validationStatus === 'CANCELLED' &&
+                !assets.length
+              "
             >
-              卸载
-            </el-button>
-          </template>
-        </el-table-column>
-      </el-table>
+              <el-icon :size="28"><WarningFilled /></el-icon>
+              <strong>目录校验已取消</strong>
+              <p>
+                {{
+                  selectedSource.validationMessage ||
+                  "尚未形成有效目录，可稍后刷新。"
+                }}
+              </p>
+              <el-button
+                v-if="isAdmin"
+                size="small"
+                @click="refreshSource(selectedSource)"
+                >重新校验</el-button
+              >
+            </template>
+            <template v-else-if="!assetsLoading && !assets.length">
+              <el-icon :size="28"><Box /></el-icon>
+              <strong>这个源没有符合平台插件包规范的有效资产</strong>
+              <p>
+                最近 100 个已发布 Release 的候选 JAR 已检查完成，其中
+                {{ selectedSource.filteredCount }}
+                个被过滤；可在上方插件卡片查看原因。
+              </p>
+            </template>
+            <template v-else-if="!assetsLoading">
+              <el-icon :size="28"><Search /></el-icon>
+              <strong>没有匹配当前筛选条件的资产</strong>
+              <p>调整关键词或版本类型后再试。</p>
+            </template>
+          </div>
+        </div>
+
+        <div v-if="total > 0" class="catalog-footer">
+          <span
+            >共 {{ total }} 条有效资产 ·
+            每条均已通过平台插件包静态规范校验，安装时重新下载复核</span
+          >
+          <el-pagination
+            v-model:current-page="page"
+            v-model:page-size="pageSize"
+            :page-sizes="[10, 20, 50]"
+            :total="total"
+            layout="sizes, prev, pager, next"
+            size="small"
+          />
+        </div>
+      </template>
+
+      <div v-else class="catalog-empty">
+        <el-empty
+          :description="
+            sources.length
+              ? '没有启用的插件源'
+              : '先添加一个 GitHub 或 Gitee 仓库源'
+          "
+        >
+          <el-button
+            v-if="isAdmin && !sources.length"
+            type="primary"
+            @click="openAddSource"
+          >
+            添加第一个源
+          </el-button>
+          <p class="empty-note">
+            添加源后，平台在后台下载候选 JAR
+            并按平台插件包静态规范校验；只有有效资产会进入列表。
+          </p>
+        </el-empty>
+      </div>
     </section>
 
     <el-dialog
@@ -1522,14 +1686,15 @@ onBeforeUnmount(() => {
 .plugin-store-page {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 18px;
+  min-width: 0;
 }
 
 .store-heading,
 .panel-head,
 .catalog-toolbar,
 .operation-top,
-.table-footer {
+.catalog-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1555,114 +1720,309 @@ onBeforeUnmount(() => {
   font-size: 13px;
 }
 
-.store-layout {
-  display: grid;
-  grid-template-columns: minmax(260px, 310px) minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
+.panel-head h2 {
+  font-size: 17px;
+  font-weight: 650;
 }
 
-.source-panel,
-.catalog-panel,
-.installed-panel {
+.panel-heading {
+  min-width: 0;
+}
+
+.store-panel {
+  min-width: 0;
+  padding: 18px 20px 20px;
+  background: var(--platform-surface-1, var(--el-bg-color-overlay));
+  border: 1px solid var(--platform-line, var(--el-border-color));
+  border-radius: 12px;
+}
+
+/* ---------- 插件列表（插件源 + 已安装合并卡片） ---------- */
+.plugin-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: 14px;
+  align-items: stretch;
+  min-height: 120px;
+}
+
+.store-empty {
+  grid-column: 1 / -1;
+}
+
+.plugin-card-head,
+.asset-head,
+.panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.plugin-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   min-width: 0;
   padding: 16px;
+  background: var(--platform-surface-2, var(--el-fill-color-light));
+  border: 1px solid var(--platform-line, var(--el-border-color));
+  border-radius: 10px;
+  transition:
+    border-color 0.16s ease,
+    box-shadow 0.16s ease,
+    background-color 0.16s ease;
+}
+
+/* 状态标签固定在卡片右上角，长标题在标题区内换行，不把标签挤到下一行。 */
+.plugin-card-head {
+  flex-wrap: nowrap;
+}
+
+.plugin-card.is-selectable {
+  cursor: pointer;
+}
+
+.plugin-card.is-selectable:hover {
+  border-color: var(--platform-cyan, var(--el-color-primary));
+  box-shadow: 0 8px 20px rgba(8, 20, 32, 0.14);
+}
+
+.plugin-card.is-selected {
+  background: var(--platform-surface-3, var(--el-fill-color));
+  border-color: var(--platform-cyan, var(--el-color-primary));
+  box-shadow:
+    0 0 0 1px var(--platform-cyan, var(--el-color-primary)),
+    0 8px 20px rgba(8, 20, 32, 0.14);
+}
+
+.plugin-card.is-disabled {
+  opacity: 0.72;
+}
+
+.plugin-card.is-disabled:hover {
+  border-color: var(--platform-line, var(--el-border-color));
+  box-shadow: none;
+}
+
+.plugin-avatar {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  color: var(--platform-text-muted, var(--el-text-color-secondary));
+  background: var(--platform-surface-1, var(--el-bg-color-overlay));
+  border: 1px solid var(--platform-line, var(--el-border-color));
+  border-radius: 10px;
+}
+
+.plugin-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.plugin-identity {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.plugin-title {
+  color: var(--platform-text-primary, var(--el-text-color-primary));
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  /* 标题较长需要两行时均衡断行，避免第二行只剩一两个字。 */
+  text-wrap: balance;
+}
+
+.plugin-sub {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  color: var(--platform-text-muted, var(--el-text-color-secondary));
+  font-size: 12px;
+}
+
+.plugin-id-chip {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.plugin-repo {
+  min-width: 0;
+  overflow: hidden;
+  font-family: "SF Mono", Consolas, monospace;
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.plugin-card-side {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.source-current {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--platform-cyan, var(--el-color-primary));
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.source-current-dot {
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px rgba(39, 181, 243, 0.16);
+}
+
+.plugin-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+  margin: 0;
+  padding: 12px 14px;
   background: var(--platform-surface-1, var(--el-bg-color-overlay));
   border: 1px solid var(--platform-line, var(--el-border-color));
   border-radius: 8px;
 }
 
-.source-panel {
-  position: sticky;
-  top: 16px;
-}
-
-.source-list {
+.plugin-fact {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  min-height: 120px;
-  margin-top: 14px;
+  gap: 3px;
+  min-width: 0;
 }
 
-.source-item {
-  padding: 12px;
-  background: var(--platform-surface-2, var(--el-fill-color-light));
-  border: 1px solid var(--platform-line, var(--el-border-color));
-  border-left: 3px solid transparent;
-  border-radius: 6px;
-  cursor: pointer;
-  transition:
-    border-color 0.16s ease,
-    background-color 0.16s ease;
+.plugin-fact.is-wide {
+  grid-column: 1 / -1;
 }
 
-.source-item:hover {
-  border-color: var(--platform-cyan, var(--el-color-primary));
+.plugin-fact dt {
+  color: var(--platform-text-muted, var(--el-text-color-secondary));
+  font-size: 11px;
+  letter-spacing: 0.04em;
 }
 
-.source-item.is-selected {
-  border-left-color: var(--platform-cyan, var(--el-color-primary));
-  background: var(--platform-surface-3, var(--el-fill-color));
+.plugin-fact dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--platform-text-regular, var(--el-text-color-regular));
+  font-size: 12.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
-.source-item.is-disabled {
-  cursor: not-allowed;
-  opacity: 0.68;
-}
-
-.source-title-row,
-.catalog-title-row,
-.release-title,
-.status-cell,
-.installed-runtime,
-.token-state {
+.plugin-source-line {
   display: flex;
   align-items: center;
-  gap: 8px;
   flex-wrap: wrap;
+  gap: 4px 8px;
 }
 
-.source-name {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--platform-text-primary, var(--el-text-color-primary));
-  font-size: 14px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.plugin-source-name {
+  color: var(--platform-text-regular, var(--el-text-color-regular));
 }
 
-.source-repo {
-  margin-top: 4px;
-  color: var(--platform-text-muted, var(--el-text-color-secondary));
-  font-family: "SF Mono", Consolas, monospace;
-  font-size: 12px;
+.plugin-source-repo {
   word-break: break-all;
 }
 
-.source-meta {
+.plugin-release-tag {
+  white-space: nowrap;
+}
+
+.plugin-install-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 14px;
+  color: var(--platform-text-muted, var(--el-text-color-secondary));
+  font-size: 12px;
+  line-height: 1.6;
+  background: var(--platform-surface-1, var(--el-bg-color-overlay));
+  border: 1px dashed var(--platform-line, var(--el-border-color));
+  border-radius: 8px;
+}
+
+.plugin-install-hint :deep(.el-icon) {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.plugin-error {
+  margin-top: 0;
+}
+
+.plugin-orphan-note {
+  color: var(--platform-text-muted, var(--el-text-color-secondary));
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.plugin-source-status {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 10px;
+  gap: 6px 10px;
   color: var(--platform-text-regular, var(--el-text-color-regular));
   font-size: 12px;
 }
 
-.source-time {
-  margin-top: 8px;
+.plugin-source-time {
   color: var(--platform-text-muted, var(--el-text-color-secondary));
-  font-size: 12px;
+}
+
+.plugin-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px dashed var(--platform-line, var(--el-border-color-lighter));
+  cursor: default;
+}
+
+.plugin-source-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 4px;
+  margin-left: auto;
+}
+
+.plugin-source-actions :deep(.el-button + .el-button) {
+  margin-left: 0;
 }
 
 .source-progress {
-  margin-top: 8px;
+  margin-top: 0;
 }
 
 .filtered-details {
   width: 100%;
-  margin-top: 8px;
   color: var(--platform-text-muted, var(--el-text-color-secondary));
   font-size: 12px;
 }
@@ -1682,7 +2042,7 @@ onBeforeUnmount(() => {
   padding: 8px;
   background: var(--platform-surface-1, var(--el-fill-color-light));
   border: 1px solid var(--platform-line, var(--el-border-color));
-  border-radius: 5px;
+  border-radius: 6px;
 }
 
 .filtered-group strong {
@@ -1698,7 +2058,6 @@ onBeforeUnmount(() => {
 
 .source-error {
   display: -webkit-box;
-  margin-top: 6px;
   overflow: hidden;
   color: var(--el-color-danger);
   font-size: 12px;
@@ -1711,26 +2070,18 @@ onBeforeUnmount(() => {
   color: var(--el-color-warning);
 }
 
-.source-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px;
-  margin-top: 10px;
-  padding-top: 8px;
-  border-top: 1px dashed var(--platform-line, var(--el-border-color-lighter));
-  cursor: default;
-}
-
-.source-actions :deep(.el-button + .el-button) {
-  margin-left: 0;
-}
-
+/* ---------- 有效资产（目录）卡片 ---------- */
 .catalog-toolbar {
   align-items: flex-start;
 }
 
+.catalog-title {
+  min-width: 0;
+}
+
 .catalog-title-row h2 {
   font-size: 17px;
+  font-weight: 650;
 }
 
 .panel-subtitle {
@@ -1743,11 +2094,12 @@ onBeforeUnmount(() => {
   align-items: center;
   flex-wrap: wrap;
   gap: 12px;
-  margin: 16px 0 12px;
+  margin: 16px 0 14px;
 }
 
 .keyword-input {
-  width: min(380px, 100%);
+  flex: 0 1 420px;
+  max-width: 100%;
 }
 
 .store-alert {
@@ -1755,11 +2107,11 @@ onBeforeUnmount(() => {
 }
 
 .operation-strip {
-  margin-bottom: 12px;
+  margin-bottom: 14px;
   padding: 10px 12px;
   background: var(--platform-surface-2, var(--el-fill-color-light));
   border: 1px solid var(--platform-line, var(--el-border-color));
-  border-radius: 6px;
+  border-radius: 8px;
 }
 
 .operation-strip.is-failed {
@@ -1786,40 +2138,80 @@ onBeforeUnmount(() => {
   white-space: pre-wrap;
 }
 
-.store-table {
-  width: 100%;
-  --el-table-bg-color: transparent;
-  --el-table-tr-bg-color: transparent;
-  --el-table-header-bg-color: var(
-    --platform-surface-2,
-    var(--el-fill-color-light)
-  );
+.asset-area {
+  min-height: 160px;
 }
 
-.release-cell,
-.installed-plugin,
-.installed-source {
+.asset-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
+  gap: 14px;
+  align-items: stretch;
+}
+
+.asset-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  background: var(--platform-surface-2, var(--el-fill-color-light));
+  border: 1px solid var(--platform-line, var(--el-border-color));
+  border-radius: 10px;
+  transition:
+    border-color 0.16s ease,
+    box-shadow 0.16s ease;
+}
+
+.asset-card:hover {
+  border-color: var(--platform-cyan, var(--el-color-primary));
+  box-shadow: 0 8px 20px rgba(8, 20, 32, 0.14);
+}
+
+.asset-card.is-installed {
+  border-color: var(--el-color-success-light-5);
+}
+
+.asset-card.is-installed:hover {
+  border-color: var(--el-color-success-light-3);
+}
+
+.asset-title {
   display: flex;
   flex-direction: column;
   gap: 4px;
   min-width: 0;
 }
 
-.release-name,
-.asset-name,
-.installed-plugin strong {
-  color: var(--platform-text-primary, var(--el-text-color-primary));
-  font-weight: 600;
+.release-title,
+.catalog-title-row,
+.status-cell,
+.token-state {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.asset-badges {
+  justify-content: flex-end;
 }
 
 .plugin-id {
   color: var(--platform-text-primary, var(--el-text-color-primary));
-  font-size: 14px;
+  font-size: 15px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
 }
 
 .plugin-name {
   color: var(--platform-text-regular, var(--el-text-color-regular));
-  font-size: 12px;
+  font-size: 12.5px;
+}
+
+.release-name {
+  color: var(--platform-text-primary, var(--el-text-color-primary));
+  font-weight: 600;
 }
 
 .release-meta {
@@ -1840,23 +2232,85 @@ code {
   border-radius: 3px;
 }
 
-.asset-cell {
+.asset-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 20px;
+  margin: 0;
+  padding: 12px 14px;
+  background: var(--platform-surface-1, var(--el-bg-color-overlay));
+  border: 1px solid var(--platform-line, var(--el-border-color));
+  border-radius: 8px;
+}
+
+.asset-fact {
   display: flex;
   flex-direction: column;
   gap: 4px;
   min-width: 0;
 }
 
+.asset-fact dt {
+  color: var(--platform-text-muted, var(--el-text-color-secondary));
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+.asset-fact dd {
+  margin: 0;
+  min-width: 0;
+}
+
+.fact-main {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--platform-text-primary, var(--el-text-color-primary));
+  font-size: 13px;
+}
+
+.fact-sub {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--platform-text-muted, var(--el-text-color-secondary));
+  font-size: 12px;
+}
+
 .asset-name {
   font-family: "SF Mono", Consolas, monospace;
   font-size: 12px;
-  word-break: break-all;
+  overflow-wrap: anywhere;
 }
 
 .asset-size,
 .muted {
   color: var(--platform-text-muted, var(--el-text-color-secondary));
   font-size: 12px;
+}
+
+.asset-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px dashed var(--platform-line, var(--el-border-color-lighter));
+}
+
+.asset-footer .status-cell {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 24px;
+}
+
+.asset-action {
+  display: inline-flex;
+  margin-left: auto;
 }
 
 .table-empty {
@@ -1886,21 +2340,14 @@ code {
   margin-top: 4px;
 }
 
-.table-footer {
-  align-items: flex-start;
-  margin-top: 12px;
+.catalog-footer {
+  align-items: center;
+  margin-top: 14px;
   color: var(--platform-text-muted, var(--el-text-color-secondary));
   font-size: 12px;
 }
 
-.installed-panel {
-  margin-top: 2px;
-}
-
-.installed-head {
-  margin-bottom: 12px;
-}
-
+/* ---------- 空状态与弹窗 ---------- */
 .catalog-empty {
   padding: 28px 0;
 }
@@ -1995,27 +2442,40 @@ code {
   line-height: 1.6;
 }
 
-@media (max-width: 1024px) {
-  .store-layout {
+@media (max-width: 1100px) {
+  .asset-grid {
     grid-template-columns: 1fr;
   }
+}
 
-  .source-panel {
-    position: static;
-  }
-
-  .source-list {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+@media (max-width: 900px) {
+  .asset-facts {
+    grid-template-columns: 1fr;
   }
 }
 
 @media (max-width: 720px) {
   .store-heading,
   .catalog-toolbar,
-  .table-footer {
+  .catalog-footer {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .store-panel {
+    padding: 16px;
+  }
+
+  .plugin-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .keyword-input {
+    flex-basis: 100%;
+  }
+
+  .asset-badges {
+    justify-content: flex-start;
   }
 
   .replace-grid {

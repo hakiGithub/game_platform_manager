@@ -18,6 +18,7 @@ const element = vi.hoisted(() => ({
   confirm: vi.fn(),
 }));
 const routerPush = vi.hoisted(() => vi.fn());
+const mockGetPluginList = vi.hoisted(() => vi.fn());
 
 vi.mock("@/api/pluginStore", () => ({
   getPluginStoreSources: vi.fn(),
@@ -34,6 +35,10 @@ vi.mock("@/api/pluginStore", () => ({
   getPluginStoreOperation: vi.fn(),
   getActivePluginStoreOperations: vi.fn(),
   uninstallPluginStorePackage: vi.fn(),
+}));
+
+vi.mock("@/api/plugin", () => ({
+  getPluginList: (...args) => mockGetPluginList(...args),
 }));
 
 vi.mock("vue-router", async (importOriginal) => {
@@ -182,6 +187,14 @@ function installApiDefaults() {
   }));
   api.getInstalledPluginStorePackages.mockResolvedValue([]);
   api.getActivePluginStoreOperations.mockResolvedValue([]);
+  mockGetPluginList.mockResolvedValue([
+    {
+      pluginId: "plugin-demo",
+      gameCode: "fixture_game",
+      pluginName: "Fixture Game",
+      running: true,
+    },
+  ]);
   element.confirm.mockResolvedValue(true);
 }
 
@@ -230,12 +243,186 @@ describe("插件商店页", () => {
   });
 
   it("非管理员只读浏览，不显示添加源、安装和卸载控件", async () => {
+    api.getInstalledPluginStorePackages.mockResolvedValue([
+      {
+        pluginId: "plugin-demo",
+        version: "2.0.0",
+        pluginName: "Fixture Platform Plugin",
+        provider: "GITHUB",
+        sourceId: "s1",
+        sourceName: "官方插件仓库",
+        repoUrl: "https://github.com/acme/demo",
+        releaseTag: "v2.0.0",
+        sha256: "b".repeat(64),
+        jarName: "plugin-demo-2.0.0.jar",
+        installedAt: 1760000000000,
+        runtimeState: "STARTED",
+        runtimeLoaded: true,
+        jarExists: true,
+      },
+    ]);
     const wrapper = await mountView({ admin: false });
     expect(wrapper.text()).toContain("官方插件仓库");
+    expect(wrapper.text()).toContain("运行中");
     expect(wrapper.text()).not.toContain("添加源");
     expect(wrapper.find('[data-testid="install-a1"]').exists()).toBe(false);
     expect(wrapper.text()).not.toContain("卸载");
+    expect(wrapper.text()).not.toContain("编辑");
+    expect(wrapper.find(".plugin-card-actions").exists()).toBe(false);
     expect(api.getActivePluginStoreOperations).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
+  it("按 sourceId 把已安装包并入源卡片，显示游戏图标与运行状态", async () => {
+    const installed = {
+      pluginId: "plugin-sdtd",
+      version: "1.0.0",
+      pluginName: "7 Days to Die 游戏服务器增强插件",
+      provider: "GITHUB",
+      sourceId: "s1",
+      sourceName: "官方插件仓库",
+      repoUrl: "https://github.com/acme/demo",
+      releaseTag: "v1.0.0",
+      sha256: "c".repeat(64),
+      jarName: "plugin-sdtd-1.0.0.jar",
+      installedAt: 1760000000000,
+      runtimeState: "STARTED",
+      runtimeLoaded: true,
+      jarExists: true,
+    };
+    api.getInstalledPluginStorePackages.mockResolvedValue([installed]);
+    mockGetPluginList.mockResolvedValue([
+      {
+        pluginId: "plugin-sdtd",
+        gameCode: "sdtd",
+        pluginName: "七日杀",
+        running: true,
+      },
+    ]);
+    const wrapper = await mountView();
+
+    // 两个源 = 两张卡片：s1 已安装、s2 未安装；不会再单独多出一张已安装卡片
+    expect(wrapper.findAll(".plugin-card")).toHaveLength(2);
+    const card = wrapper.find('.plugin-card[data-source-id="s1"]');
+    expect(card.classes()).toContain("is-installed");
+    expect(card.text()).toContain("7 Days to Die 游戏服务器增强插件");
+    expect(card.text()).toContain("运行中");
+    expect(card.text()).toContain("plugin-sdtd");
+    expect(card.text()).toContain("官方插件仓库");
+    expect(card.text()).toContain("v1.0.0");
+    expect(card.find(".plugin-avatar img").attributes("src")).toBe(
+      "/api/pf4j/plugin/sdtd/ui/assets/icon.png",
+    );
+    expect(mockGetPluginList).toHaveBeenCalled();
+
+    const other = wrapper.find('.plugin-card[data-source-id="s2"]');
+    expect(other.classes()).not.toContain("is-installed");
+    expect(other.text()).toContain("未安装");
+    expect(other.find(".plugin-avatar img").exists()).toBe(false);
+
+    expect(wrapper.find(".installed-panel").exists()).toBe(false);
+    expect(wrapper.text()).not.toContain("已安装商店包");
+    wrapper.unmount();
+  });
+
+  it("l4d2 / stardew 已安装卡片使用宿主内置兜底图标", async () => {
+    api.getInstalledPluginStorePackages.mockResolvedValue([
+      {
+        pluginId: "plugin-l4d2",
+        version: "1.0.0",
+        pluginName: "L4D2 游戏服务器增强插件",
+        provider: "GITHUB",
+        sourceId: "s1",
+        sourceName: "官方插件仓库",
+        repoUrl: "https://github.com/acme/demo",
+        releaseTag: "v1.0.0",
+        sha256: "d".repeat(64),
+        jarName: "plugin-l4d2-1.0.0.jar",
+        installedAt: 1760000000000,
+        runtimeState: "STARTED",
+        runtimeLoaded: true,
+        jarExists: true,
+      },
+    ]);
+    mockGetPluginList.mockResolvedValue([
+      {
+        pluginId: "plugin-l4d2",
+        gameCode: "l4d2",
+        pluginName: "求生之路2",
+        running: true,
+      },
+    ]);
+    const wrapper = await mountView();
+
+    const card = wrapper.find('.plugin-card[data-source-id="s1"]');
+    expect(card.find(".plugin-avatar img").attributes("src")).toBe(
+      "/icons/plugins/l4d2.png",
+    );
+    wrapper.unmount();
+  });
+
+  it("来源已被删除的已安装包仍以卡片保留，标记来源已移除并可卸载", async () => {
+    api.getInstalledPluginStorePackages.mockResolvedValue([
+      {
+        pluginId: "plugin-legacy",
+        version: "0.9.0",
+        pluginName: "旧插件",
+        provider: "GITEE",
+        sourceId: "gone",
+        sourceName: "已删除源",
+        repoUrl: "https://gitee.com/acme/legacy",
+        releaseTag: "v0.9.0",
+        sha256: "e".repeat(64),
+        jarName: "plugin-legacy-0.9.0.jar",
+        installedAt: 1760000000000,
+        runtimeState: "NOT_LOADED",
+        runtimeLoaded: false,
+        jarExists: true,
+      },
+    ]);
+    mockGetPluginList.mockResolvedValue([]);
+    const wrapper = await mountView();
+
+    expect(wrapper.findAll(".plugin-card")).toHaveLength(3);
+    const orphan = wrapper.find('.plugin-card[data-plugin-id="plugin-legacy"]');
+    expect(orphan.attributes("data-source-id")).toBeUndefined();
+    expect(orphan.text()).toContain("来源已移除");
+    expect(orphan.text()).toContain("未加载");
+    expect(orphan.text()).toContain("已删除源");
+    expect(orphan.text()).toContain("卸载");
+    wrapper.unmount();
+  });
+
+  it("图标加载失败时回退为占位图标，不影响卡片其余内容", async () => {
+    api.getInstalledPluginStorePackages.mockResolvedValue([
+      {
+        pluginId: "plugin-demo",
+        version: "2.0.0",
+        pluginName: "Fixture Platform Plugin",
+        provider: "GITHUB",
+        sourceId: "s1",
+        sourceName: "官方插件仓库",
+        repoUrl: "https://github.com/acme/demo",
+        releaseTag: "v2.0.0",
+        sha256: "b".repeat(64),
+        jarName: "plugin-demo-2.0.0.jar",
+        installedAt: 1760000000000,
+        runtimeState: "STARTED",
+        runtimeLoaded: true,
+        jarExists: true,
+      },
+    ]);
+    const wrapper = await mountView();
+
+    const card = wrapper.find('.plugin-card[data-source-id="s1"]');
+    const img = card.find(".plugin-avatar img");
+    expect(img.attributes("src")).toBe(
+      "/api/pf4j/plugin/fixture_game/ui/assets/icon.png",
+    );
+    await img.trigger("error");
+    expect(card.find(".plugin-avatar img").exists()).toBe(false);
+    expect(card.find(".plugin-avatar .el-icon").exists()).toBe(true);
+    expect(card.text()).toContain("运行中");
     wrapper.unmount();
   });
 
@@ -546,7 +733,9 @@ describe("插件商店页", () => {
       message: "已卸载插件 plugin-demo",
     });
     const wrapper = await mountView();
-    expect(wrapper.text()).toContain("已安装商店包");
+    expect(wrapper.find('.plugin-card[data-source-id="s1"]').text()).toContain(
+      "卸载",
+    );
 
     await wrapper.vm.uninstallPackage(installed);
     await flushPromises();

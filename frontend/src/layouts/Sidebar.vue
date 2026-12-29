@@ -5,6 +5,9 @@ import { getPluginList, getPluginManifestByPluginId } from "@/api/plugin";
 import { sendPluginNavigate } from "@/plugins/communication/pluginCommunication";
 import { generateWujieAppName } from "@/plugins/wujie/apps.config";
 import { useUserStore } from "@/stores/user";
+// 部分游戏插件（较早发布的 l4d2 / stardew）插件包内没有携带图标资源，
+// 由宿主提供内置兜底图标；manifest.icon 存在时仍然优先使用插件自己的图标。
+import { HOST_PLUGIN_ICON_FALLBACKS } from "@/utils/pluginIcons";
 
 defineProps({
   collapsed: {
@@ -228,13 +231,16 @@ async function loadPluginMenus() {
         const backendMenus = manifest?.frontend?.menus || [];
         // 按 parent 建树（插件菜单声明支持二级分组，parent 指向分组父节点 path）
         const children = buildMenuTree(backendMenus, gameCode);
+        const fallbackIcon = HOST_PLUGIN_ICON_FALLBACKS[gameCode] || "";
+        const icon = manifest?.icon || fallbackIcon;
 
         menus.push({
           index: `/extensions/app/${gameCode}`,
-          // 插件入口图标：优先使用插件自己的游戏图标（manifest.icon，后端已校验资源存在）；
-          // 无图标或图片加载失败时回退 Compass（见 handlePluginIconError）。
-          icon: manifest?.icon || "Compass",
-          iconIsImage: Boolean(manifest?.icon),
+          // 插件入口图标：优先使用插件自己的游戏图标（manifest.icon，后端已校验资源存在），
+          // 其次使用宿主内置的游戏图标，两者都不可用时回退 Compass。
+          icon: icon || "Compass",
+          iconIsImage: Boolean(icon),
+          fallbackIcon,
           title: plugin.pluginName || manifest?.gameName || gameCode,
           children: children.length
             ? children
@@ -252,10 +258,15 @@ async function loadPluginMenus() {
 }
 
 /**
- * 插件图标加载失败（如旧插件未带图标资源）时回退为 Compass 图标，避免出现裂图。
+ * 图标加载失败时避免出现裂图：插件图标失败先用宿主内置图标兜底，
+ * 内置图标也失败（或该游戏没有内置图标）再回退为 Compass。
  */
 function handlePluginIconError(item) {
   if (!item) return;
+  if (item.fallbackIcon && item.icon !== item.fallbackIcon) {
+    item.icon = item.fallbackIcon;
+    return;
+  }
   item.iconIsImage = false;
   item.icon = "Compass";
 }
