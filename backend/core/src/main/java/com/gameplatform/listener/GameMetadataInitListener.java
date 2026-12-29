@@ -3,15 +3,22 @@ package com.gameplatform.listener;
 import com.gameplatform.service.GameMetadataScanner;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.ApplicationListener;
-import org.springframework.context.annotation.Profile;
-import org.springframework.core.annotation.Order;
+import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.stereotype.Component;
 
 /**
  * 游戏元数据初始化监听器
- * 在应用启动完成后自动扫描加载游戏元数据
+ *
+ * <p>在 {@link SmartInitializingSingleton} 阶段（所有单例就绪、Tomcat 绑定端口之前）
+ * 扫描并写入游戏元数据。此前的两种时序都会与请求竞争 SQLite 写锁：</p>
+ * <ul>
+ *   <li>{@code GameMetadataScanner.@PostConstruct}：早于 {@code DatabaseInitializer}
+ *       建表，首次扫描全部报 "no such table"；</li>
+ *   <li>{@code ApplicationReadyEvent}：端口已可服务后才开始 0.7s 的长事务写库，
+ *       E2E 首次登录就在此时命中 {@code SQLITE_BUSY}（SQLITE_BUSY_SNAPSHOT），
+ *       登录接口偶发 500。</li>
+ * </ul>
+ * <p>放在这里后，端口开放时元数据已完整入库，启动期不再有写锁竞争。</p>
  *
  * @author GamePlatform
  * @version 1.0.0
@@ -19,14 +26,13 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-@Order(100)
-public class GameMetadataInitListener implements ApplicationListener<ApplicationReadyEvent> {
+public class GameMetadataInitListener implements SmartInitializingSingleton {
 
     private final GameMetadataScanner gameMetadataScanner;
 
     @Override
-    public void onApplicationEvent(ApplicationReadyEvent event) {
-        log.info("应用启动完成，开始执行游戏元数据初始化...");
+    public void afterSingletonsInstantiated() {
+        log.info("应用上下文单例就绪，开始执行游戏元数据初始化（端口绑定前）...");
 
         try {
             // 执行扫描加载
