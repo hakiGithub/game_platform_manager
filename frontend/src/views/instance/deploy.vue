@@ -1070,7 +1070,7 @@ watch(
                     <h3>{{ selectedGame.gameName }}</h3>
                     <p class="game-code">{{ selectedGame.gameCode }}</p>
                     <p class="game-desc">
-                      {{ selectedGame.gameDesc || "暂无描述" }}
+                      {{ selectedGame.description || "暂无游戏介绍" }}
                     </p>
                   </div>
                 </div>

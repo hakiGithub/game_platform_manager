@@ -820,9 +820,6 @@ onMounted(() => {
                 {{ getCatalogReadiness(currentGame) }}
               </span>
             </div>
-            <p class="runtime-detail-description">
-              {{ currentGame.description || "暂无运行时描述" }}
-            </p>
             <div class="runtime-detail-meta">
               <span>更新于 {{ formatTime(currentGame.updateTime) }}</span>
               <span>默认端口 {{ currentGame.defaultPort || "—" }}</span>
@@ -838,13 +835,29 @@ onMounted(() => {
             <span>从此模板创建新的服务实例</span>
           </div>
 
+          <section class="detail-section intro-section">
+            <div class="detail-section-heading">
+              <div>
+                <span class="section-kicker">GAME INTRODUCTION</span>
+                <h3>游戏介绍</h3>
+              </div>
+              <span class="detail-section-index">01</span>
+            </div>
+            <p
+              class="game-introduction"
+              :class="{ 'is-empty': !currentGame.description }"
+            >
+              {{ currentGame.description || "暂无游戏介绍" }}
+            </p>
+          </section>
+
           <section class="detail-section runtime-overview-section">
             <div class="detail-section-heading">
               <div>
                 <span class="section-kicker">TEMPLATE OVERVIEW</span>
                 <h3>运行时概况</h3>
               </div>
-              <span class="detail-section-index">01</span>
+              <span class="detail-section-index">02</span>
             </div>
             <div class="runtime-overview-grid">
               <div>
@@ -873,7 +886,7 @@ onMounted(() => {
                 <span class="section-kicker">DEPLOYMENT CONTRACT</span>
                 <h3>部署配置</h3>
               </div>
-              <span class="detail-section-index">02</span>
+              <span class="detail-section-index">03</span>
             </div>
             <div class="contract-block">
               <span class="contract-label">SUPPORT MATRIX</span>
@@ -919,7 +932,7 @@ onMounted(() => {
                 <span class="section-kicker">ENVIRONMENT / OPERATIONS</span>
                 <h3>环境与能力</h3>
               </div>
-              <span class="detail-section-index">03</span>
+              <span class="detail-section-index">04</span>
             </div>
             <div class="dependency-grid">
               <div class="dependency-group">
@@ -963,7 +976,7 @@ onMounted(() => {
                 <span class="section-kicker">ATTACHED INSTANCES</span>
                 <h3>关联实例</h3>
               </div>
-              <span class="detail-section-index">04</span>
+              <span class="detail-section-index">05</span>
             </div>
             <div
               v-if="currentGameInstances.length"
@@ -1583,13 +1596,6 @@ onMounted(() => {
   }
 }
 
-.runtime-detail-description {
-  margin: 16px 0 0 58px;
-  color: var(--platform-text-secondary);
-  font-size: 12px;
-  line-height: 1.65;
-}
-
 .runtime-detail-meta {
   flex-wrap: wrap;
   gap: 8px 14px;
@@ -1641,6 +1647,22 @@ onMounted(() => {
 
 .runtime-overview-section {
   background: rgba(16, 32, 45, 0.36);
+}
+
+.intro-section {
+  background: var(--platform-surface-1);
+}
+
+.game-introduction {
+  margin: 0;
+  color: var(--platform-text-regular);
+  font-size: 13px;
+  line-height: 1.85;
+  white-space: pre-line;
+
+  &.is-empty {
+    color: var(--platform-text-muted);
+  }
 }
 
 .runtime-overview-grid {
@@ -1938,7 +1960,6 @@ onMounted(() => {
     margin-left: 58px;
   }
 
-  .runtime-detail-description,
   .runtime-detail-meta {
     margin-left: 0;
   }

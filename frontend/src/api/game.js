@@ -72,7 +72,7 @@ export function getDeployConfig(gameId, deployType) {
  * @param {string} data.gameCode - 游戏唯一编码
  * @param {string} data.gameName - 游戏名称
  * @param {string} [data.gameIcon] - 游戏图标URL
- * @param {string} [data.gameDesc] - 游戏描述
+ * @param {string} [data.description] - 游戏介绍（展示在游戏目录详情与部署向导「游戏详情」）
  * @param {string} data.supportDeployType - 支持的部署方式(JSON数组)
  * @param {number} [data.defaultPort] - 默认端口
  * @param {string} [data.defaultDependences] - 环境依赖列表(JSON数组)
