@@ -1,7 +1,7 @@
 game:
   code: armar
   name: Arma Reforger
-  description: Arma Reforger 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: Arma Reforger 是 Bohemia Interactive 采用 Enfusion 引擎开发的冷战题材战术射击游戏，玩家在 Everon 等岛屿上参与多人阵营对抗，并可用 Game Master 模式即时编辑任务或使用玩家模组。
   version: "latest"
   icon: /icons/armar.jpg
 

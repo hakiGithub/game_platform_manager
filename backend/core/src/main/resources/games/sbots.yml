@@ -1,7 +1,7 @@
 game:
   code: sbots
   name: StickyBots
-  description: StickyBots 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: StickyBots 是 Potion Games 开发的平台射击游戏，玩家依靠惯性在场景中移动、黏附天花板并随时切换角色，以发射拳头和远程攻击进行快节奏对战，包含在线多人竞技与单人战役。
   version: "latest"
   icon: /icons/sbots.jpg
 

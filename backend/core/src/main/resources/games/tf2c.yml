@@ -1,7 +1,7 @@
 game:
   code: tf2c
   name: Team Fortress 2 Classified
-  description: Team Fortress 2 Classified 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: 《军团要塞2：秘典》（Team Fortress 2 Classified）是 EMINOMA 制作的《军团要塞2》社区模组，重现早期版本风格，加入平民兵种、VIP 护送等玩法与大量自制内容。
   version: "latest"
   icon: /icons/tf2c.jpg
 

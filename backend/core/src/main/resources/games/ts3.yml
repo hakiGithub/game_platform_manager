@@ -1,7 +1,7 @@
 game:
   code: ts3
   name: Teamspeak 3
-  description: Teamspeak 3 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: TeamSpeak 3 是一款语音通信服务器软件，供玩家和团队搭建语音频道，进行实时语音通话、文字聊天与权限管理，参与者需通过 TeamSpeak 客户端连接。
   version: "latest"
   icon: /icons/ts3.jpg
 

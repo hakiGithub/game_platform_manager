@@ -1,7 +1,7 @@
 game:
   code: pc
   name: Project Cars
-  description: Project Cars 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: 赛车计划（Project CARS）是 Slightly Mad Studios 开发的写实赛车模拟游戏，收录多种车型与赛道，强调车辆物理与驾驶手感，提供生涯模式、单人赛事及多人在线竞速。
   version: "latest"
   icon: /icons/pc.jpg
 

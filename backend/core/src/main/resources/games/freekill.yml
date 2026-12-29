@@ -1,7 +1,7 @@
 game:
   code: freekill
   name: 新月杀（FreeKill）
-  description: FreeKill（新月杀）开源桌游引擎服务端，由 plugin-freekill 插件提供管理台
+  description: 新月杀（FreeKill）是开源的在线桌游引擎与平台，支持《三国杀》等卡牌玩法及自定义规则，玩家可多人联机对局，也可自行创建和分享全新的桌游，平台还提供断线重连与录像回放功能。
   version: "latest"
   icon: ""
 

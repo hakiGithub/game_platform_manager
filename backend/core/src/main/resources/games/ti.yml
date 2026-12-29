@@ -1,7 +1,7 @@
 game:
   code: ti
   name: The Isle
-  description: The Isle 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: The Isle 是 Afterthought 开发的多人恐龙生存游戏，玩家扮演不同种类的恐龙，在岛屿上觅食、饮水、迁徙、成长并与其他玩家或 AI 恐龙竞争生存。
   version: "latest"
   icon: /icons/ti.jpg
 

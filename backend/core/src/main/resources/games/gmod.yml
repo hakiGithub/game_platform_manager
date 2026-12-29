@@ -1,7 +1,7 @@
 game:
   code: gmod
   name: Garrys Mod
-  description: Garrys Mod 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: Garry's Mod 是 Facepunch Studios 基于 Source 引擎打造的沙盒游戏，玩家可用物理道具自由搭建场景、摆弄角色与载具，并在众多社区模式中联机游玩。
   version: "latest"
   icon: /icons/gmod.jpg
 

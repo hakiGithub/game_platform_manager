@@ -1,7 +1,7 @@
 game:
   code: jc2
   name: Just Cause 2
-  description: Just Cause 2 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: 正当防卫2（Just Cause 2）是 Avalanche Studios 开发的开放世界动作游戏，玩家扮演特工里科在热带岛国帕瑙用抓钩、降落伞与载具制造混乱，可通过社区多人模组联机游玩。
   version: "latest"
   icon: /icons/jc2.jpg
 

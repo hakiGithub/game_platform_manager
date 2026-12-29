@@ -1,7 +1,7 @@
 game:
   code: ck
   name: Core Keeper
-  description: Core Keeper 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: 护核纪元（Core Keeper）是像素风沙盒冒险游戏，玩家在地下洞窟中挖掘矿石、采集资源、搭建基地并挑战首领，融合了挖矿、建造与生存等要素，支持最多 8 人联机合作。
   version: "latest"
   icon: /icons/ck.jpg
 

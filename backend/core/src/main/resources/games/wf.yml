@@ -1,7 +1,7 @@
 game:
   code: wf
   name: Warfork
-  description: Warfork 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: Warfork 是从 Warsow 分支而来的免费竞技场第一人称射击游戏，强调高速移动与精准枪法，玩家可利用冲刺、蹬墙跳等动作技巧，在决斗、团队死斗、夺旗等模式中对抗。
   version: "latest"
   icon: /icons/wf.jpg
 

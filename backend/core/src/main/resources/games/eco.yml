@@ -1,7 +1,7 @@
 game:
   code: eco
   name: Eco
-  description: Eco 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: Eco 是 Strange Loop Games 开发的多人合作文明建造与生态模拟游戏，玩家在可被破坏的生态系统中采集资源、发展经济与科技，并通过投票立法应对陨石危机。
   version: "latest"
   icon: /icons/eco.jpg
 

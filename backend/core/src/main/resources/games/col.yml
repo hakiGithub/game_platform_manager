@@ -1,7 +1,7 @@
 game:
   code: col
   name: Colony Survival
-  description: Colony Survival 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: Colony Survival 是第一人称体素风殖民地经营与策略游戏，玩家需要规划土地、指派殖民者采矿务农并修筑防御工事，抵御每晚来袭的怪物，支持多人联机共同建设。
   version: "latest"
   icon: /icons/col.jpg
 

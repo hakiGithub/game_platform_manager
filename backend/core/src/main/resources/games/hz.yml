@@ -1,7 +1,7 @@
 game:
   code: hz
   name: Humanitz
-  description: Humanitz 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: HumanitZ 是 Yodubzz Studios 开发的等距视角开放世界沙盒生存游戏，背景是丧尸爆发后的末日，玩家可搜刮、制作、建造并与丧尸和其他幸存者战斗，支持独自或与好友联机求生。
   version: "latest"
   icon: /icons/hz.png
 

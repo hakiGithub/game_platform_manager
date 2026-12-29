@@ -1,7 +1,7 @@
 game:
   code: zps
   name: Zombie Panic! Source
-  description: Zombie Panic! Source 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: Zombie Panic! Source 是基于 Source 引擎的免费丧尸对抗模组，幸存者一方要搜刮枪械与物资、加固防线并坚持求生，感染者一方则通过近身攻击转化对手，依靠不断壮大的尸群取胜。
   version: "latest"
   icon: /icons/zps.jpg
 

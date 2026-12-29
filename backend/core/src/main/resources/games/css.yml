@@ -1,7 +1,7 @@
 game:
   code: css
   name: "Counter-Strike: Source"
-  description: "Counter-Strike: Source 游戏服务端（基于 LinuxGSM Docker 部署）"
+  description: "反恐精英：起源（Counter-Strike: Source）是系列从 GoldSrc 转向 Source 引擎的作品，保留拆弹与人质救援等回合模式，并借助物理引擎与更精细的画面提升临场感。"
   version: "latest"
   icon: /icons/css.jpg
 

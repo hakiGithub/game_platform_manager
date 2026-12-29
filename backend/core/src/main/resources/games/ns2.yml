@@ -1,7 +1,7 @@
 game:
   code: ns2
   name: Natural Selection 2
-  description: Natural Selection 2 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: Natural Selection 2 是 Unknown Worlds 推出的独立多人续作，延续第一人称射击与即时战略结合的玩法，陆战队员与异形两方各有指挥官负责建造、研究与调度，其余玩家投入第一人称对抗。
   version: "latest"
   icon: /icons/ns2.jpg
 

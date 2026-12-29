@@ -1,7 +1,7 @@
 game:
   code: av
   name: Avorion
-  description: Avorion 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: Avorion 是 Boxelware 开发的太空沙盒游戏，玩家用可自由缩放的方块搭建飞船，在程序生成的星系中探索、采矿、贸易与交战，支持多人合作与玩家自建服务器。
   version: "latest"
   icon: /icons/av.jpg
 

@@ -1,7 +1,7 @@
 game:
   code: minecraft
   name: Minecraft Server
-  description: Minecraft Java 版服务端（Paper / Purpur / Fabric / NeoForge），由 plugin-minecraft 插件提供管理台
+  description: Minecraft Server 指 Minecraft Java 版的服务端生态，面向多人联机托管，涵盖原版、模组与扩展服务端，可用于搭建生存、创造、冒险等多人世界，供玩家通过游戏客户端连接游玩。
   # 最新正式版为 26.4.1（Mojang 自 26.1 起改用 CalVer 版本号）；默认取 1.21.11，
   # 因其插件/模组生态最完整。用户可在部署向导里改成其他版本。
   version: "1.21.11"

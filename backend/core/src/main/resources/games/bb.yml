@@ -1,7 +1,7 @@
 game:
   code: bb
   name: BrainBread
-  description: BrainBread 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: BrainBread 是 Iron Oak 为《半条命》制作的多人合作僵尸模组，玩家可组队抵御成群涌来的丧尸，使用二十余种武器，并带有动作角色扮演式的角色成长要素。
   version: "latest"
   icon: /icons/bb.jpg
 

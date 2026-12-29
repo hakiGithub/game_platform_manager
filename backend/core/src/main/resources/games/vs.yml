@@ -1,7 +1,7 @@
 game:
   code: vs
   name: Vampire Slayer
-  description: Vampire Slayer 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: Vampire Slayer 是基于《半条命》引擎的团队对抗模组，玩家分为吸血鬼与吸血鬼猎人两方，以回合制方式厮杀，猎人依靠枪械与木桩，吸血鬼则凭借速度与敏捷近身袭杀。
   version: "latest"
   icon: /icons/vs.png
 

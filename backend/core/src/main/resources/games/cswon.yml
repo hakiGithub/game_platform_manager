@@ -1,7 +1,7 @@
 game:
   code: cswon
   name: "Counter-Strike: WON2"
-  description: "Counter-Strike: WON2 游戏服务端（基于 LinuxGSM Docker 部署）"
+  description: "Counter-Strike: WON2 是基于 WON2 联机网络的旧版反恐精英，采用 1.5 版本内容，保留拆弹与解救人质等经典回合玩法，面向怀念早期对战体验的玩家。"
   version: "latest"
   icon: /icons/cswon.png
 

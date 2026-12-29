@@ -1,7 +1,7 @@
 game:
   code: jk2
   name: "Jedi Knight II: Jedi Outcast"
-  description: "Jedi Knight II: Jedi Outcast 游戏服务端（基于 LinuxGSM Docker 部署）"
+  description: "星球大战 绝地武士II：绝地放逐者（Star Wars Jedi Knight II: Jedi Outcast）是 Raven Software 开发的动作射击游戏，玩家扮演凯尔·卡塔恩，以光剑、原力与爆能枪作战，并支持多人对战。"
   version: "latest"
   icon: /icons/jk2.jpg
 

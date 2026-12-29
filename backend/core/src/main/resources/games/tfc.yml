@@ -1,7 +1,7 @@
 game:
   code: tfc
   name: Team Fortress Classic
-  description: Team Fortress Classic 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: 《军团要塞经典》（Team Fortress Classic）是 Valve 基于 GoldSrc 引擎打造的职业制多人射击游戏，玩家从十种兵种中选择，围绕夺旗、占领等模式展开红蓝对抗。
   version: "latest"
   icon: /icons/tfc.jpg
 

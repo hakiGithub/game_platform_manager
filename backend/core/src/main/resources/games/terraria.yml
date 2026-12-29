@@ -1,7 +1,7 @@
 game:
   code: terraria
   name: Terraria
-  description: Terraria 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: 《泰拉瑞亚》（Terraria）是 Re-Logic 开发的 2D 沙盒冒险游戏，玩家挖掘、建造、制作装备并挑战各类首领，探索随机生成的地下世界，支持多人联机。
   version: "latest"
   icon: /icons/terraria.jpg
 

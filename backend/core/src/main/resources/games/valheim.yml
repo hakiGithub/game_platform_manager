@@ -1,7 +1,7 @@
 game:
   code: valheim
   name: 英灵神殿
-  description: Valheim是一款维京题材的多人生存游戏
+  description: 英灵神殿（Valheim）是 Iron Gate 开发的维京题材生存建造游戏，玩家在程序生成的北欧世界中采集资源、建造基地、打造装备并挑战首领，支持单人游玩或与好友联机合作。
   version: "latest"
   icon: /icons/vh.jpg
 

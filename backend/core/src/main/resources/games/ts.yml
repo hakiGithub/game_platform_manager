@@ -1,7 +1,7 @@
 game:
   code: ts
   name: The Specialists
-  description: The Specialists 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: The Specialists 是《半条命》（Half-Life）的多人动作模组，以动作电影式枪战与慢动作、飞身闪避、飞檐走壁等特技为特色，玩家选择不同角色进行对战。
   version: "latest"
   icon: /icons/ts.jpg
 

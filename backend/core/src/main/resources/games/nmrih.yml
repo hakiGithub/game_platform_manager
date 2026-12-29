@@ -1,7 +1,7 @@
 game:
   code: nmrih
   name: No More Room in Hell
-  description: No More Room in Hell 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: 地狱已满（No More Room in Hell）是基于 Source 引擎的多人合作生存恐怖游戏，最多八名玩家在丧尸爆发的末日中搜集物资、加固据点并完成逃生目标，设有生存与目标两种模式。
   version: "latest"
   icon: /icons/nmrih.jpg
 

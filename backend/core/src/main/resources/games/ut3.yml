@@ -1,7 +1,7 @@
 game:
   code: ut3
   name: Unreal Tournament 3
-  description: Unreal Tournament 3 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: Unreal Tournament 3 是系列采用 Unreal Engine 3 打造的作品，以加入载具的 Warfare 模式为特色，同时保留死亡竞赛、夺旗等经典玩法，为玩家带来更丰富的多人联机对战体验。
   version: "latest"
   icon: /icons/ut3.jpg
 

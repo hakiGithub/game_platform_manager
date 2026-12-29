@@ -1,7 +1,7 @@
 game:
   code: rwr
   name: Running With Rifles
-  description: Running With Rifles 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: Running With Rifles 是 Modulaatio Games 开发的俯视角战术射击游戏，玩家扮演普通士兵在大规模战场上与 AI 部队及玩家并肩作战，在动态推进的前线中争夺据点，支持单人模式与多人联机。
   version: "latest"
   icon: /icons/rwr.png
 

@@ -1,7 +1,7 @@
 game:
   code: ios
   name: IOSoccer
-  description: IOSoccer 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: IOSoccer 是一款免费的 Source 引擎第三人称多人在线足球游戏，前身为半条命模组 International Online Soccer，玩家用鼠标键盘操控球员完成带球、传球、射门与花式动作。
   version: "latest"
   icon: /icons/ios.jpg
 

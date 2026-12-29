@@ -1,7 +1,7 @@
 game:
   code: em
   name: Empires Mod
-  description: Empires Mod 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: Empires Mod 是运行在 Source 引擎上的免费游戏，融合第一人称射击与即时战略玩法，由指挥官俯瞰战场规划建设与研究，步兵则在前线驾驶载具争夺据点。
   version: "latest"
   icon: /icons/em.jpg
 

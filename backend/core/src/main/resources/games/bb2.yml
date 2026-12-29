@@ -1,7 +1,7 @@
 game:
   code: bb2
   name: BrainBread 2
-  description: BrainBread 2 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: BrainBread 2 是 Reperio Studios 推出的免费 Source 引擎续作，融合僵尸射击与角色扮演、街机元素，提供合作波次、人类对抗僵尸、死斗、剧情与目标模式等多种玩法。
   version: "latest"
   icon: /icons/bb2.jpg
 

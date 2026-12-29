@@ -1,7 +1,7 @@
 game:
   code: bd
   name: Base Defense
-  description: Base Defense 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: Base Defense 是《半条命》的免费单人与合作模组，结合尸潮式生存与角色扮演要素，玩家可从三个职业中选择其一，对抗怪物、升级属性并收集带魔法能力的装备。
   version: "latest"
   icon: /icons/bd.jpg
 

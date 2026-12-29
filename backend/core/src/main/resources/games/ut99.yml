@@ -1,7 +1,7 @@
 game:
   code: ut99
   name: Unreal Tournament 99
-  description: Unreal Tournament 99 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: Unreal Tournament 99 是 1999 年问世的经典竞技场第一人称射击游戏，基于初代 Unreal 引擎，以死亡竞赛、夺旗、统治等模式和标志性武器著称，是系列多人对战的起点。
   version: "latest"
   icon: /icons/ut99.jpg
 

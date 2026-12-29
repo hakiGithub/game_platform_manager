@@ -1,7 +1,7 @@
 game:
   code: tf
   name: The Front
-  description: The Front 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: The Front 是 Samar Studio 开发的开放世界生存建造射击游戏，玩家在末日世界中采集资源、建造据点、制作武器并对抗丧尸与敌对势力，支持多人联机。
   version: "latest"
   icon: /icons/tf.png
 

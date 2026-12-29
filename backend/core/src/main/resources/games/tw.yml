@@ -1,7 +1,7 @@
 game:
   code: tw
   name: Teeworlds
-  description: Teeworlds 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: Teeworlds 是开源免费的 2D 横版多人射击游戏，玩家操控圆润的卡通小人，借助钩爪摆荡、跳跃和多种武器展开快节奏对战，提供死亡竞赛、团队夺旗与竞速等玩法。
   version: "latest"
   icon: /icons/tw.jpg
 

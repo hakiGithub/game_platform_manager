@@ -1,7 +1,7 @@
 game:
   code: vints
   name: Vintage Story
-  description: Vintage Story 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: Vintage Story 是 Anego Studios 打造的硬核荒野生存沙盒游戏，融合手工制作、金属冶炼、农耕与建筑，并加入季节更替与时间异变等威胁，玩家可独自探索或联机求生。
   version: "latest"
   icon: /icons/vints.png
 

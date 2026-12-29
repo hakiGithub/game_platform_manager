@@ -1,7 +1,7 @@
 game:
   code: hyt
   name: Hytale
-  description: Hytale 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: Hytale 是 Hypixel Studios 开发的沙盒角色扮演游戏，融合程序生成世界的探索、战斗与方块建造，并提供创作工具与社区服务器，目前已进入抢先体验阶段。
   version: "latest"
   icon: /icons/hyt.png
 

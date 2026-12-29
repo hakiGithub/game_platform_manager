@@ -1,7 +1,7 @@
 game:
   code: ricochet
   name: Ricochet
-  description: Ricochet 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: Ricochet 是 Valve 基于《半条命》推出的快节奏科幻多人动作模组，玩家在悬浮于深渊上方的竞技场平台间跳跃，投掷可反弹的圆盘将对手击落，支持单挑与团队对战。
   version: "latest"
   icon: /icons/ricochet.jpg
 

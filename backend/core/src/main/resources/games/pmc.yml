@@ -1,7 +1,7 @@
 game:
   code: pmc
   name: PaperMC
-  description: PaperMC 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: PaperMC 是 Paper 服务端软件的项目名，Paper 是基于 Spigot 打造的高性能 Minecraft Java 版服务端，旨在提升多人世界的运行性能与稳定性，并兼容 Spigot 生态的扩展内容。
   version: "latest"
   icon: /icons/pmc.png
 

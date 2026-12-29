@@ -1,7 +1,7 @@
 game:
   code: stn
   name: Survive the Nights
-  description: Survive the Nights 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: Survive the Nights 是一款硬核开放世界丧尸生存游戏，玩家白天搜刮物资、制作工具并加固据点，夜晚则要抵御成群感染者，支持单人游玩或与好友合作联机。
   version: "latest"
   icon: /icons/stn.jpg
 

@@ -1,7 +1,7 @@
 game:
   code: palworld
   name: 幻兽帕鲁
-  description: 幻兽帕鲁(Palworld)是一款支持多人联机的开放世界生存游戏
+  description: 幻兽帕鲁（Palworld）是 Pocketpair 开发的开放世界生存建造游戏，玩家在广阔岛屿上捕获并培养名为帕鲁的生物，让它们协助战斗、劳作与生产，支持单人游玩及多人联机合作或对战。
   version: "0.1.5.0"
   icon: /icons/pw.jpg
 

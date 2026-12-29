@@ -1,7 +1,7 @@
 game:
   code: cscz
   name: "Counter-Strike: Condition Zero"
-  description: "Counter-Strike: Condition Zero 游戏服务端（基于 LinuxGSM Docker 部署）"
+  description: "反恐精英：零点行动（Counter-Strike: Condition Zero）在经典拆弹玩法基础上强化了单人内容，提供带电脑队友与敌人的任务模式，并附带 Deleted Scenes 单人战役，同时保留多人对战。"
   version: "latest"
   icon: /icons/cscz.jpg
 

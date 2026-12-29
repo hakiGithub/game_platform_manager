@@ -1,7 +1,7 @@
 game:
   code: q2
   name: Quake 2
-  description: Quake 2 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: 《雷神之锤2》（Quake 2）是 id Software 开发的科幻第一人称射击游戏，玩家扮演陆战队员对抗外星种族 Strogg，体验战役关卡与节奏快速的多人死亡竞赛。
   version: "latest"
   icon: /icons/q2.jpg
 

@@ -1,7 +1,7 @@
 game:
   code: ns
   name: Natural Selection
-  description: Natural Selection 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: Natural Selection 是早期作为 Half-Life 模组问世的多人团队射击游戏，融合第一人称战斗与即时战略，由指挥官负责资源调度与设施建造，其余玩家则以陆战队员或异形身份作战。
   version: "latest"
   icon: /icons/ns.jpg
 

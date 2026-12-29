@@ -1,7 +1,7 @@
 game:
   code: dodr
   name: Day of Dragons
-  description: Day of Dragons 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: Day of Dragons 是一款以龙为主角的多人开放世界生存游戏，玩家从幼龙开始选择不同龙种，在拥有多种地貌的荒野中觅食、饮水、成长，并与其他龙互动、筑巢或争斗。
   version: "latest"
   icon: /icons/dodr.jpg
 

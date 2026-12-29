@@ -1,7 +1,7 @@
 game:
   code: hldms
   name: "Half-Life Deathmatch: Source"
-  description: "Half-Life Deathmatch: Source 游戏服务端（基于 LinuxGSM Docker 部署）"
+  description: "Half-Life Deathmatch: Source 是用 Source 引擎重制的初代半条命多人死斗模式，保留经典武器与地图，玩家在物理引擎驱动的场景中各自为战、比拼击杀数。"
   version: "latest"
   icon: /icons/hldms.jpg
 

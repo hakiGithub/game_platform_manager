@@ -1,7 +1,7 @@
 game:
   code: mc
   name: Minecraft
-  description: Minecraft 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: 我的世界（Minecraft）是 Mojang 开发的沙盒建造游戏，玩家在由方块构成的开放世界中采集资源、合成工具、建造建筑并探索冒险，可通过多人服务器与好友合作生存或参与各类小游戏。
   version: "latest"
   icon: /icons/mc.png
 

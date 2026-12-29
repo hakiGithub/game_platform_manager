@@ -1,7 +1,7 @@
 game:
   code: dayz
   name: DayZ
-  description: DayZ 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: DayZ 是一款以丧尸爆发后的后苏联地区为背景的开放世界多人生存游戏，玩家需要在废土中搜集食物、武器与物资，与感染者和其他玩家周旋，角色一旦死亡便会永久失去一切。
   version: "latest"
   icon: /icons/dayz.jpg
 

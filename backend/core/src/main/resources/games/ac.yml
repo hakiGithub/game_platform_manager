@@ -1,7 +1,7 @@
 game:
   code: ac
   name: Assetto Corsa
-  description: Assetto Corsa 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: 《神力科莎》（Assetto Corsa）是 Kunos Simulazioni 开发的写实赛车模拟游戏，以精细的车辆物理与轮胎模型为核心，支持单人练习、赛事和多人联机竞速。
   version: "latest"
   icon: /icons/ac.jpg
 

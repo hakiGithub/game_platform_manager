@@ -1,7 +1,7 @@
 game:
   code: scpsl
   name: "SCP: Secret Laboratory"
-  description: "SCP: Secret Laboratory 游戏服务端（基于 LinuxGSM Docker 部署）"
+  description: "SCP: Secret Laboratory 是 Northwood Studios 开发的免费多人恐怖游戏，以 SCP 基金会世界观为背景，玩家分别扮演 D 级人员、科研人员、特遣队员或逃逸的 SCP 异常体，在收容失效的设施中合作或对抗，设法逃生。"
   version: "latest"
   icon: /icons/scpsl.jpg
 

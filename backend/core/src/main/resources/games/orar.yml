@@ -1,7 +1,7 @@
 game:
   code: orar
   name: "OpenRA: Red Alert"
-  description: "OpenRA: Red Alert 游戏服务端（基于 LinuxGSM Docker 部署）"
+  description: OpenRA 的红色警戒（Red Alert）是借助开源引擎重制并现代化的经典即时战略游戏，玩家指挥盟军或苏联建造基地、采集矿石、生产部队，支持单人战役与在线多人对战。
   version: "latest"
   icon: /icons/orar.png
 

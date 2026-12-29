@@ -1,7 +1,7 @@
 game:
   code: sven
   name: Sven Co-op
-  description: Sven Co-op 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: Sven Co-op 是源自《半条命》（Half-Life）的免费多人合作游戏，玩家组成小队对抗电脑控制的敌人、合作解谜，可游玩大量社区制作的自定义地图与战役任务。
   version: "latest"
   icon: /icons/sven.jpg
 

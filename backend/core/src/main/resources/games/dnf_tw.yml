@@ -1,7 +1,7 @@
 game:
   code: dnf_tw
   name: DNF台服
-  description: 地下城与勇士台服社区服务端（llnut/dnf 镜像，Docker Compose 部署，自带 MySQL 与网关）
+  description: 《地下城与勇士》台服（Dungeon & Fighter）是 Neople 研发的 2D 横版格斗动作角色扮演游戏，以街机式连招、副本刷图与装备成长为核心，支持四人组队和 PVP 对战。
   version: "latest"
   icon: /icons/dnf_tw.jpg
 

@@ -1,7 +1,7 @@
 game:
   code: mta
   name: Multi Theft Auto
-  description: Multi Theft Auto 游戏服务端（基于 LinuxGSM Docker 部署）
+  description: Multi Theft Auto 是让侠盗猎车手：圣安地列斯支持在线联机的多人游戏模组，玩家可加入社区服务器，体验竞速、死斗、角色扮演等自定义玩法，也能自行创建游戏模式。
   version: "latest"
   icon: /icons/mta.jpg
 

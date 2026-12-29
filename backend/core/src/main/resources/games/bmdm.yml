@@ -1,7 +1,7 @@
 game:
   code: bmdm
   name: "Black Mesa: Deathmatch"
-  description: "Black Mesa: Deathmatch 游戏服务端（基于 LinuxGSM Docker 部署）"
+  description: "Black Mesa: Deathmatch 是《Black Mesa》附带的多人死斗模式，后者是 Crowbar Collective 用 Source 引擎对《半条命》的重制，玩家可在重制后的经典地图上进行个人死斗与团队死斗。"
   version: "latest"
   icon: /icons/bmdm.jpg
 

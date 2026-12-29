@@ -1,7 +1,7 @@
 game:
   code: rsdw
   name: "RuneScape: Dragonwilds"
-  description: "RuneScape: Dragonwilds 游戏服务端（基于 LinuxGSM Docker 部署）"
+  description: "RuneScape: Dragonwilds 是 Jagex 开发的生存角色扮演游戏，以 RuneScape 系列奇幻世界为背景，玩家在充满魔法的荒野中采集资源、建造据点、修炼技能并对抗巨龙威胁，支持单人与在线合作。"
   version: "latest"
   icon: /icons/rsdw.png
 
