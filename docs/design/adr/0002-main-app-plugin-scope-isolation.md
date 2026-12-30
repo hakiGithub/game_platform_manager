@@ -29,7 +29,7 @@ plugin:
     # ... 共 18 行 L4D2 专属配置
 ```
 
-该配置块供 [`L4D2Config`](../../../backend/plugin-l4d2/plugin-l4d2-core/src/main/java/com/gameplatform/plugin/l4d2/config/L4D2Config.java) `@ConfigurationProperties(prefix = "plugin.l4d2")` 读取。注释自承"与 standalone 模式保持一致"——即主应用代插件托管了本应由插件自带的默认值。
+该配置块供 `L4D2Config`（已随插件迁至独立仓库 `../plugin-l4d2`）`@ConfigurationProperties(prefix = "plugin.l4d2")` 读取。注释自承"与 standalone 模式保持一致"——即主应用代插件托管了本应由插件自带的默认值。
 
 **冗余验证**：`L4D2Config.java` 所有字段已有 Java 默认值（`= 5000`、`= "addons"` 等），且与主应用 yml 中的值完全一致。主应用 yml 中的配置项纯属冗余。
 
@@ -92,7 +92,7 @@ plugin:
 `plugin-l4d2-standalone` 等独立运行模式的 `application.yml` **不受本规约约束**。
 
 - **原因**：standalone 模式下插件即主应用，自带全部配置是合理的
-- **示例**：[standalone/application.yml](../../../backend/plugin-l4d2/plugin-l4d2-standalone/src/main/resources/application.yml) 中的 `plugin.l4d2` 块是合法的
+- **示例**：`standalone/application.yml`（历史文件，已随 standalone 模式废弃删除）中的 `plugin.l4d2` 块是合法的
 
 ## 后果（Consequences）
 

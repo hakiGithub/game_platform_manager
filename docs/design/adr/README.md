@@ -22,7 +22,7 @@
 | [0011](0011-scheduled-task-management.md) | 定时任务管理（Schedule）独立模型 | Accepted | 2026-08-22 |
 | [0012](0012-app-containerization-and-db-reserve.md) | 应用容器化部署与多数据库预留 | Accepted | 2026-08-22 |
 | [0013](0013-ci-image-build-workflow.md) | CI 镜像构建工作流（GitHub Actions + GitLab CI） | Accepted | 2026-08-22 |
-| [0014](0014-plugin-dev-docs-copies-roles.md) | 插件开发文档三副本职责分工 | Accepted | 2026-08-29 |
+| [0014](0014-plugin-dev-docs-copies-roles.md) | 插件开发文档三副本职责分工 | Superseded（2026-12-30，skill 副本已移除） | 2026-08-29 |
 | [0015](0015-multi-database-dialect-support.md) | 多数据库方言支持（SQLite / MySQL / PostgreSQL） | Accepted | 2026-08-29 |
 | [0016](0016-rcon-host-capability.md) | RCON 能力上提为主应用宿主服务 | Accepted | 2026-08-29 |
 | [0017](0017-instance-info-provider.md) | 实例信息 Provider 扩展点（玩家数插件化查询） | Accepted | 2026-08-29 |

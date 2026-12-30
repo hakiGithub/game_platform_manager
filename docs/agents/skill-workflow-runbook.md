@@ -67,11 +67,11 @@
 
 选择标准是上下文和协调成本，而不是票数本身。若票之间需要实时共享设计判断，先补依赖或缩小并行面；若每票都能独立验证，且你希望同时利用多个 worker，使用 `/implement-spec`。
 
-## 更新与漂移检查
+## 更新与路径检查
 
-上游 skill 的权威内容不在本指南里。更新入口是仓库根目录的 `skills-lock.json` 与固定 commit 的上游 `mattpocock/skills`；项目级 `.agents/skills/` 是共享副本，`.claude/skills/` 跟随同步，自定义平台 skill 保持独立。
+上游 skill 的权威内容不在本指南里，也不在仓库内：仓库已不再保留 `.agents/skills/`、`.claude/skills/`、`.trae/skills/` 副本与 `skills-lock.json`（2026-12-30 移除），skill 由各 agent 的用户级安装提供，使用时以安装后的 `SKILL.md` 为准。插件开发文档的唯一权威源是 `docs/plugin-development/`。
 
-更新或怀疑漂移时，先读取 `skills-lock.json` 的目标 commit 与路径，再从该 commit 核对 `SKILL.md` 和附属文件；最后用以下只读检查确认仓库入口与文档路径仍可解析。不要用浮动 `main` 覆盖本地副本，也不要在本指南复制上游 skill 全文。
+怀疑文档漂移时，先读安装后的 `SKILL.md` 核对，再跑以下只读检查确认仓库入口与文档路径仍可解析。不要在仓库内复制上游 skill 全文。
 
 ```powershell
 $feature = '<feature-slug>'
@@ -84,7 +84,6 @@ Resolve-Path -LiteralPath 'docs/agents/parallel-development-workflow.md'
 Resolve-Path -LiteralPath 'docs/design/adr/README.md'
 if (Test-Path -LiteralPath 'GLOSSARY.md') { Resolve-Path -LiteralPath 'GLOSSARY.md' }
 git rev-parse --show-toplevel
-Get-Content -Raw -LiteralPath 'skills-lock.json' | ConvertFrom-Json | Select-Object -ExpandProperty skills | Get-Member -MemberType NoteProperty | Select-Object -ExpandProperty Name
 ```
 
 如果当前 worktree 还没有 ticket 文件，先从包含 `.scratch/<feature-slug>/` 的 worktree 读取 ticket 内容，再到目标 worker worktree 执行修改；路径检查必须针对实际存在的工作树，不能把主工作区的未提交业务文件带入当前 worktree。

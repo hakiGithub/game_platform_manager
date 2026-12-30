@@ -10,14 +10,14 @@
 
 ## 背景（Context）
 
-`PluginFrameworkServiceImpl#buildDefaultMenus` ([源码](../../backend/core/src/main/java/com/gameplatform/plugin/service/impl/PluginFrameworkServiceImpl.java#L369-L425)) 在主应用 core 模块内硬编码 L4D2 插件的菜单清单：
+`PluginFrameworkServiceImpl#buildDefaultMenus` ([源码](../../../backend/core/src/main/java/com/gameplatform/plugin/service/impl/PluginFrameworkServiceImpl.java#L369-L425)) 在主应用 core 模块内硬编码 L4D2 插件的菜单清单：
 
 - 直接写出 `/rcon`、`/maps`、`/map-center`、`/player-stats`、`/server-info`、`/server-config`、`/restart`、`/backup`、`/logs` 等 L4D2 专属路由
 - 读取 `manifest.features.rcon / mapManagement / playerManagement` 三个插件私有 feature flag 来 gate 菜单 —— 主应用反向耦合了 L4D2 的能力语义
-- 与 [L4D2Extension#getManifest](../../backend/plugin-l4d2/plugin-l4d2-core/src/main/java/com/gameplatform/plugin/l4d2/L4D2Extension.java#L75-L97) 中的 `frontend.menus` 重复声明：插件给了 17 项，主应用只放出 10 项，且互相不一致（插件有 `游玩时长 / 管理员 / 版本信息 / 插件管理 / 预设场景 / 下载管理`，主应用全丢）
+- 与 `L4D2Extension#getManifest`（已随插件迁至独立仓库 `../plugin-l4d2`）中的 `frontend.menus` 重复声明：插件给了 17 项，主应用只放出 10 项，且互相不一致（插件有 `游玩时长 / 管理员 / 版本信息 / 插件管理 / 预设场景 / 下载管理`，主应用全丢）
 - 插件注释自承："requireInstance 字段由 `PluginFrameworkServiceImpl.buildDefaultMenus()` 设置，此处仅作为元数据透传" —— 即插件自己的清单被主应用覆盖
 
-这违反了 [AGENTS.md 约定](../../AGENTS.md)：插件模块禁止直接依赖 gpm-core，主应用也不应反向耦合具体插件业务。
+这违反了 [AGENTS.md 约定](../../../AGENTS.md)：插件模块禁止直接依赖 gpm-core，主应用也不应反向耦合具体插件业务。
 
 ## 决策（Decision）
 
@@ -39,7 +39,7 @@
 
 7. **`capabilities` 字段填充**：`manifest.frontend.capabilities` 从 `features.keys()` 改为从 `getMenus()` 返回的菜单 path 集合推导：`capabilities = menus.stream().map(PluginMenuDeclaration::getPath).toList()`。
 
-8. **Standalone 同步修复**：`plugin-l4d2-standalone` 模式同样从 `L4D2Extension.getMenus()` 读取菜单，保证 Wujie / Standalone / Vite 三种模式菜单一致。（注：standalone 模式后续已由 [ADR-0003](../design/adr/0003-deprecate-plugin-l4d2-standalone.md) 废弃并物理删除，当前仅 Wujie + Vite 两种模式。）
+8. **Standalone 同步修复**：`plugin-l4d2-standalone` 模式同样从 `L4D2Extension.getMenus()` 读取菜单，保证 Wujie / Standalone / Vite 三种模式菜单一致。（注：standalone 模式后续已由 [ADR-0003](0003-deprecate-plugin-l4d2-standalone.md) 废弃并物理删除，当前仅 Wujie + Vite 两种模式。）
 
 9. **`loadManifestFromFile` 机制**：删除从 JAR 内读取静态 `manifest.json` 文件的双路径机制。manifest 仅从扩展点 `getManifest()` + `getMenus()` 构建，路径单一，调试简单。
 
@@ -117,7 +117,7 @@
 
 ## 引用
 
-- [PluginFrameworkServiceImpl#buildDefaultMenus](../../backend/core/src/main/java/com/gameplatform/plugin/service/impl/PluginFrameworkServiceImpl.java#L369-L425)（被删除）
-- [L4D2Extension#getManifest](../../backend/plugin-l4d2/plugin-l4d2-core/src/main/java/com/gameplatform/plugin/l4d2/L4D2Extension.java#L43-L100)（features 与 frontend.menus 字段被删除，菜单迁移到 getMenus()）
-- [GameEnhancementExtension](../../backend/plugin/src/main/java/com/gameplatform/plugin/extension/GameEnhancementExtension.java)（新增 getMenus() default 方法）
-- [AGENTS.md 关键工程约定](../../AGENTS.md)：plugin-l4d2 模块禁止直接依赖 gpm-core
+- [PluginFrameworkServiceImpl#buildDefaultMenus](../../../backend/core/src/main/java/com/gameplatform/plugin/service/impl/PluginFrameworkServiceImpl.java#L369-L425)（被删除）
+- `L4D2Extension#getManifest`（已随插件迁至独立仓库 `../plugin-l4d2`）：features 与 frontend.menus 字段被删除，菜单迁移到 getMenus()
+- [GameEnhancementExtension](../../../backend/plugin/src/main/java/com/gameplatform/plugin/extension/GameEnhancementExtension.java)（新增 getMenus() default 方法）
+- [AGENTS.md 关键工程约定](../../../AGENTS.md)：plugin-l4d2 模块禁止直接依赖 gpm-core

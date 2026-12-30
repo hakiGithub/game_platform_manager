@@ -1123,7 +1123,7 @@ npm run lint
 - [UI/UE设计规范](../docs/design/ui-design-spec.md)
 - [ADR 决策记录](../docs/design/adr/README.md)
   - [ADR-0003 废弃 plugin-l4d2-standalone](../docs/design/adr/0003-deprecate-plugin-l4d2-standalone.md)
-- [UI 测试文档](../docs/testing/ui-testing/README.md)
+- [E2E 自动化用例集](e2e/README.md)
 
 ---
 

@@ -19,6 +19,20 @@ Game Platform Manager（GPM）采用前后端分离与插件化架构：平台�
 - **任务与调度**：异步任务中心（重试 / 互斥 / 进度追踪）与定时计划调度，支持插件任务处理器
 - **安全与审计**：JWT + Spring Security 认证、BCrypt 密码哈希、敏感信息 AES 加密存储、操作审计日志与导出
 
+## 界面截图
+
+当前 Night Ops 深色主题界面（截图采集于 2026-09 / 2026-12，真实运行环境）：
+
+| 运行总览 | 实例服务 |
+|---|---|
+| ![运行总览](docs/screenshots/overview.png) | ![实例服务](docs/screenshots/instances.png) |
+
+L4D2 插件仪表盘（Wujie 微前端子应用）：
+
+![L4D2 插件仪表盘](docs/screenshots/plugin-l4d2-dashboard.png)
+
+> 更多截图索引见 [docs/screenshots/README.md](docs/screenshots/README.md)。
+
 ## 技术栈
 
 | 层 | 技术选型 |
@@ -150,7 +164,7 @@ npm run lint
 npm run e2e:smoke
 ```
 
-测试策略与发布验收清单见 [docs/testing/](docs/testing/)。
+测试策略与 E2E 用例见 [frontend/e2e/README.md](frontend/e2e/README.md)。
 
 ## 文档导航
 

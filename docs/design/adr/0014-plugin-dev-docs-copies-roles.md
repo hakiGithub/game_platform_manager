@@ -1,6 +1,6 @@
 # ADR-0014: 插件开发文档三副本职责分工
 
-- 状态：Accepted
+- 状态：Superseded（2026-12-30：工作区/用户级 AI skill 副本已移除，`docs/plugin-development/` 成为唯一文档源；原"三副本分工"不再适用）
 - 日期：2026-08-29
 - 关联：[插件开发文档（面向人）](../../plugin-development/README.md)、[Glossary](glossary.md)
 

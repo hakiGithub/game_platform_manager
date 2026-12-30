@@ -9,11 +9,6 @@
 .DS_Store
 Thumbs.db
 
-# AI/Agent working directories
-.claude/
-.workbuddy/
-.agents/
-
 # Logs
 logs/
 *.log
@@ -53,19 +48,6 @@ __pycache__/
 *.jar
 .temp/
 temp_*/
-regression_screenshots/
-ui_*_screenshots/
-instance_detail_config_tab.png
-temp_jar_check/
-
-# UI audit / test reports (work products, not source docs)
-ui_audit_report.md
-ui_regression_report.md
-ui_interactive_audit_report.md
-ui_audit.py
-ui_regression.py
-ui_interactive_audit.py
-console_logs.json
 
 # Temporary scripts at repository root
 tmp_*.py
@@ -81,13 +63,6 @@ tests/e2e/*.class
 tests/e2e/screenshots/
 test-results/
 qa/
-
-# Agent workspace directories
-.style-audit/
-.trae/documents/
-
-# SKILL 打包产物（zip 是 skills 的分发压缩包，不纳入版本管理）
-gameplatform-plugin-dev.zip
 
 # BackupService 测试产物（文件名含本地临时路径）
 backend/core/C*backup*.sql

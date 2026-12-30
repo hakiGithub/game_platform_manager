@@ -157,4 +157,4 @@
 - [ADR-0001 插件菜单归属](design/adr/0001-plugin-menu-ownership.md)
 - [ADR-0002 主应用与插件范围隔离](design/adr/0002-main-app-plugin-scope-isolation.md)
 - [ADR-0016 RCON 宿主能力](design/adr/0016-rcon-host-capability.md)
-- 插件开发指南：`.trae/skills/gameplatform-plugin-dev/SKILL.md`（用户级副本 `~/.agents/skills/gameplatform-plugin-dev/`）
+- 插件开发指南：[docs/plugin-development/README.md](plugin-development/README.md)

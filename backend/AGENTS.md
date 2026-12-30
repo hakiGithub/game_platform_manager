@@ -1186,8 +1186,8 @@ mvn versions:display-dependency-updates
   - [ADR-0001 插件菜单归属](../docs/design/adr/0001-plugin-menu-ownership.md)
   - [ADR-0002 主应用与插件范围隔离规约](../docs/design/adr/0002-main-app-plugin-scope-isolation.md)
   - [ADR-0003 废弃 plugin-l4d2-standalone](../docs/design/adr/0003-deprecate-plugin-l4d2-standalone.md)
-- [插件开发指南](../.trae/skills/gameplatform-plugin-dev/SKILL.md)
-- [UI 测试文档](../docs/testing/ui-testing/README.md)
+- [插件开发指南](../docs/plugin-development/README.md)
+- [E2E 自动化用例集](../frontend/e2e/README.md)
 
 ---
 

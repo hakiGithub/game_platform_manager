@@ -86,11 +86,11 @@ game_platform_manger/
 │   ├── architecture/                 # 架构文档
 │   ├── api/                          # API 接口文档
 │   ├── design/                       # 设计文档（adr/ 架构决策记录 + ui-design-spec UI规范）
-│   ├── testing/                      # 测试文档（ui-testing/ + 用例）
+│   ├── plugin-development/           # 插件开发指南（唯一权威源）
+│   ├── screenshots/                  # 当前 UI 截图（README 展示）
+│   ├── agents/                       # Agent 协作与流程规范
 │   ├── plugins.md                    # 插件登记表（权威的"游戏 ↔ 插件"映射）
-│   └── archive/                      # 归档文档（历史实施计划）
-├── .trae/skills/                     # SKILL 文档（插件开发等）
-│   └── gameplatform-plugin-dev/      # 插件开发 SKILL（references/ 分主题文档）
+│   └── README.md                     # 文档导航
 ├── scripts/                          # 全栈一键脚本
 ├── AGENTS.md                         # 项目总览 (本文件)
 └── README.md                         # 项目入口
@@ -352,9 +352,8 @@ bash scripts/deploy-plugin.sh --skip-build
 
 | 文档 | 描述 |
 |------|------|
-| [UI 测试文档总览](docs/testing/ui-testing/README.md) | UI 测试策略、工具链、用例模板 |
-| [E2E 验证清单](docs/testing/ui-testing/07-e2e-checklist.md) | 发布前验收清单 |
-| [部署任务状态机测试用例](docs/testing/deploy-task-status-machine-ui-test-cases.md) | 部署任务相关用例 |
+| [E2E 自动化用例集](frontend/e2e/README.md) | Playwright E2E 用例、运行方式、分组与验收 |
+| [前端开发指南](frontend/AGENTS.md) | 前端测试约定与验证命令 |
 
 ---
 
@@ -378,7 +377,7 @@ bash scripts/deploy-plugin.sh --skip-build
   - [ADR-0021 主机环境工具安装](docs/design/adr/0021-host-environment-tool-install.md)
   - [ADR-0031 实例归档导入](docs/design/adr/0031-instance-archive-import.md)
   - [ADR-0032 platform-tools Alpine 镜像与 7zz 解压实现](docs/design/adr/0032-platform-tools-alpine-7zz.md)
-- [插件开发指南](.trae/skills/gameplatform-plugin-dev/SKILL.md)
+- [插件开发指南](docs/plugin-development/README.md)
 
 ---
 
@@ -404,4 +403,4 @@ Issue 以本地 Markdown 文件形式存放在 `.scratch/<feature-slug>/`（一�
 
 ---
 
-*最后更新: 2026-09-10*
+*最后更新: 2026-12-30*

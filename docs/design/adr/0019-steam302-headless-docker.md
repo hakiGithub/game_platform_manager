@@ -5,7 +5,7 @@
 | 状态 | Accepted |
 | 日期 | 2026-09-06 |
 | 决策者 | User (grill-with-docs session) |
-| 关联 | [ADR-0002](0002-main-app-plugin-scope-isolation.md)（范围隔离规约）、[ADR-0006](0006-deploy-task-state-machine.md)（任务中心互斥，若存在） |
+| 关联 | [ADR-0002](0002-main-app-plugin-scope-isolation.md)（范围隔离规约） |
 | Supersedes | 无 |
 
 ## 背景（Context）

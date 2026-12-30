@@ -5,7 +5,7 @@
 | 状态 | Accepted |
 | 日期 | 2026-11-09 |
 | 决策者 | User（架构评审 2026-11-07 票 03 实施） |
-| 关联 | [ADR-0008](0008-plugin-deploy-config-contract.md)（插件面向配置保持 Map）、[ADR-0009](0009-database-config-assembly.md)（数据库装配）、[ADR-0033](0033-container-identity.md) |
+| 关联 | [ADR-0008](0008-plugin-deploy-config-extension.md)（插件面向配置保持 Map）、[ADR-0009](0009-platform-capability-requirements.md)（数据库装配）、[ADR-0033](0033-container-identity.md) |
 | Supersedes | 无 |
 
 ## 背景（Context）
