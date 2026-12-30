@@ -51,7 +51,7 @@ GamePlatform 是一个面向游戏服务器运维的轻量级管理后台。平�
 7. **范围隔离（[ADR-0002](../design/adr/0002-main-app-plugin-scope-isolation.md)）**：主应用 `core/` 与插件严格隔离——主应用配置文件不得包含 `plugin.{gameCode}` 前缀；主应用迁移目录不得包含 `{gameCode}_*` 前缀插件专属表；主应用代码不得 import 插件业务包。例外：游戏元数据 `core/resources/games/{gameCode}.yml` 由主应用维护。
 8. **废弃 standalone 模式（[ADR-0003](../design/adr/0003-deprecate-plugin-l4d2-standalone.md)）**：`plugin-l4d2-standalone` 已物理删除，新增插件**不应**实现 standalone 独立运行模式。前端只支持 wujie + dev 两种模式。
 9. **部署策略**：只改插件代码用 `bash scripts/deploy-plugin.sh` 热部署（构建插件 → PF4J API 卸载释放 jar 文件锁 → 覆盖 `plugins/` 下的 jar → `POST /api/pf4j/plugins/load?jarName=...` 加载启动，**后端不重启**）；改主应用代码（core/api/plugin 模块）才用 `start-all.sh` 重启。部署**独立仓库**构建的 jar：`PLUGIN_ID={id} JAR_NAME={jar} bash scripts/deploy-plugin.sh --skip-build --jar /path/to.jar`。
-10. **插件前端 token 隔离（[ADR-0007](../design/adr/0007-plugin-frontend-nightops-token-isolation.md)）**：Wujie shadow DOM 不继承宿主 CSS 变量，插件前端须**复制**主应用 `frontend/src/styles/variables.scss` 的 `--platform-*` token 副本自管（暗色单主题，无明暗切换）。
+10. **插件前端主题与 token（[ADR-0037](../design/adr/0037-multi-theme-token-contract.md)，取代 ADR-0007 第 1、2 条）**：宿主提供 `dark` / `light` / `contrast` 三套主题，CSS 变量是 token 唯一事实源。插件只消费 `var(--platform-*)` / `var(--el-*)`；生产（Wujie）模式不声明 token 副本、不 import Element Plus 暗色变量表、不加 `html.dark`，主题随宿主 `data-theme` 自动继承。完整规则见 [主题 Token 契约](../design/ui-theme-contract.md)。
 11. **平台能力三项扩展（[ADR-0009](../design/adr/0009-platform-capability-requirements.md)）**：① `SshTunnelService` SPI——插件经宿主 SSH 开本地端口转发隧道；② `configInfo.database` 组装——带 DB 的 compose 游戏在 yml 声明；③ `onInstanceUpdate` 钩子——实例配置更新后收到完整新 configInfo。
 12. **定时任务体系（[ADR-0011](../design/adr/0011-scheduled-task-management.md)）**：独立于任务中心的 cron 周期性执行体系，三张表（`scheduled_task` / `scheduled_task_run` / `scheduled_task_run_log`）。插件两条渠道定义计划：声明式（`ScheduledTaskDeclarationExtension`）与编程式（`ScheduleService`）。`ScheduledTaskHandler` 与任务中心 `TaskHandler` 完全分离。
 
@@ -198,6 +198,8 @@ GamePlatform 是一个面向游戏服务器运维的轻量级管理后台。平�
 
 [`examples/plugin-mygame/`](examples/plugin-mygame/) 是一个**最小可运行双端插件示例**，自包含、不依赖 `plugin-l4d2` 源码即可理解，是开发新插件的推荐起点。
 
+| ⚠️ 该示例前端仍按已废止的 ADR-0007 写法（自带 token 副本 + Element Plus 暗色变量表）。新插件请按 [ADR-0037](../design/adr/0037-multi-theme-token-contract.md) 与 [主题 Token 契约](../design/ui-theme-contract.md) 实现主题：只消费 `var(--platform-*)` / `var(--el-*)`，不声明副本，也不 import `element-plus/theme-chalk/dark/css-vars.css`。
+
 | 文件 | 演示能力 |
 |---|---|
 | `examples/plugin-mygame/pom.xml` | Maven 依赖宿主 `gpm-plugin` / `gpm-api`（provided scope），PF4J Manifest 写入 |
@@ -207,7 +209,7 @@ GamePlatform 是一个面向游戏服务器运维的轻量级管理后台。平�
 | `examples/plugin-mygame/src/main/java/.../extension/NoteResource.java` | `@ExtensionModel(strategy=MODEL_ISOLATED)` 扩展资源 |
 | `examples/plugin-mygame/src/main/java/.../extension/NoteSpec.java` | 业务 Spec POJO |
 | `examples/plugin-mygame/src/main/java/.../controller/NoteController.java` | REST 控制器（路径 `/api/plugin/mygame/notes`）+ `ExtensionClient` CRUD（含乐观锁） |
-| `examples/plugin-mygame/frontend/` | Vue 3 + Vite 前端（`detectMode()` 三模式、`router` path 对齐、API 封装、Pinia store） |
+| `examples/plugin-mygame/frontend/` | Vue 3 + Vite 前端（`detectMode()` 双模式、`router` path 对齐、API 封装、Pinia store） |
 
 **使用方式**：
 1. 复制 `examples/plugin-mygame/` 到你的插件工程。

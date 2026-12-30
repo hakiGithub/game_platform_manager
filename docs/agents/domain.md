@@ -23,7 +23,7 @@ Single-context repo:
 │   ├── ...
 │   ├── README.md
 │   └── glossary.md
-├── backend/                           # Spring Boot 多模块 (api/core/plugin/plugin-l4d2)
+├── backend/                           # Spring Boot 多模块 (api/core/plugin/sdk/plugin-template；游戏插件在独立仓库)
 └── frontend/                          # 主前端 + 插件微前端
 ```
 

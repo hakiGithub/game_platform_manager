@@ -85,16 +85,18 @@ plugin-{gameCode}/frontend/
 - 配置管理表单需设置 `label-width` 为 220px，label 元素使用 `line-height: 32px`、`white-space: normal`、`word-break: break-word` 确保长字段名完整显示且与 input 框垂直对齐
 - 表格布局需设置 `table-layout="fixed"` 并固定列宽，确保操作列按钮文字完整显示
 
-## 8. Night Operations 主题与 token 隔离（ADR-0007，v3.5.0）
+## 8. 多主题与 token 契约（ADR-0037，取代 ADR-0007 第 1、2 条）
 
-主应用为暗色 "Night Operations" 设计语言，插件前端必须对齐，否则嵌入时白底刺眼、视觉割裂。
+宿主提供 `dark`（Night Operations）/ `light`（Daylight）/ `contrast`（Graphite）三套主题，在 `<html data-theme>` 上运行时切换。**CSS 变量是 token 唯一事实源**，完整清单与规则见 [主题 Token 契约](../../design/ui-theme-contract.md)。
 
-- **token 复制而非共享**：Wujie shadow DOM 不继承宿主 CSS 变量，构建期跨目录 import 又破坏插件独立打包——把主应用 `frontend/src/styles/variables.scss` 完整复制到 `plugin-{gameCode}/frontend/src/styles/variables.scss`，两份文件头部互相注明同步关系；小工具（`utils/terminalTheme.js` 等）同样复制。
-- **行为类工具同样复制（ADR-0030）**：带逻辑、会演化的模块（如 `composables/usePolling.ts`）也走复制，不跨构建共享。与常量/样式副本不同：主应用是 `.js`、插件侧是 `.ts`，同步是**移植逻辑**而非整文件覆盖；两侧单测保持同一组用例，作为「行为等价」的可执行约定。同步点见 ADR-0030 的 Consequences。
-- **暗色单主题**：`main.ts` 直接 `document.documentElement.classList.add('dark')`，不实现 themeInfo 明暗切换（Wujie 是唯一生产运行模式，宿主永远暗色）。
+- **只消费变量，禁止硬编码色值（R1）**：样式一律使用 `var(--platform-*)` / `var(--el-*)`，不得出现 `#rrggbb`、`rgb()`、`rgba()` 或颜色名。
+- **禁止声明 token 副本（R2）**：插件样式表不得出现 `:root { --platform-*: ... }`。Wujie 会把 `:root` 改写为 `:host`，副本会覆盖宿主值，导致宿主切换主题后插件页静默不变；生产（Wujie）模式直接继承宿主 `:root`。
+- **禁止 import Element Plus 暗色变量表 / 手动加 dark（R3）**：不要 `import 'element-plus/theme-chalk/dark/css-vars.css'`，不要 `document.documentElement.classList.add('dark')`；主题由宿主 `data-theme` 驱动。
+- **dev 模式例外**：`detectMode() !== 'wujie'` 时（Vite 直跑 `/`，无 `:root`→`:host` 改写）可条件加载 dev-only token 副本，不得进入生产构建。
+- **保留自身 `.el-*` 覆盖**：普通选择器不穿透 shadow 边界，只有自定义属性可继承；插件的 `.el-*` 覆盖规则需保留，并全量改用 `var(--platform-*)`。
+- **行为类工具同样复制（ADR-0030）**：带逻辑、会演化的模块（如 `composables/usePolling.ts`）仍走复制，不跨构建共享；主应用是 `.js`、插件侧是 `.ts`，同步是**移植逻辑**而非整文件覆盖，两侧单测保持同一组用例。`utils/terminalTheme.js` 等小体量工具（xterm 不解析 CSS 变量）继续复制（ADR-0007 第 3 条仍有效）。
 - **页面模式**：统一页头（mono kicker `GAMECODE COMMAND / XXX` + 标题 + 描述 + 操作区）、状态用 `status-dot` + `--platform-status-*`、卡片 surface-1 + 1px line 边框 + 6px 圆角无阴影、卡片内不再出现裸十六进制浅色。
-- **⚠️ sass 私有成员陷阱**：主应用 variables.scss 的变量名以 `$--` 开头（如 `$--color-primary`）。主应用用旧版 `@import` 能读；插件若用 `@use ... as *`（vite additionalData 注入），**前导 `-` 的成员是私有的、不可见**，会报 Undefined variable。复制到插件时须去掉 `$--` 前缀（`$--color-primary` → `$color-primary`）。
-- **⚠️ Element 暗色变量特异性**：Element Plus 的 dark css-vars 定义在 `html.dark` 下，特异性 (0,1,1) 高于裸 `:root` (0,1,0)。插件 index.scss 末尾覆盖 `--el-*` 时选择器要写 `:root, html.dark { ... !important }`，否则弹层 overlay 等仍取 Element 原生暗灰。
+- **⚠️ sass 私有成员陷阱（仅 dev 副本场景）**：若 dev 模式仍使用 `variables.scss` 副本，变量名以 `$--` 开头（如 `$--color-primary`）；用 `@use ... as *` 时前导 `-` 的成员是私有的，会报 Undefined variable，须去掉 `$--` 前缀（`$--color-primary` → `$color-primary`）。
 
 ## 9. Wujie 下 popper 定位漂移（v3.5.0）
 

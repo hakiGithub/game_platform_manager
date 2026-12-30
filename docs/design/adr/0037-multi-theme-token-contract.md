@@ -2,7 +2,7 @@
 
 | 字段 | 值 |
 |------|----|
-| 状态 | Proposed |
+| 状态 | Accepted |
 | 日期 | 2026-12-02 |
 | 决策者 | User（grill-with-docs session） |
 | 关联 | [ADR-0007](0007-plugin-frontend-nightops-token-isolation.md)（被本 ADR 部分取代）、[ADR-0002](0002-main-app-plugin-scope-isolation.md)（范围隔离）、[ADR-0003](0003-deprecate-plugin-l4d2-standalone.md)（Wujie 为唯一生产模式） |

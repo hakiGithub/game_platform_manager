@@ -144,8 +144,8 @@ game_platform_manger/
 | 工作台 | `/workspace/overview` | 运行总览 |
 | 资源管理 | `/resources/hosts/list`、`/resources/containers/list` | 主机列表 / 详情 / Web 终端，容器列表 / 详情 |
 | 服务编排 | `/services/instances/list`、`/services/games/list`、`/services/tasks/list` | 实例管理 / 部署 / 详情，游戏目录，任务中心 |
-| 扩展中心 | `/extensions/plugins/list` | 插件安装与管理、插件工作区（Wujie 子应用挂载） |
-| 系统设置 | `/system/configuration`、`/system/audit` | 系统配置、审计日志 |
+| 扩展中心 | `/extensions/plugins/list`、`/extensions/store` | 插件安装与管理、插件商店、插件工作区（Wujie 子应用挂载） |
+| 系统设置 | `/system/configuration`、`/system/accounts` | 系统配置、云盘账号 |
 
 旧版 `/dashboard`、`/host`、`/instance` 等路径保留兼容重定向。
 

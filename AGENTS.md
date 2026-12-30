@@ -100,7 +100,7 @@ game_platform_manger/
 
 ## 插件仓库分布（重要）
 
-**所有游戏插件都不在本仓库内。** 四个插件均为**独立 git 仓库**，位于本仓库的**同级目录**：
+**所有游戏插件都不在本仓库内。** 五个插件（4 个已上线 + 1 个开发中 `plugin-stardew`）均为**独立 git 仓库**，位于本仓库的**同级目录**：
 
 ```
 D:\program\ai\gpm-workspace\
@@ -112,10 +112,10 @@ D:\program\ai\gpm-workspace\
 └── plugin-stardew\                # 开发中插件（尚未登记为已上线）
 ```
 
-四个插件打包后的 jar 都进主仓库的 `backend/plugins/`（构建产物，非源码）。
+各插件打包后的 jar 都进主仓库的 `backend/plugins/`（构建产物，非源码）。
 
 **完整清单见 [docs/plugins.md](docs/plugins.md)。** 搜索插件时不要只看主仓库 `backend/`，
-四个插件源码都在同级独立仓库。
+插件源码都在同级独立仓库。
 
 ---
 
@@ -138,6 +138,7 @@ D:\program\ai\gpm-workspace\
 | `../plugin-dst` | `plugin-dst` | `dst` | tmux send-keys + 日志解析（DST 无 RCON） |
 | `../plugin-dnf-tw` | `plugin-dnf-tw` | `dnf_tw` | 直连游戏 MySQL |
 | `../plugin-7dtd` | `plugin-sdtd` | `sdtd` | 游戏自带 HTTP Web API |
+| `../plugin-stardew` | `plugin-stardew` | `stardew` | JunimoServer REST API + SMAPI Bridge（开发中） |
 
 ### 前端模块
 
@@ -146,7 +147,7 @@ D:\program\ai\gpm-workspace\
 | frontend | 主应用：主机、实例、游戏、系统管理、插件菜单、Wujie 微前端容器 |
 | `../plugin-l4d2/frontend` | L4D2 独立插件子应用：专属管理页面 |
 
-> 四个插件走**四条不同的通信路线**，"照着 l4d2 抄 RCON"只对 Source 引擎系成立。
+> 各插件走**不同的通信路线**，"照着 l4d2 抄 RCON"只对 Source 引擎系成立。
 > 做新插件前先读 [docs/plugins.md](docs/plugins.md) 的"通信路线说明"。
 
 ---

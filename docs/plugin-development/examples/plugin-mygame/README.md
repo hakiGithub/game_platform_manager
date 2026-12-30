@@ -3,7 +3,9 @@
 本目录是 GamePlatform 插件的**起步模板（starter template）**，自包含、不依赖 `plugin-l4d2` 源码即可理解，覆盖插件开发的核心能力：
 
 - 后端：PF4J 入口（`MyGamePlugin`）、扩展点实现（`MyGameExtension` + `getMenus()` 菜单声明）、`@ExtensionModel` 扩展资源（`NoteResource` / `NoteSpec`）、REST 控制器 + `ExtensionClient` CRUD（含乐观锁）。
-- 前端：Vue 3 + Vite 子应用，`detectMode()` 三模式检测、`router` path 与 `getMenus()` 严格对齐、API 封装（token 双源）、Pinia store。
+- 前端：Vue 3 + Vite 子应用，`detectMode()` 双模式检测（wujie / dev）、`router` path 与 `getMenus()` 严格对齐、API 封装（token 双源）、Pinia store。
+
+> ⚠️ 本示例前端仍按已废止的 ADR-0007 写法（自带 token 副本 + Element Plus 暗色变量表）。新插件请按 [ADR-0037](../../../design/adr/0037-multi-theme-token-contract.md) 与 [主题 Token 契约](../../../design/ui-theme-contract.md) 实现主题：只消费 `var(--platform-*)` / `var(--el-*)`，不声明副本，也不 import `element-plus/theme-chalk/dark/css-vars.css`。
 
 ## 目录结构
 

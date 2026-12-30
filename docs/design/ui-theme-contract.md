@@ -163,5 +163,5 @@ const child = getComputedStyle(el);
 ## 06 变更策略
 
 - **新增 token**：向后兼容，随时可加。
-- **重命名 / 删除 token**：属破坏性变更，需同时改宿主、四个插件前端（`plugin-l4d2`、`plugin-dst`、`plugin-dnf-tw`、`plugin-7dtd`），并在本文件登记。当前无自动化机制保证同步，靠本契约 + E2E 兜底。
+- **重命名 / 删除 token**：属破坏性变更，需同时改宿主、五个插件前端（`plugin-l4d2`、`plugin-dst`、`plugin-dnf-tw`、`plugin-7dtd`、`plugin-stardew`），并在本文件登记。当前无自动化机制保证同步，靠本契约 + E2E 兜底。
 - **契约版本**：破坏性变更时递增本文顶部版本号，并在 ADR-0037 中追加说明。

@@ -71,6 +71,16 @@
 - 修复 ADR-0001/0002/0019/0035、ARCHITECTURE、api-doc 中的失效相对链接；全量 Markdown 链接检查 0 失效。
 - `.gitignore` 移除已删目录与旧审计产物条目。
 
+**补充一致性修订（审计复核后）**
+
+- ADR-0037（多主题与 token 契约）状态由 Proposed 改为 Accepted；ADR-0007 / ADR-0014 已标记 Superseded。
+- 插件开发文档对齐 ADR-0037 / 主题 Token 契约：`docs/plugin-development/README.md` 第 10 条、`reference/frontend.md` §8、`reference/checklist.md` 改为「只消费 `var(--platform-*)` / `var(--el-*)`，不声明 token 副本、不 import Element Plus 暗色变量表」。
+- `docs/plugin-development/CHANGELOG.md`：修正 SDK 坐标（`gpm-sdk-parent` / `gpm-api` / `gpm-plugin` / `gpm-sdk-bom`），新增 3.16.0 条目。
+- `README.md` 页面路由表补 `/extensions/store`，`/system/audit` 更正为 `/system/accounts`（云盘账号）。
+- `AGENTS.md` 插件数量改为「5 个（4 上线 + 1 开发中）」并补 `plugin-stardew` 行；`docs/agents/domain.md` 后端模块树更新；`docs/design/ui-theme-contract.md` 插件清单补 `plugin-stardew`。
+- ADR-0020 / ADR-0022 的「术语见 CONTEXT.md」改为 `GLOSSARY.md`；`ARCHITECTURE.md`、`api-doc.md` 更新版本日期与覆盖范围说明；`ui-design-spec.md` 标注已废止的早期条款并指向现行规范。
+- `examples/plugin-mygame/` 前端仍为 ADR-0007 写法，已在示例 README 与插件开发 README 中加注「新插件请按 ADR-0037 实现」。
+
 **验证**
 
 - `git grep` 确认 tracked 文件无指向已删除路径的活跃引用（仅历史 ADR/说明中保留的记述）。
