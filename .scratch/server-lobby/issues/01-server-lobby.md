@@ -3,7 +3,8 @@
 Status: resolved
 Type: feature
 Ticket: SERVER-LOBBY-01
-Branch: dev_SERVER-LOBBY-01
+Branch: dev_SERVER-LOBBY-01（GitHub 提交流程分支 dev_10）
+GitHub-Issue: https://github.com/hakiGithub/game_platform_manager/issues/10
 
 ## 背景
 用户对上一票卡片列表与 Steam 连接能力认可，但明确纠正：希望是**单独的页面**，而不是在管理后台中展示。经用户确认，访问方式为“公开免登录只读访问”，URL 选择 `/server-lobby`。
