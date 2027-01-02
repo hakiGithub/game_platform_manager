@@ -5,6 +5,10 @@ game:
   version: "latest"
   icon: /icons/gmod.jpg
 
+  connection:
+    type: steam
+    steamAppId: 4000
+
   # 支持的部署方式
   deployTypes:
     - linuxgsm-docker

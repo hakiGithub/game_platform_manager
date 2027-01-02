@@ -5,6 +5,10 @@ game:
   version: "latest"
   icon: /icons/kf2.jpg
 
+  connection:
+    type: steam
+    steamAppId: 232090
+
   # 支持的部署方式
   deployTypes:
     - linuxgsm-docker

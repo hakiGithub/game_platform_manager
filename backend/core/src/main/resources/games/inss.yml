@@ -5,6 +5,10 @@ game:
   version: "latest"
   icon: /icons/inss.jpg
 
+  connection:
+    type: steam
+    steamAppId: 581320
+
   # 支持的部署方式
   deployTypes:
     - linuxgsm-docker

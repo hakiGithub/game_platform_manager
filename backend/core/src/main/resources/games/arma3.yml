@@ -5,6 +5,10 @@ game:
   version: "latest"
   icon: /icons/arma3.jpg
 
+  connection:
+    type: steam
+    steamAppId: 107410
+
   # 支持的部署方式
   deployTypes:
     - linuxgsm-docker

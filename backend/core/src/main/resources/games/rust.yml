@@ -5,6 +5,10 @@ game:
   version: "latest"
   icon: /icons/rust.jpg
 
+  connection:
+    type: steam
+    steamAppId: 252490
+
   # 支持的部署方式
   deployTypes:
     - docker

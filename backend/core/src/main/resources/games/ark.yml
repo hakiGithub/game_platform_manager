@@ -5,6 +5,10 @@ game:
   version: "latest"
   icon: /icons/ark.jpg
 
+  connection:
+    type: steam
+    steamAppId: 346110
+
   # 支持的部署方式
   deployTypes:
     - linuxgsm-docker

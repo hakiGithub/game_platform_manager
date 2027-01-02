@@ -5,6 +5,10 @@ game:
   version: "latest"
   icon: /icons/mc.png
 
+  connection:
+    type: copy
+    hint: "Java 版请复制服务器地址，在「多人游戏 → 直接连接」中粘贴加入。"
+
   # 支持的部署方式
   deployTypes:
     - linuxgsm-docker

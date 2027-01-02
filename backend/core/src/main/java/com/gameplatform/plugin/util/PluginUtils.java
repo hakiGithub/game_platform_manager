@@ -50,7 +50,12 @@ public final class PluginUtils {
         // 先查缓存
         String cached = extensionClassCache.get(className);
         if (cached != null) {
-            return cached;
+            // 与 gameCodeCache 一致：缓存指向的插件必须仍然存在，否则是插件卸载/重载或
+            // 测试 mock 复用类名留下的陈旧映射，需重新解析
+            if (pluginManager.getPlugin(cached) != null) {
+                return cached;
+            }
+            extensionClassCache.remove(className);
         }
 
         // 遍历查找

@@ -151,6 +151,8 @@ fi
 cd "${REPO_ROOT}/frontend" || exit 1
 export E2E_BASE_URL="http://localhost:${FRONTEND_PORT}"
 export E2E_BACKEND_URL="http://localhost:${BACKEND_PORT}"
+# --attach 模式由本脚本持有临时 SQLite 文件；传给需要隔离夹具落库的 smoke 用例
+export E2E_DB_PATH="$(realpath "${REPO_ROOT}/${WORK_REL}/e2e-ci.sqlite")"
 log "执行 Playwright（${*:-}）..."
 "${NODE_CMD}" e2e/runner.mjs --attach "$@"
 STATUS=$?

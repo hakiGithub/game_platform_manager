@@ -254,7 +254,10 @@ function stopManagedProcess(port, expectedCommand, pidFile) {
     return stopped;
   } else {
     let stopped = false;
-    for (const pid of listenerPids(port)) {
+    const candidatePids = new Set(listenerPids(port).map(String));
+    const savedPid = readPidFile(pidFile);
+    if (savedPid) candidatePids.add(String(savedPid));
+    for (const pid of candidatePids) {
       const cmd = processCommandLine(pid);
       if (!cmd.includes(PROJECT_DIR) || !expectedCommand.test(cmd)) continue;
       spawnSync("kill", ["-9", pid], { stdio: "ignore" });
@@ -346,8 +349,12 @@ async function startLinuxStack(dbPath) {
   const backendPort = await firstFreePort(8080);
   const frontendPort = await firstFreePort(backendPort + 1);
   mkdirSync(dirname(FRONTEND_PORT_FILE), { recursive: true });
+  mkdirSync(dirname(BACKEND_PID_FILE), { recursive: true });
   mkdirSync(dirname(FRONTEND_PID_FILE), { recursive: true });
 
+  BACKEND_PORT = String(backendPort);
+  BACKEND_URL = `http://localhost:${backendPort}`;
+  process.env.E2E_BACKEND_URL = BACKEND_URL;
   startLinuxBackend(jar, dbPath, backendPort);
   await waitForPort(backendPort, "后端");
 
@@ -371,9 +378,6 @@ async function startLinuxStack(dbPath) {
   writeFileSync(FRONTEND_PID_FILE, String(frontend.pid));
   await waitForPort(frontendPort, "前端");
 
-  BACKEND_PORT = String(backendPort);
-  BACKEND_URL = `http://localhost:${backendPort}`;
-  process.env.E2E_BACKEND_URL = BACKEND_URL;
   writeFileSync(FRONTEND_PORT_FILE, String(frontendPort));
   log(`栈已起：后端 :${backendPort}，前端 :${frontendPort}，DB=${dbPath}`);
 }
@@ -493,6 +497,7 @@ async function startStack() {
     "\\",
     "/",
   );
+  process.env.E2E_DB_PATH = dbPath;
 
   const skipCompile =
     process.env.E2E_FAST === "1" &&
@@ -566,6 +571,7 @@ const ROUND_GROUPS = [
     name: "无主机页面组",
     paths: [
       "e2e/main-app/games",
+      "e2e/server-lobby",
       "e2e/main-app/system",
       "e2e/main-app/tasks",
       "e2e/main-app/plugins",
