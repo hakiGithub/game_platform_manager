@@ -5,6 +5,13 @@ game:
   version: "latest"
   icon: /icons/fivem.png
 
+  connection:
+    type: protocol
+    launchTemplate: "fivem://connect/{endpoint}"
+    commandTemplate: "connect {endpoint}"
+    launchLabel: "FiveM 连接"
+    hint: "点击将通过 FiveM 协议直接连接服务器。"
+
   # 支持的部署方式
   deployTypes:
     - linuxgsm-docker

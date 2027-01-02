@@ -128,6 +128,12 @@ const routes = [
             ]
           },
           {
+            path: 'server-browser',
+            name: 'ServerBrowser',
+            component: () => import('@/views/server-browser/index.vue'),
+            meta: { title: '服务器大厅', navPath: '/services/server-browser', requiresAuth: true }
+          },
+          {
             path: 'tasks',
             name: 'Tasks',
             redirect: '/services/tasks/list',

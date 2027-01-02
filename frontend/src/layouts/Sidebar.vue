@@ -58,6 +58,12 @@ const serviceMenuItems = [
     children: [{ index: "/services/instances/list", title: "实例列表" }],
   },
   {
+    index: "/services/server-browser",
+    icon: "servers",
+    iconKind: "nav",
+    title: "服务器大厅",
+  },
+  {
     index: "/services/games",
     icon: "games",
     iconKind: "nav",

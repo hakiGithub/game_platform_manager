@@ -5,6 +5,10 @@ game:
   version: "latest"
   icon: /icons/cs.jpg
 
+  connection:
+    type: steam
+    steamAppId: 10
+
   # 支持的部署方式
   deployTypes:
     - linuxgsm-docker

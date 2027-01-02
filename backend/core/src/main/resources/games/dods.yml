@@ -5,6 +5,10 @@ game:
   version: "latest"
   icon: /icons/dods.jpg
 
+  connection:
+    type: steam
+    steamAppId: 232290
+
   # 支持的部署方式
   deployTypes:
     - linuxgsm-docker

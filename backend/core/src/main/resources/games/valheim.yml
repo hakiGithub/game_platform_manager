@@ -5,6 +5,10 @@ game:
   version: "latest"
   icon: /icons/vh.jpg
 
+  connection:
+    type: steam
+    steamAppId: 892970
+
   # 支持的部署方式
   deployTypes:
     - docker

@@ -22,6 +22,7 @@
 - [9. 错误码说明](#9-错误码说明)
 - [10. Docker 实例管理模块](#10-docker-实例管理模块)
 - [11. API 令牌管理模块](#11-api-令牌管理模块)
+- [12. 服务器大厅模块](#12-服务器大厅模块)
 
 ---
 
@@ -4040,6 +4041,46 @@ curl -s -X POST $BASE/tokens -H "Authorization: Bearer $JWT" -H 'Content-Type: a
 | 参数非法（含 scope 非 read/write） | 400 | 400 | 参数校验失败 |
 | 令牌名重复 / 超配额（每用户 20 个） | 200 | 400 | 具体文案 |
 | DELETE 未知 id | 200 | 404 | API 令牌不存在: \<id\> |
+
+---
+
+## 12. 服务器大厅模块
+
+面向玩家连接场景的只读聚合目录，数据来自平台已部署实例、主机、游戏元数据与可选连接元数据。接口需要登录（JWT 或具权限的 API 令牌），返回专用白名单 VO，**不返回 `configInfo` / `portConfig` 原文或 RCON、数据库、游戏密码**。
+
+### 12.1 查询服务器卡片列表
+
+- **接口**：`GET /api/server-browser`
+- **查询参数**（均可选）：`keyword`（匹配实例名/游戏名/游戏编码/主机名/连接地址/备注）、`gameCode`、`connectableOnly`（为 `true` 时仅返回 `runStatus=1` 且地址端口有效的实例）。
+- **返回**：`data` 为数组；排除 `not_installed` 记录，按可连接优先、更新时间倒序排列。主要字段：
+  `instanceId`、`instanceName`、`remark`、`gameCode`、`gameName`、`description`、`iconUrl`、`status`、`statusText`、`connectable`、`unavailableReason`、`hostName`、`hostIp`、`address`、`port`、`endpoint`、`connectionType`（`steam` / `protocol` / `copy`）、`steamAppId`、`launchUrl`、`launchLabel`、`connectCommand`、`connectHint`、`configuredConnectAddress`、`onlinePlayers`、`maxPlayers`。
+
+Steam 类型默认生成 `launchUrl = steam://connect/{endpoint}` 与 `connectCommand = connect {endpoint}`；前端使用原生 `<a href>` 唤起，不通过脚本跳转。
+
+### 12.2 设置或恢复玩家侧连接地址
+
+- **接口**：`PUT /api/server-browser/{instanceId}/connection`
+- **请求体**：`{"address":"play.example.com","port":27015}`。`address` 仅允许 IP/域名（不带协议与端口），`port` 范围 1-65535；`address` 为空且 `port` 为空时清除覆盖。
+- **语义**：只写入实例 `configInfo.connectAddress` / `connectPort`，保留其余配置，不修改主机 SSH 地址和服务器监听端口；返回更新后的卡片 VO。显式填写的 `connectAddress` 优先于自动地址推断，read scope 的 API 令牌调用此写接口返回 403。
+
+### 12.3 游戏元数据 `connection` 配置
+
+在 `games/{code}.yml` 的 `game` 下可选声明，扫描后存入 `deploy_config.connection`（无需新增数据库列），支持外部目录同名 YAML 覆盖（外部 YAML 仍需保留原有 `docker` / `dockerCompose` 等部署节）：
+
+```yaml
+game:
+  connection:
+    type: steam              # steam / protocol / copy；仅填 steamAppId 时默认 steam
+    steamAppId: 550          # 可选，游戏客户端 AppID
+    launchTemplate: "steam://connect/{endpoint}" # steam 默认值；protocol 时必填，禁止 http/javascript/data 等 scheme
+    commandTemplate: "connect {endpoint}"        # steam 默认 connect {endpoint}
+    addressConfigKey: PUBLIC_IP                 # 可选：额外 configInfo 地址键（回环/0.0.0.0 自动回退主机 IP）
+    portConfigInfoKey: L4D2_PORT                # 可选：configInfo 备用端口键
+    launchLabel: "Steam 连接"
+    hint: "点击后通过 Steam 连接。"
+```
+
+模板支持 `{endpoint}`（IPv6 自动加 `[]`）、`{host}`、`{address}`、`{port}`。内置已配置 L4D2/CS2/Rust/ARK/Palworld/7DTD/Valheim 等常用 Steam 游戏；DST 使用 `steam://run/322330` 启动链接和 `c_connect('{host}', {port})` 专用命令；FiveM 使用 `fivem://connect/{endpoint}`；Minecraft 与 DNF 默认走复制地址提示。未配置 `connection` 的游戏统一按 `copy` 类型展示真实地址，不伪造 Steam 协议链接。
 
 ---
 

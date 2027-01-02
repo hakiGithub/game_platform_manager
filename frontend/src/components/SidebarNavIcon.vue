@@ -8,7 +8,7 @@
  * 颜色全部走 currentColor，菜单激活时随文字一起变为主题青色。
  *
  * 可用名称：overview（运行总览）、hosts（主机资源）、containers（容器资源）、
- * instances（实例服务）、games（游戏目录）、tasks（任务中心）、
+ * instances（实例服务）、servers（服务器大厅）、games（游戏目录）、tasks（任务中心）、
  * store（插件商店）、settings（系统设置）。未知名称回退为通用图标。
  */
 defineProps({
@@ -111,6 +111,17 @@ defineProps({
       <path d="M6.3 10v4M4.3 12h4" />
       <circle cx="15.6" cy="10.6" r="1.05" fill="currentColor" stroke="none" />
       <circle cx="17.6" cy="13.2" r="1.05" fill="currentColor" stroke="none" />
+    </g>
+
+    <!-- 服务器大厅：互联节点与直连信号 -->
+    <g v-else-if="name === 'servers'">
+      <circle cx="5.2" cy="12" r="2.4" fill="currentColor" fill-opacity=".16" />
+      <circle cx="18.8" cy="5.8" r="2.4" fill="currentColor" fill-opacity=".16" />
+      <circle cx="18.8" cy="18.2" r="2.4" fill="currentColor" fill-opacity=".16" />
+      <circle cx="5.2" cy="12" r="2.4" />
+      <circle cx="18.8" cy="5.8" r="2.4" />
+      <circle cx="18.8" cy="18.2" r="2.4" />
+      <path d="M7.4 10.8 16.5 6.9M7.4 13.2l9.1 3.9M18.8 8.2v7.6" />
     </g>
 
     <!-- 任务中心：任务清单板 -->

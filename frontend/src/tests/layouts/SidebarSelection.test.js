@@ -87,7 +87,7 @@ function mountSidebar(collapsed = false) {
 }
 
 describe("Sidebar active selection", () => {
-  it("renders all 8 host menu entries with the built-in nav icon set", async () => {
+  it("renders all 9 host menu entries with the built-in nav icon set", async () => {
     const wrapper = mountSidebar();
     await flushMenuLoad();
 
@@ -97,6 +97,7 @@ describe("Sidebar active selection", () => {
       "hosts",
       "containers",
       "instances",
+      "servers",
       "games",
       "tasks",
       "store",

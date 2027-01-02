@@ -467,6 +467,11 @@ public class GameMetadataScanner {
             deployConfig.put("configSchema", objectMapper.convertValue(gameInfo.getConfigSchema(), Map.class));
         }
 
+        // 服务器大厅连接方式：存入现有 deploy_config JSON，免数据库迁移且支持外部 YAML 覆盖
+        if (gameInfo.getConnection() != null) {
+            deployConfig.put("connection", objectMapper.convertValue(gameInfo.getConnection(), Map.class));
+        }
+
         return deployConfig;
     }
 
@@ -604,6 +609,9 @@ public class GameMetadataScanner {
             if (configSchemaMap != null) {
                 GameYamlConfig.ConfigSchema configSchema = objectMapper.convertValue(configSchemaMap, GameYamlConfig.ConfigSchema.class);
                 gameInfo.setConfigSchema(configSchema);
+            }
+            if (deployConfig.get("connection") instanceof Map<?, ?> connectionMap) {
+                gameInfo.setConnection(objectMapper.convertValue(connectionMap, GameYamlConfig.ConnectionConfig.class));
             }
         }
 

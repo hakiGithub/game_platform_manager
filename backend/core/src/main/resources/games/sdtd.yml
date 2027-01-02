@@ -5,6 +5,10 @@ game:
   version: "latest"
   icon: /icons/sdtd.jpg
 
+  connection:
+    type: steam
+    steamAppId: 251570
+
   # 支持的部署方式
   deployTypes:
     - linuxgsm-docker

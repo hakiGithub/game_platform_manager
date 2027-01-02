@@ -102,6 +102,39 @@ public class GameYamlConfig {
          * 自定义操作列表
          */
         private List<CustomOperation> customOperations = new ArrayList<>();
+
+        /**
+         * 服务器大厅连接方式（可选）。未配置时按通用地址复制方式展示。
+         */
+        private ConnectionConfig connection;
+    }
+
+    /**
+     * 服务器大厅连接配置。
+     * 模板支持 {endpoint}（host:port，IPv6 带方括号）、{host}、{address}、{port} 占位符。
+     */
+    @Data
+    public static class ConnectionConfig {
+        /** steam / protocol / copy；填写 steamAppId 且省略 type 时按 steam 处理 */
+        private String type;
+        /** 游戏客户端 Steam AppID（仅用于展示与识别，不参与凭据传递） */
+        private Long steamAppId;
+        /** 自定义唤起链接模板；steam 默认 steam://connect/{endpoint} */
+        private String launchTemplate;
+        /** 游戏内控制台连接命令模板；steam 默认 connect {endpoint} */
+        private String commandTemplate;
+        /** 按优先级读取 configInfo 中玩家连接地址的键 */
+        private List<String> addressConfigKeys;
+        /** 单个玩家连接地址配置键（addressConfigKeys 的简写形式） */
+        private String addressConfigKey;
+        /** portConfig 中主连接端口键，默认 game */
+        private String portConfigKey;
+        /** configInfo 中主连接端口键（例如 GAME_PORT） */
+        private String portConfigInfoKey;
+        /** 卡片主按钮文案 */
+        private String launchLabel;
+        /** 连接提示说明 */
+        private String hint;
     }
 
     /**

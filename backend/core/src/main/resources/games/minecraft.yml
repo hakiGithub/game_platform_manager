@@ -7,6 +7,11 @@ game:
   version: "1.21.11"
   icon: /icons/mc.png
 
+  connection:
+    type: copy
+    portConfigInfoKey: GAME_PORT
+    hint: "Java 版请复制服务器地址，在「多人游戏 → 直接连接」中粘贴加入。"
+
   # ==========================================================================
   # 分层约定（新游戏扩展 SOP）
   #   平台层 backend/core  → 只做所有游戏通用的事（容器生命周期、文件通道、任务中心）

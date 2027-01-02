@@ -5,6 +5,10 @@ game:
   version: "latest"
   icon: /icons/pz.jpg
 
+  connection:
+    type: steam
+    steamAppId: 108600
+
   # 支持的部署方式
   deployTypes:
     - linuxgsm-docker

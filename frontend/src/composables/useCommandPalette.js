@@ -17,6 +17,7 @@ const NAVIGATION_COMMANDS = [
   { key: "nav-hosts", label: "主机列表", hint: "资源管理", icon: "Monitor", to: "/resources/hosts/list", keywords: "host server 主机 服务器" },
   { key: "nav-containers", label: "容器列表", hint: "资源管理", icon: "Box", to: "/resources/containers/list", keywords: "container docker 容器" },
   { key: "nav-instances", label: "实例列表", hint: "服务编排", icon: "Grid", to: "/services/instances/list", keywords: "instance service 实例 服务" },
+  { key: "nav-server-browser", label: "服务器大厅", hint: "服务编排", icon: "Connection", to: "/services/server-browser", keywords: "server browser connect steam 服务器大厅 连接 直连" },
   { key: "nav-games", label: "游戏目录", hint: "服务编排", icon: "TrendCharts", to: "/services/games/list", keywords: "game 游戏 目录" },
   { key: "nav-tasks", label: "任务中心", hint: "服务编排", icon: "List", to: "/services/tasks/list", keywords: "task job 任务 日志" },
   { key: "nav-store", label: "插件商店", hint: "扩展中心", icon: "ShoppingBag", to: "/extensions/store", keywords: "plugin store 插件 商店 扩展" },

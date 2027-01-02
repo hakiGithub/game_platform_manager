@@ -5,6 +5,14 @@ game:
   version: "latest"
   icon: /icons/dst.jpg
 
+  connection:
+    type: steam
+    steamAppId: 322330
+    launchTemplate: "steam://run/322330"
+    commandTemplate: "c_connect('{host}', {port})"
+    launchLabel: "启动饥荒"
+    hint: "DST 不使用通用 connect 命令；可点击启动游戏，或复制专用控制台命令后按 ~ 在控制台粘贴。"
+
   # 支持的部署方式
   deployTypes:
     - linuxgsm-docker
