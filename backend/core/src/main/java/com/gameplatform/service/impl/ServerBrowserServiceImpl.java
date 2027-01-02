@@ -11,6 +11,7 @@ import com.gameplatform.mapper.HostMapper;
 import com.gameplatform.plugin.service.PluginFrameworkService;
 import com.gameplatform.service.ServerBrowserService;
 import com.gameplatform.vo.ServerBrowserItemVO;
+import com.gameplatform.vo.PublicServerLobbyItemVO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -77,6 +78,35 @@ public class ServerBrowserServiceImpl implements ServerBrowserService {
                         .thenComparing(ServerBrowserItemVO::getInstanceName, Comparator.nullsLast(String::compareTo)))
                 .collect(Collectors.toList());
         return items;
+    }
+
+    @Override
+    public List<PublicServerLobbyItemVO> listPublicLobby() {
+        return listServers(null, null, true).stream()
+                .filter(item -> Boolean.TRUE.equals(item.getConnectable()))
+                .map(item -> PublicServerLobbyItemVO.builder()
+                        .instanceId(item.getInstanceId())
+                        .instanceName(item.getInstanceName())
+                        .gameCode(item.getGameCode())
+                        .gameName(item.getGameName())
+                        .description(item.getDescription())
+                        .iconUrl(item.getIconUrl())
+                        .hostName(item.getHostName())
+                        .status("running")
+                        .statusText("在线")
+                        .address(item.getAddress())
+                        .port(item.getPort())
+                        .endpoint(item.getEndpoint())
+                        .connectionType(item.getConnectionType())
+                        .steamAppId(item.getSteamAppId())
+                        .launchUrl(item.getLaunchUrl())
+                        .launchLabel(item.getLaunchLabel())
+                        .connectCommand(item.getConnectCommand())
+                        .connectHint(item.getConnectHint())
+                        .onlinePlayers(item.getOnlinePlayers())
+                        .maxPlayers(item.getMaxPlayers())
+                        .build())
+                .collect(Collectors.toList());
     }
 
     @Override

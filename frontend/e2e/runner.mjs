@@ -571,7 +571,7 @@ const ROUND_GROUPS = [
     name: "无主机页面组",
     paths: [
       "e2e/main-app/games",
-      "e2e/main-app/server-browser",
+      "e2e/server-lobby",
       "e2e/main-app/system",
       "e2e/main-app/tasks",
       "e2e/main-app/plugins",

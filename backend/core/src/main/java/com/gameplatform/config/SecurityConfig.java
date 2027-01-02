@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -67,6 +68,10 @@ public class SecurityConfig {
                                 "/webjars/**",
                                 "/error"
                         ).permitAll()
+
+                        // 独立公开服务器大厅：仅只读列表与游戏图标静态资源放行；管理接口仍需认证
+                        .requestMatchers(HttpMethod.GET, "/server-lobby").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/icons/**").permitAll()
                         
                         // 静态资源
                         .requestMatchers(

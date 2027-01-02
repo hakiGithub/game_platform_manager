@@ -1,6 +1,6 @@
 # SERVER-LOBBY-01 公开独立服务器列表页（脱离管理后台）
 
-Status: ready-for-agent
+Status: resolved
 Type: feature
 Ticket: SERVER-LOBBY-01
 Branch: dev_SERVER-LOBBY-01
@@ -32,3 +32,5 @@ Branch: dev_SERVER-LOBBY-01
 
 ## Comments
 - 2027-01-02 用户明确选择公开免登录与 `/server-lobby`；由 root（writer + integrator 角色分离执行）按本地工作流开发。
+- 写者自测：真实非 root MariaDB 10.11 下 `mvn -B test` 共 1079 条通过（core 1061 + SDK 18）、0 失败 0 跳过；`npm run test:run` 50 文件 691 条通过；`npm run build` 通过；新增前端文件 ESLint 0 错误 0 警告。
+- 公开无登录 E2E 自测 4/4 通过（含匿名公开 200、管理接口匿名 401、无 token 独立外壳、移动端 390px 零横向溢出、后台无入口与重定向）。最终凭证绑定候选 SHA 存于 `.git/agent-flow/`。

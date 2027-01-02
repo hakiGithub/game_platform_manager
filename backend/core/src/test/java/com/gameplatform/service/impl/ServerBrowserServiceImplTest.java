@@ -166,6 +166,30 @@ class ServerBrowserServiceImplTest {
     }
 
     @Test
+    void publicLobbyContainsOnlyConnectableServersAndStripsInternalFields() throws Exception {
+        GameInstance running = instance(1L, "公开在线服", "l4d2", 1);
+        running.setRemark("内部运维备注-secret");
+        running.getConfigInfo().put("connectAddress", "play.example.com");
+        GameInstance stopped = instance(2L, "公开离线服", "l4d2", 0);
+        stubCatalog(List.of(stopped, running));
+        when(pluginFrameworkService.getPluginIconUrl("l4d2")).thenReturn(null);
+
+        var publicList = service.listPublicLobby();
+        assertEquals(1, publicList.size());
+        assertEquals("在线", publicList.get(0).getStatusText());
+
+        assertEquals("play.example.com:27016", publicList.get(0).getEndpoint());
+        assertEquals(27016, publicList.get(0).getPort());
+        String json = new ObjectMapper().writeValueAsString(publicList);
+        assertFalse(json.contains("hostIp"));
+        assertFalse(json.contains("10.0.0.8"), json);
+        assertFalse(json.contains("内部运维备注"));
+        assertFalse(json.contains("super-secret-rcon"));
+        assertFalse(json.contains("configuredConnectAddress"));
+        assertFalse(json.contains("公开离线服"));
+    }
+
+    @Test
     void protocolAndUnsafeSchemeProfilesAreHandledSafely() {
         GameMetadata fivem = new GameMetadata();
         fivem.setId(30L);

@@ -128,12 +128,6 @@ const routes = [
             ]
           },
           {
-            path: 'server-browser',
-            name: 'ServerBrowser',
-            component: () => import('@/views/server-browser/index.vue'),
-            meta: { title: '服务器大厅', navPath: '/services/server-browser', requiresAuth: true }
-          },
-          {
             path: 'tasks',
             name: 'Tasks',
             redirect: '/services/tasks/list',
@@ -252,6 +246,18 @@ const routes = [
         meta: { requiresAuth: true, hidden: true }
       }
     ]
+  },
+  {
+    // 独立于管理后台外壳的公开服务器列表页（匿名可访问，不经过 MainLayout）
+    path: '/server-lobby',
+    name: 'ServerLobby',
+    component: () => import('@/views/server-lobby/index.vue'),
+    meta: { title: '服务器大厅', requiresAuth: false }
+  },
+  {
+    path: '/services/server-browser',
+    redirect: '/server-lobby',
+    meta: { title: '服务器大厅', requiresAuth: false, hidden: true }
   },
   {
     path: '/:pathMatch(.*)*',

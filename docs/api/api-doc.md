@@ -22,7 +22,7 @@
 - [9. 错误码说明](#9-错误码说明)
 - [10. Docker 实例管理模块](#10-docker-实例管理模块)
 - [11. API 令牌管理模块](#11-api-令牌管理模块)
-- [12. 服务器大厅模块](#12-服务器大厅模块)
+- [12. 独立服务器大厅与连接管理模块](#12-独立服务器大厅与连接管理模块)
 
 ---
 
@@ -4044,24 +4044,23 @@ curl -s -X POST $BASE/tokens -H "Authorization: Bearer $JWT" -H 'Content-Type: a
 
 ---
 
-## 12. 服务器大厅模块
+## 12. 独立服务器大厅与连接管理模块
 
-面向玩家连接场景的只读聚合目录，数据来自平台已部署实例、主机、游戏元数据与可选连接元数据。接口需要登录（JWT 或具权限的 API 令牌），返回专用白名单 VO，**不返回 `configInfo` / `portConfig` 原文或 RCON、数据库、游戏密码**。
+玩家访问入口是**独立于管理后台外壳的公开全屏页面** `/server-lobby`（不挂载 `MainLayout`，后台侧边栏无此菜单，旧 `/services/server-browser` 重定向到该地址）。页面匿名免登录、只读展示，数据来自公开白名单接口 `GET /api/server-lobby`。
 
-### 12.1 查询服务器卡片列表
+### 12.1 公开只读接口（免登录）
 
-- **接口**：`GET /api/server-browser`
-- **查询参数**（均可选）：`keyword`（匹配实例名/游戏名/游戏编码/主机名/连接地址/备注）、`gameCode`、`connectableOnly`（为 `true` 时仅返回 `runStatus=1` 且地址端口有效的实例）。
-- **返回**：`data` 为数组；排除 `not_installed` 记录，按可连接优先、更新时间倒序排列。主要字段：
-  `instanceId`、`instanceName`、`remark`、`gameCode`、`gameName`、`description`、`iconUrl`、`status`、`statusText`、`connectable`、`unavailableReason`、`hostName`、`hostIp`、`address`、`port`、`endpoint`、`connectionType`（`steam` / `protocol` / `copy`）、`steamAppId`、`launchUrl`、`launchLabel`、`connectCommand`、`connectHint`、`configuredConnectAddress`、`onlinePlayers`、`maxPlayers`。
+- **接口**：`GET /api/server-lobby`（仅放行 GET；`SecurityConfig` 同步放行 `GET /icons/**` 游戏图标）。
+- **返回范围**：仅返回运行中（`runStatus=1`）且连接地址端口有效的已部署实例；已停止、安装中、未安装实例一律不公开。
+- **公开白名单字段**：`instanceId`、`instanceName`、`gameCode`、`gameName`、`description`、`iconUrl`、`hostName`、`status`、`statusText`（`在线`）、`address`、`port`、`endpoint`、`connectionType`（`steam` / `protocol` / `copy`）、`steamAppId`、`launchUrl`、`launchLabel`、`connectCommand`、`connectHint`、`onlinePlayers`、`maxPlayers`。
+- **不公开字段**：`hostIp`（主机 SSH 地址字段）、`hostId`、`remark`（运维备注）、`configuredConnectAddress`、`deployType`、`configInfo`、`portConfig` 及任何密码/RCON 凭据。若未设置玩家地址覆盖，连接端点本身会使用主机 IP；设置 `connectAddress` 后公开卡片只展示该玩家入口域名/IP。
 
-Steam 类型默认生成 `launchUrl = steam://connect/{endpoint}` 与 `connectCommand = connect {endpoint}`；前端使用原生 `<a href>` 唤起，不通过脚本跳转。
+Steam 类型默认生成 `launchUrl = steam://connect/{endpoint}` 与 `connectCommand = connect {endpoint}`；前端使用原生 `<a href>` 唤起。公开请求前端使用不附带本地 Token、`credentials: "omit"` 的 `fetch`，不触发后台 401 跳登录拦截器。
 
-### 12.2 设置或恢复玩家侧连接地址
+### 12.2 管理端连接查询与地址覆盖（需登录，公开页面不调用）
 
-- **接口**：`PUT /api/server-browser/{instanceId}/connection`
-- **请求体**：`{"address":"play.example.com","port":27015}`。`address` 仅允许 IP/域名（不带协议与端口），`port` 范围 1-65535；`address` 为空且 `port` 为空时清除覆盖。
-- **语义**：只写入实例 `configInfo.connectAddress` / `connectPort`，保留其余配置，不修改主机 SSH 地址和服务器监听端口；返回更新后的卡片 VO。显式填写的 `connectAddress` 优先于自动地址推断，read scope 的 API 令牌调用此写接口返回 403。
+- `GET /api/server-browser`：需 JWT 认证；可选 `keyword`、`gameCode`、`connectableOnly` 参数，返回运维视图字段（含停止实例与 `hostIp` 等），供脚本/后台接口调用，不嵌入管理台菜单页面。匿名调用返回 HTTP 401。
+- `PUT /api/server-browser/{instanceId}/connection`：需 JWT 认证（匿名 401、read scope API 令牌 403）。请求体 `{"address":"play.example.com","port":27015}`；`address` 仅允许 IP/域名（不含协议与端口），`port` 范围 1-65535；`address` 为空且 `port` 为空时清除覆盖。只写 `configInfo.connectAddress` / `connectPort`，不修改主机 SSH 地址和服务器监听端口，设置后公开页也会使用该玩家入口地址。
 
 ### 12.3 游戏元数据 `connection` 配置
 
