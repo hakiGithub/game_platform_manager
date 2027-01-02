@@ -14,6 +14,8 @@ Game Platform Manager（GPM）采用前后端分离与插件化架构：平台�
 - **主机纳管**：SSH 连接池管理、资源监控、Web SSH 终端、主机环境工具安装
 - **多形态部署**：支持 LinuxGSM、Docker、Docker Compose、LinuxGSM Docker 四种部署方式，游戏元数据支持外置扩展与热重载
 - **实例全生命周期管理**：部署向导、启停重启、配置与文件管理、状态同步、备份还原、归档导入
+- **独立公开服务器大厅**：脱离管理后台外壳的公开只读页面 `/server-lobby`，免登录即可浏览在线服务器卡片、人数与连接地址（支持搜索、游戏标签筛选、排序、分页与 30 秒自动刷新）
+- **多游戏连接方式**：Steam 游戏通过原生 `steam://connect/...` 链接一键唤起并提供 `connect` 命令复制；DST 专用连接命令、FiveM `fivem://connect/...` 与非 Steam 游戏复制地址分别处理，连接规则由游戏元数据 `game.connection` 声明（保存在现有 `deploy_config.connection` JSON，无数据库迁移）
 - **插件化扩展**：基于 PF4J 的 Java 插件框架 + Wujie 微前端子应用，支持热部署（免重启后端）与实例动态信息（`InstanceInfoProvider`）
 - **宿主能力面**：统一向插件开放 RCON（Source 协议）、SSH 隧道、实例文件、云盘与主机工具等宿主服务
 - **任务与调度**：异步任务中心（重试 / 互斥 / 进度追踪）与定时计划调度，支持插件任务处理器
@@ -21,15 +23,19 @@ Game Platform Manager（GPM）采用前后端分离与插件化架构：平台�
 
 ## 界面截图
 
-当前 Night Ops 深色主题界面（截图采集于 2026-09 / 2026-12，真实运行环境）：
+以下截图均采集于 2027-01 的真实运行环境（Night Ops 深色主题 + 独立公开大厅页）：
+
+独立公开服务器大厅（`/server-lobby`，免登录直接访问、无后台侧边栏，Steam 游戏卡片提供一键连接按钮）：
+
+![独立公开服务器大厅](docs/screenshots/server-lobby.png)
 
 | 运行总览 | 实例服务 |
 |---|---|
 | ![运行总览](docs/screenshots/overview.png) | ![实例服务](docs/screenshots/instances.png) |
 
-L4D2 插件仪表盘（Wujie 微前端子应用）：
+游戏目录（游戏元数据、部署能力、默认端口与模板状态）：
 
-![L4D2 插件仪表盘](docs/screenshots/plugin-l4d2-dashboard.png)
+![游戏目录](docs/screenshots/games.png)
 
 > 更多截图索引见 [docs/screenshots/README.md](docs/screenshots/README.md)。
 
@@ -86,7 +92,7 @@ bash scripts/start-all.sh
    npm run dev
    ```
 
-3. 浏览器访问 <http://localhost:3000>。默认初始管理员账号为 `admin` / `admin123`（**首次登录后请立即修改密码**）。开发模式下必须先启动后端。
+3. 浏览器访问 <http://localhost:3000>。默认初始管理员账号为 `admin` / `admin123`（**首次登录后请立即修改密码**）。开发模式下必须先启动后端。公开服务器大厅无需登录，直接访问 <http://localhost:3000/server-lobby>。
 
 ### 切换数据库
 
@@ -141,6 +147,7 @@ game_platform_manger/
 
 | 工作区 | 主要路由 | 功能 |
 |---|---|---|
+| 公开服务器大厅（独立页） | `/server-lobby` | 免登录只读浏览在线服务器，脱离 `MainLayout`；旧 `/services/server-browser` 重定向至该地址 |
 | 工作台 | `/workspace/overview` | 运行总览 |
 | 资源管理 | `/resources/hosts/list`、`/resources/containers/list` | 主机列表 / 详情 / Web 终端，容器列表 / 详情 |
 | 服务编排 | `/services/instances/list`、`/services/games/list`、`/services/tasks/list` | 实例管理 / 部署 / 详情，游戏目录，任务中心 |
@@ -148,6 +155,11 @@ game_platform_manger/
 | 系统设置 | `/system/configuration`、`/system/accounts` | 系统配置、云盘账号 |
 
 旧版 `/dashboard`、`/host`、`/instance` 等路径保留兼容重定向。
+
+公开大厅的接口与可见性边界：
+
+- 公开页只调用匿名白名单接口 `GET /api/server-lobby`（前端请求不携带 Token、`credentials: "omit"`），只返回运行中且连接地址端口有效的实例；返回字段经专用 VO 白名单投影，不含主机 SSH 地址字段（`hostIp`）、`hostId`、运维备注 `remark`、`configInfo` 或密码凭据。玩家连接端点本身在未配置公网覆盖地址时仍使用主机 IP 供玩家直连。
+- 后台侧边栏与命令面板不展示大厅入口。管理连接覆盖接口 `GET /api/server-browser` 与 `PUT /api/server-browser/{id}/connection`（设置玩家入口 `connectAddress` / `connectPort`）仍需 JWT 登录，匿名访问返回 `401`。
 
 ## 测试与代码质量
 
@@ -163,6 +175,15 @@ npm run lint
 # 前端 E2E（Playwright，含冒烟分组 smoke）
 npm run e2e:smoke
 ```
+
+Linux / Git Bash 下也可使用与 GitHub Actions 一致的本机 Java 冒烟入口（需先打包后端 fat jar 并安装 Chromium）：
+
+```bash
+mvn -f backend/pom.xml -pl core -am package -DskipTests -Djacoco.skip=true
+bash scripts/e2e-ci.sh --group smoke
+```
+
+固定 smoke 分组包含 `e2e/server-lobby` 匿名公开页用例（公开接口白名单与 401 边界、无 Token 独立外壳、筛选排序、移动端宽度与后台无入口重定向）。
 
 测试策略与 E2E 用例见 [frontend/e2e/README.md](frontend/e2e/README.md)。
 
